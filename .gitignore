@@ -1,0 +1,31 @@
+node_modules/
+dist/
+build/
+.expo/
+.turbo/
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example
+
+# Tauri / Rust
+apps/desktop/src-tauri/target/
+**/*.rs.bk
+
+# IDE
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# PolyRoute runtime (local)
+state/
+logs/
+backups/
+data/
+*.polyroute.json
+
+# Expo
+apps/android/.expo/
+apps/android/android/
+apps/android/ios/

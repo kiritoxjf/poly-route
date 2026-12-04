@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "PolyRoute",
+    "slug": "polyroute",
+    "version": "0.0.0",
+    "orientation": "portrait",
+    "scheme": "polyroute",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "android": {
+      "package": "app.polyroute.android",
+      "adaptiveIcon": {
+        "backgroundColor": "#0F1218"
+      }
+    }
+  }
+}

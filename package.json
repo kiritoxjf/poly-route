@@ -1,0 +1,28 @@
+{
+  "name": "polyroute",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Multi-provider model router — desktop gateway + Android client",
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "dev:desktop": "pnpm --filter @polyroute/desktop dev",
+    "dev:android": "pnpm --filter @polyroute/android start",
+    "build:core": "pnpm --filter @polyroute/core build",
+    "typecheck": "pnpm -r typecheck",
+    "format": "biome format --write .",
+    "lint": "biome lint .",
+    "check": "biome check .",
+    "gateway:health": "curl -s http://127.0.0.1:8787/health",
+    "prepare": "husky",
+    "commitlint": "commitlint"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "husky": "^9.1.7"
+  }
+}
