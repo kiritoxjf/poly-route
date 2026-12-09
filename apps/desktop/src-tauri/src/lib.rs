@@ -1,6 +1,5 @@
 // PolyRoute desktop shell (Tauri 2).
-// Requires Rust toolchain. Until then, use `pnpm --filter @polyroute/desktop dev`
-// + `dev:gateway` for the Vite UI and Node /health stub.
+// Start the Node gateway separately when testing gateway features.
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {

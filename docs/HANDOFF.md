@@ -11,7 +11,7 @@
 - [x] Step 2：`docs/sync-mvp.md` 完成（方案 A：脱敏配置包）
 - [x] Step 3：`docs/wireframes-v0.3.md` 完成（三张主界面线框）
 - [x] Step 4：`docs/routing-runtime.md` 完成；三项简化已随「开工」确认
-- [x] Step 5：monorepo 骨架完成（`apps/desktop`、`apps/android`、`packages/core`；网关 Node stub `:8787`；Tauri 骨架待本机装 Rust）
+- [x] Step 5：monorepo 骨架完成（`apps/desktop`、`apps/android`、`packages/core`；网关 Node stub `:8787`；Tauri Windows 原生环境已验证）
 - [x] Step 6 切片 1：`packages/core` Zod schema + 本地 JSON `ConfigStore`（`ids`/`schema`/`validate`/`store`；typecheck+build 通过）
 - [x] 项目规范：`docs/conventions.md`（已确认）+ 根目录 `AGENTS.md` + Biome（format/lint）
 - [x] Commitlint + Husky（`commitlint.config.mjs` + `.husky/commit-msg`；EN Conventional Commits）
@@ -51,7 +51,7 @@
 | `packages/core` | Zod schema + `ConfigStore` + `DEFAULT_GATEWAY`/`fetchHealth`；`rotateCursor` 仅内存 |
 | `apps/desktop` | Vite + React；`gateway-stub.mjs` → `:8787/health`；`src/fs/nodeFileAdapter.ts`；`smoke:config`；`src-tauri/` 骨架 |
 | `apps/android` | Expo 空白 App + 网关 URL /health 探测屏 |
-| 本机约束 | Node 26 + pnpm 9.15；**无 Rust** → 先用 stub，不编 Tauri |
+| 本机环境 | Node 26 + pnpm 9.15；Rust stable MSVC、Visual Studio C++ Build Tools、Windows SDK、WebView2 Runtime 已就绪 |
 
 ## 五大功能域
 
@@ -59,8 +59,14 @@ Provider（含自定义）→ Routing Group（order/rotate/smart…）→ Chat�
 
 ## 下一步
 
-1. 本机装好 Rust 后：`pnpm --filter @polyroute/desktop tauri dev`（托盘 / 真网关）
+1. Tauri shell 已完成 Windows 原生启动验证；后续接入托盘和真实网关生命周期
 2. 暂缓真实 MCP / 市场上架 / 账号系统
+
+### Windows Tauri 验收备注（2026-12-09）
+
+- `cargo check` 和 `pnpm --filter @polyroute/desktop tauri build --no-bundle` 已通过，生产版可执行文件位于 `apps/desktop/src-tauri/target/release/polyroute.exe`。
+- `pnpm --filter @polyroute/desktop tauri dev` 已打开原生窗口，并从 `localhost:1420` 返回 Vite 页面。网关仍需单独启动。
+- MSI 打包待验证。首次构建停在 WiX 下载阶段。
 
 ### Step 6 切片 3 验收备注（2026-12-09）
 
@@ -107,7 +113,7 @@ Provider（含自定义）→ Routing Group（order/rotate/smart…）→ Chat�
 ```
 继续 PolyRoute 项目：已读 docs/ 下全部简规（含 routing-runtime、magpie-reference、conventions）。
 Step 1–7 已完成（Zod+ConfigStore；FileAdapter；gateway stub CRUD + /v1/models；Settings UI；路由运行时；非流式 chat proxy；smoke:config / smoke:gateway / smoke:routing / smoke:chat）。
-下一步先在本机安装 Rust 并验证 `tauri dev`，暂缓真实 MCP / 市场上架 / 账号系统。
+Tauri Windows 原生环境已验证，下一步接入托盘和真实网关生命周期，暂缓真实 MCP / 市场上架 / 账号系统。
 ```
 
 ## 工作区

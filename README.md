@@ -6,7 +6,7 @@
 
 ## 状态
 
-**Step 5 monorepo 骨架已落地**（2026-12-04）。Step 1–4 文档已确认。本机暂无 Rust：桌面网关先用 Node stub（`:8787`）；装好 Rust 后再编 Tauri。
+**Step 7 已完成**。桌面 Node 网关支持配置管理、模型列表和非流式对话路由。Tauri 桌面窗口和 Node 网关目前分别启动。
 
 ## 技术选型
 
@@ -27,7 +27,7 @@ docs/             # 设计文档与简规
 
 ## 本地开发
 
-前置：Node ≥ 20、pnpm 9.15（`corepack enable`）。Tauri 原生窗口需另装 Rust；当前可用浏览器 + 网关 stub。
+前置依赖包括 Node ≥ 20 和 pnpm 9.15（`corepack enable`）。Windows 原生开发还需要 Rust stable MSVC 工具链、Visual Studio C++ Build Tools、Windows SDK 和 WebView2 Runtime。
 
 ```bash
 pnpm install
@@ -41,6 +41,13 @@ pnpm dev:desktop
 
 # 安卓（另开终端）
 pnpm dev:android
+```
+
+运行 Windows 原生窗口时，在第二个终端用 `tauri dev` 替代 `dev:desktop`。构建独立的生产版可执行文件可加 `--no-bundle`。
+
+```bash
+pnpm --filter @polyroute/desktop tauri dev
+pnpm --filter @polyroute/desktop tauri build --no-bundle
 ```
 
 探测健康检查：
