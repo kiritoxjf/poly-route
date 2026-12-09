@@ -66,7 +66,8 @@ Provider（含自定义）→ Routing Group（order/rotate/smart…）→ Chat�
 
 - `cargo check` 和 `pnpm --filter @polyroute/desktop tauri build --no-bundle` 已通过，生产版可执行文件位于 `apps/desktop/src-tauri/target/release/polyroute.exe`。
 - `pnpm --filter @polyroute/desktop tauri dev` 已打开原生窗口，并从 `localhost:1420` 返回 Vite 页面。网关仍需单独启动。
-- MSI 打包待验证。首次构建停在 WiX 下载阶段。
+- 生产版窗口已复测打开（标题 `PolyRoute`）。
+- MSI 已生成：`apps/desktop/src-tauri/target/release/bundle/msi/PolyRoute_0.0.0_x64_en-US.msi`。`tauri.conf.json` 需显式包含 `icons/icon.ico`；WiX 3.14.1 通过代理下载并缓存到 `%LOCALAPPDATA%\tauri\WixTools-3.14.1`。
 
 ### Step 6 切片 3 验收备注（2026-12-09）
 

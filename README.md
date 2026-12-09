@@ -43,11 +43,12 @@ pnpm dev:desktop
 pnpm dev:android
 ```
 
-运行 Windows 原生窗口时，在第二个终端用 `tauri dev` 替代 `dev:desktop`。构建独立的生产版可执行文件可加 `--no-bundle`。
+运行 Windows 原生窗口时，在第二个终端用 `tauri dev` 替代 `dev:desktop`。构建独立的生产版可执行文件可加 `--no-bundle`；需要安装包时去掉该参数或指定 `--bundles msi`。
 
 ```bash
 pnpm --filter @polyroute/desktop tauri dev
 pnpm --filter @polyroute/desktop tauri build --no-bundle
+pnpm --filter @polyroute/desktop tauri build --bundles msi
 ```
 
 探测健康检查：
