@@ -1,8 +1,9 @@
 /**
- * Dev OpenAI-compatible gateway stub for Step 6 切片3.
+ * Dev OpenAI-compatible gateway for Step 7.
  * - ConfigStore + Node FileAdapter under data/desktop/
  * - GET /health, GET /v1/models
  * - CRUD /v1/config/providers|models|groups
+ * - POST /v1/chat/completions (non-streaming)
  * Listen: 127.0.0.1:${POLYROUTE_GATEWAY_PORT || 8787}
  */
 
@@ -12,34 +13,63 @@ import { fileURLToPath } from "node:url";
 import {
   ConfigStore,
   DEFAULT_FAILOVER_ON,
+  GroupMember,
   newGroupId,
   newKeyId,
   newMemberId,
   newModelId,
   newProviderId,
   POLYROUTE_VERSION,
+  RoutingError,
+  RoutingRuntime,
   SCHEMA_VERSION,
+  UpstreamError,
+  upstreamChatUrl,
 } from "@polyroute/core";
 import { createNodeFileAdapter } from "./node-file-adapter.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const ROOT = join(__dirname, "..", "..", "..", "data", "desktop");
+const ROOT = process.env.POLYROUTE_GATEWAY_DATA_DIR
+  ? join(process.env.POLYROUTE_GATEWAY_DATA_DIR)
+  : join(__dirname, "..", "..", "..", "data", "desktop");
 const HOST = "127.0.0.1";
 const PORT = Number(process.env.POLYROUTE_GATEWAY_PORT || 8787);
+const GATEWAY_TOKEN = process.env.POLYROUTE_GATEWAY_TOKEN || "";
 const startedAt = Date.now();
 
 const store = new ConfigStore(createNodeFileAdapter(ROOT));
 await store.load();
+const routingRuntime = new RoutingRuntime({
+  state: store.getRoutingState(),
+  rotateCursor: new Map(),
+  persistState: async (state) => {
+    store.setRoutingState(state);
+    const issues = await store.saveAll();
+    if (issues.length) throw new Error("failed to persist routing state");
+  },
+});
 
-function send(res, status, body) {
-  const payload = JSON.stringify(body);
-  res.writeHead(status, {
-    "content-type": "application/json; charset=utf-8",
+function responseHeaders(extra = {}) {
+  return {
     "access-control-allow-origin": "*",
     "access-control-allow-headers": "authorization, content-type",
     "access-control-allow-methods": "GET,POST,PATCH,DELETE,OPTIONS",
-  });
+    ...extra,
+  };
+}
+
+function send(res, status, body, headers = {}) {
+  const payload = JSON.stringify(body);
+  res.writeHead(
+    status,
+    responseHeaders({ "content-type": "application/json; charset=utf-8", ...headers }),
+  );
   res.end(payload);
+}
+
+function sendRaw(res, status, body, headers = {}) {
+  res.writeHead(status, responseHeaders(headers));
+  res.end(body);
 }
 
 function readBody(req) {
@@ -121,6 +151,257 @@ function nowIso() {
   return new Date().toISOString();
 }
 
+function isAuthorized(req) {
+  const header = req.headers.authorization;
+  return Buffer.byteLength(GATEWAY_TOKEN, "utf8") === 32 && header === `Bearer ${GATEWAY_TOKEN}`;
+}
+
+function unauthorized(res) {
+  send(res, 401, { error: "unauthorized", message: "Invalid gateway token" });
+}
+
+function resolveTarget(modelId) {
+  const snap = store.snapshot();
+  if (modelId.startsWith("group/")) {
+    const group = snap.groups.find((item) => item.enabled && `group/${item.slug}` === modelId);
+    return group ? { type: "group", groupId: group.id } : null;
+  }
+
+  const explicit = modelId.match(/^provider\/([^/]+)\/(.+)$/);
+  if (explicit) {
+    const model = snap.models.find(
+      (item) => item.enabled && item.providerId === explicit[1] && item.wireId === explicit[2],
+    );
+    return model ? { type: "model", modelId: model.id } : null;
+  }
+
+  const models = snap.models.filter((item) => item.enabled && item.wireId === modelId);
+  return models.length === 1 ? { type: "model", modelId: models[0].id } : null;
+}
+
+function resolveApiKey(provider, key) {
+  if (!key) return undefined;
+  const secretRef = key.secretRef.startsWith("vault://")
+    ? key.secretRef.slice("vault://".length)
+    : key.secretRef;
+  const secretSuffix = secretRef.replace(/[^a-zA-Z0-9_]/g, "_");
+  const candidates = [`POLYROUTE_KEY_${key.id}`, `POLYROUTE_KEY_${secretSuffix}`];
+  for (const name of candidates) {
+    if (process.env[name]) return process.env[name];
+  }
+  if (
+    key.label === "default" &&
+    key.id === provider.apiKeys.find((item) => item.label === "default")?.id
+  ) {
+    return process.env.POLYROUTE_API_KEY;
+  }
+  return undefined;
+}
+
+function protocolUnsupportedError() {
+  return new UpstreamError("protocol_unsupported", { errorClass: "invalid_request" });
+}
+
+function requestSignal(timeoutMs, clientSignal) {
+  return AbortSignal.any([AbortSignal.timeout(timeoutMs), clientSignal]);
+}
+
+async function executeChat(context, body, clientSignal) {
+  const { member, key } = context;
+  const provider = member.provider;
+  if (provider.protocol !== "openai-chat") throw protocolUnsupportedError();
+  const apiKey = resolveApiKey(provider, key);
+  if (!apiKey)
+    throw new UpstreamError("Provider API key is not configured", { errorClass: "auth" });
+
+  const payload = { ...body, model: member.model.wireId, stream: false };
+  const timeoutMs = member.member.timeoutMs ?? provider.timeoutMs ?? 60_000;
+  const signal = requestSignal(timeoutMs, clientSignal);
+  try {
+    const url = new URL(upstreamChatUrl(provider.baseUrl));
+    for (const [name, value] of Object.entries(provider.query ?? {}))
+      url.searchParams.set(name, value);
+    const headers = new Headers(provider.headers ?? {});
+    headers.set("content-type", "application/json");
+    headers.set("authorization", `Bearer ${apiKey}`);
+    const response = await fetch(url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(payload),
+      signal,
+    });
+    const responseBody = (await response.text()).split(apiKey).join("[REDACTED]");
+    if (!response.ok) {
+      throw new UpstreamError(`Upstream request failed with ${response.status}`, {
+        httpStatus: response.status,
+        body: responseBody,
+      });
+    }
+    return {
+      status: response.status,
+      body: responseBody,
+      contentType: response.headers.get("content-type"),
+    };
+  } catch (error) {
+    if (signal.aborted && !clientSignal.aborted) {
+      throw new UpstreamError("Upstream request timed out", { errorClass: "timeout" });
+    }
+    throw error;
+  }
+}
+
+function isProtocolUnsupported(error) {
+  return (
+    (error instanceof UpstreamError && error.message === "protocol_unsupported") ||
+    (error instanceof RoutingError &&
+      error.details.attempts.at(-1)?.message === "protocol_unsupported")
+  );
+}
+
+function routeErrorStatus(error) {
+  if (isProtocolUnsupported(error)) return 400;
+  if (error instanceof RoutingError) {
+    if (error.code === "routing_exhausted")
+      return error.details.errorClass === "rate_limit" ? 429 : 502;
+    if (error.code === "target_not_found") return 404;
+    if (error.code === "no_eligible_members") return 400;
+    if (error.code === "canceled") return 499;
+  }
+  return 502;
+}
+
+function routeErrorBody(error) {
+  if (isProtocolUnsupported(error)) {
+    return { error: "protocol_unsupported", message: "Provider protocol is unsupported" };
+  }
+  if (error instanceof RoutingError) {
+    if (error.code === "routing_exhausted") {
+      return {
+        error: error.code,
+        message: error.details.errorClass ? "Routing attempts were exhausted" : "Routing failed",
+        ...(error.details.httpStatus ? { upstreamStatus: error.details.httpStatus } : {}),
+      };
+    }
+    return { error: error.code, message: error.message };
+  }
+  return { error: "upstream_error", message: "Upstream request failed" };
+}
+
+function createGroupMembers(body, snap) {
+  const raw =
+    body?.members ?? (body?.modelId ? [{ ref: { type: "model", modelId: body.modelId } }] : null);
+  if (!Array.isArray(raw) || raw.length === 0) return null;
+  const members = [];
+  for (const member of raw) {
+    if (!member || typeof member !== "object") return null;
+    const candidate = {
+      id: member.id || newMemberId(),
+      ref:
+        member.ref ||
+        (member.modelId
+          ? { type: "model", modelId: member.modelId }
+          : member.groupId
+            ? { type: "group", groupId: member.groupId }
+            : null),
+      enabled: member.enabled ?? true,
+      weight: member.weight ?? 1,
+      timeoutMs: member.timeoutMs,
+      requires: member.requires,
+    };
+    const parsed = GroupMember.safeParse(candidate);
+    if (!parsed.success) return null;
+    const ref = parsed.data.ref;
+    if (
+      (ref.type === "model" && !snap.models.some((item) => item.id === ref.modelId)) ||
+      (ref.type === "group" && !snap.groups.some((item) => item.id === ref.groupId))
+    ) {
+      return null;
+    }
+    members.push(parsed.data);
+  }
+  return members;
+}
+
+async function handleChat(req, res) {
+  if (req.method !== "POST") {
+    send(res, 405, {
+      error: "method_not_allowed",
+      method: req.method,
+      path: "/v1/chat/completions",
+    });
+    return;
+  }
+  if (!isAuthorized(req)) {
+    unauthorized(res);
+    return;
+  }
+
+  let body;
+  try {
+    body = await readBody(req);
+  } catch {
+    send(res, 400, { error: "invalid_json" });
+    return;
+  }
+  if (!body || typeof body !== "object" || typeof body.model !== "string") {
+    send(res, 400, { error: "invalid_request", message: "model is required" });
+    return;
+  }
+  if (body.stream === true) {
+    send(res, 501, {
+      error: "stream_unsupported",
+      message: "Streaming chat completions are not supported",
+    });
+    return;
+  }
+
+  const clientController = new AbortController();
+  const abortClient = () => clientController.abort();
+  const abortIfDisconnected = () => {
+    if (!res.writableEnded) abortClient();
+  };
+  req.once("aborted", abortClient);
+  res.once("close", abortIfDisconnected);
+  const target = resolveTarget(body.model);
+  if (!target) {
+    req.off("aborted", abortClient);
+    res.off("close", abortIfDisconnected);
+    send(res, 404, { error: "target_not_found", message: "Requested model was not found" });
+    return;
+  }
+  const requestBody = { ...body, stream: false };
+  try {
+    const result = await routingRuntime.route(
+      {
+        source: "gateway",
+        capability: "chat",
+        target,
+        needsTools: Array.isArray(body.tools),
+        sessionKey: req.headers["x-polyroute-session"] || undefined,
+        signal: clientController.signal,
+      },
+      store.snapshot(),
+      async (context) => ({
+        value: await executeChat(context, requestBody, clientController.signal),
+      }),
+    );
+    const headers = {
+      "content-type": result.value.contentType || "application/json; charset=utf-8",
+      "x-polyroute-model": result.model.id,
+      "x-polyroute-provider": result.provider.id,
+      "x-polyroute-attempts": String(
+        result.attempts.filter((attempt) => attempt.outcome !== "skipped").length,
+      ),
+    };
+    sendRaw(res, result.value.status, result.value.body, headers);
+  } catch (error) {
+    if (!res.destroyed) send(res, routeErrorStatus(error), routeErrorBody(error));
+  } finally {
+    req.off("aborted", abortClient);
+    res.off("close", abortIfDisconnected);
+  }
+}
+
 async function handleConfig(req, res, pathname) {
   const parts = pathname.split("/").filter(Boolean);
   // v1 / config / <entity> / [id]
@@ -134,8 +415,7 @@ async function handleConfig(req, res, pathname) {
   }
 
   const snap = store.snapshot();
-  const key =
-    entity === "providers" ? "providers" : entity === "models" ? "models" : "groups";
+  const key = entity === "providers" ? "providers" : entity === "models" ? "models" : "groups";
 
   if (method === "GET" && !id) {
     send(res, 200, {
@@ -238,7 +518,7 @@ async function handleConfig(req, res, pathname) {
 
     if (entity === "groups") {
       const modelId = body?.modelId || snap.models[0]?.id;
-      if (!modelId) {
+      if (!body?.members && !modelId) {
         send(res, 400, {
           error: "validation_failed",
           issues: [
@@ -250,7 +530,7 @@ async function handleConfig(req, res, pathname) {
         });
         return;
       }
-      if (!snap.models.some((m) => m.id === modelId)) {
+      if (!body?.members && !snap.models.some((m) => m.id === modelId)) {
         send(res, 400, {
           error: "validation_failed",
           issues: [{ code: "E_REF_MISSING", message: "modelId missing" }],
@@ -263,19 +543,22 @@ async function handleConfig(req, res, pathname) {
         .replace(/^-+|-+$/g, "")
         .slice(0, 48);
       const slug = slugBase.length >= 2 ? slugBase : `g-${Date.now().toString(36)}`;
+      const members = createGroupMembers(body, snap);
+      if (!members) {
+        send(res, 400, {
+          error: "validation_failed",
+          issues: [
+            { code: "E_REF_MISSING", message: "members must reference existing models or groups" },
+          ],
+        });
+        return;
+      }
       const group = {
         id: newGroupId(),
         name: String(body?.name || "Untitled Group"),
         slug,
         strategy: body?.strategy || "order",
-        members: [
-          {
-            id: newMemberId(),
-            ref: { type: "model", modelId },
-            enabled: true,
-            weight: 1,
-          },
-        ],
+        members,
         failover: {
           on: Array.isArray(body?.failover?.on) ? body.failover.on : [...DEFAULT_FAILOVER_ON],
           maxAttempts: body?.failover?.maxAttempts,
@@ -332,12 +615,29 @@ async function handleConfig(req, res, pathname) {
         updatedAt: t,
       };
     } else {
+      let members = prev.members;
+      if (body?.members !== undefined) {
+        members = createGroupMembers(body, snap);
+        if (!members) {
+          send(res, 400, {
+            error: "validation_failed",
+            issues: [
+              {
+                code: "E_REF_MISSING",
+                message: "members must reference existing models or groups",
+              },
+            ],
+          });
+          return;
+        }
+      }
       updated = {
         ...prev,
         name: body?.name ?? prev.name,
         slug: body?.slug ?? prev.slug,
         strategy: body?.strategy ?? prev.strategy,
         enabled: body?.enabled ?? prev.enabled,
+        members,
         failover: body?.failover
           ? {
               on: body.failover.on ?? prev.failover.on,
@@ -456,6 +756,11 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    if (pathname === "/v1/chat/completions") {
+      await handleChat(req, res);
+      return;
+    }
+
     if (pathname.startsWith("/v1/config/")) {
       await handleConfig(req, res, pathname);
       return;
@@ -464,19 +769,15 @@ const server = createServer(async (req, res) => {
     if (pathname.startsWith("/v1/")) {
       send(res, 501, {
         error: "not_implemented",
-        message: "chat/completions not yet — Step 7",
+        message: "Endpoint not implemented",
         path: pathname,
       });
       return;
     }
 
     send(res, 404, { error: "not_found", path: pathname });
-  } catch (err) {
-    console.error("[polyroute] gateway error", err);
-    send(res, 500, {
-      error: "internal",
-      message: err instanceof Error ? err.message : String(err),
-    });
+  } catch {
+    send(res, 500, { error: "internal", message: "Gateway request failed" });
   }
 });
 

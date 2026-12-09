@@ -3,8 +3,7 @@
  * Usage: pnpm --filter @polyroute/desktop smoke:config
  */
 
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { mkdtemp } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
@@ -153,9 +152,7 @@ try {
   const updatedAt = new Date().toISOString();
   issues = store2.setSnapshot({
     ...snap,
-    providers: [
-      { ...snap.providers[0], name: "Smoke OpenAI Updated", updatedAt },
-    ],
+    providers: [{ ...snap.providers[0], name: "Smoke OpenAI Updated", updatedAt }],
     groups: [{ ...snap.groups[0], strategy: "rotate", updatedAt }],
   });
   assert(issues.length === 0, `update validate: ${JSON.stringify(issues)}`);
@@ -165,10 +162,7 @@ try {
   const store3 = new ConfigStore(fs);
   issues = await store3.load();
   assert(issues.length === 0, `reload: ${JSON.stringify(issues)}`);
-  assert(
-    store3.snapshot().providers[0].name === "Smoke OpenAI Updated",
-    "provider rename",
-  );
+  assert(store3.snapshot().providers[0].name === "Smoke OpenAI Updated", "provider rename");
   assert(store3.snapshot().groups[0].strategy === "rotate", "group rotate");
 
   // DELETE group (keep provider/model)
@@ -176,10 +170,7 @@ try {
     ...store3.snapshot(),
     groups: [],
   });
-  assert(
-    issues.length === 0,
-    `delete group validate: ${JSON.stringify(issues)}`,
-  );
+  assert(issues.length === 0, `delete group validate: ${JSON.stringify(issues)}`);
   issues = await store3.saveAll();
   assert(issues.length === 0, `delete save: ${JSON.stringify(issues)}`);
 

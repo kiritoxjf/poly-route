@@ -1,8 +1,4 @@
-import {
-  DEFAULT_GATEWAY,
-  gatewayBaseUrl,
-  type HealthResponse,
-} from "@polyroute/core";
+import { DEFAULT_GATEWAY, gatewayBaseUrl, type HealthResponse } from "@polyroute/core";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 type NavId = "chat" | "workbench" | "extensions" | "settings";
@@ -305,7 +301,17 @@ export function App() {
                 {cfgBusy ? "刷新中…" : "刷新"}
               </button>
             </div>
-            {cfgMsg ? <p className={cfgMsg.includes("HTTP") || cfgMsg.includes("blocked") || cfgMsg.includes("fail") ? "bad" : "ok"}>{cfgMsg}</p> : null}
+            {cfgMsg ? (
+              <p
+                className={
+                  cfgMsg.includes("HTTP") || cfgMsg.includes("blocked") || cfgMsg.includes("fail")
+                    ? "bad"
+                    : "ok"
+                }
+              >
+                {cfgMsg}
+              </p>
+            ) : null}
 
             <div className="form-grid">
               <label>
@@ -314,7 +320,10 @@ export function App() {
               </label>
               <label>
                 Base URL
-                <input value={providerBaseUrl} onChange={(e) => setProviderBaseUrl(e.target.value)} />
+                <input
+                  value={providerBaseUrl}
+                  onChange={(e) => setProviderBaseUrl(e.target.value)}
+                />
               </label>
               <button type="button" onClick={() => void createProvider()} disabled={cfgBusy}>
                 新增 Provider
@@ -394,7 +403,12 @@ export function App() {
                     <span className="mono muted"> {p.protocol}</span>
                     <div className="mono muted">{p.baseUrl}</div>
                   </div>
-                  <button type="button" className="danger" onClick={() => void removeProvider(p.id)} disabled={cfgBusy}>
+                  <button
+                    type="button"
+                    className="danger"
+                    onClick={() => void removeProvider(p.id)}
+                    disabled={cfgBusy}
+                  >
                     删除
                   </button>
                 </li>

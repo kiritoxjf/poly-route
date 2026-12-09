@@ -196,8 +196,8 @@ export type ContentPart = z.infer<typeof ContentPart>;
 
 export const Attempt = z.object({
   memberId: MemberId.optional(),
-  modelId: ModelId,
-  providerId: ProviderId,
+  modelId: ModelId.optional(),
+  providerId: ProviderId.optional(),
   keyId: KeyId.optional(),
   startedAt: IsoDate,
   latencyMs: z.number().int().nonnegative().optional(),

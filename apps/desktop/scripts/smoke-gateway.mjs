@@ -33,7 +33,10 @@ function assert(cond, msg) {
 
 async function main() {
   const health = await req("/health");
-  assert(health.status === 200 && health.body?.ok === true, `health failed: ${JSON.stringify(health)}`);
+  assert(
+    health.status === 200 && health.body?.ok === true,
+    `health failed: ${JSON.stringify(health)}`,
+  );
   assert(
     health.body?.schemaVersion === SCHEMA_VERSION,
     `schemaVersion want ${SCHEMA_VERSION}, got ${health.body?.schemaVersion}`,
@@ -50,7 +53,10 @@ async function main() {
       secretRef: "vault://keys/smoke-gateway",
     }),
   });
-  assert(provider.status === 201 && provider.body?.id, `create provider: ${JSON.stringify(provider)}`);
+  assert(
+    provider.status === 201 && provider.body?.id,
+    `create provider: ${JSON.stringify(provider)}`,
+  );
   const providerId = provider.body.id;
   steps.push("create-provider");
 
@@ -89,11 +95,17 @@ async function main() {
     method: "PATCH",
     body: JSON.stringify({ strategy: "rotate" }),
   });
-  assert(patched.status === 200 && patched.body?.strategy === "rotate", `patch group: ${JSON.stringify(patched)}`);
+  assert(
+    patched.status === 200 && patched.body?.strategy === "rotate",
+    `patch group: ${JSON.stringify(patched)}`,
+  );
   steps.push("patch-group");
 
   const catalog = await req("/v1/models");
-  assert(catalog.status === 200 && Array.isArray(catalog.body?.data), `models list: ${JSON.stringify(catalog)}`);
+  assert(
+    catalog.status === 200 && Array.isArray(catalog.body?.data),
+    `models list: ${JSON.stringify(catalog)}`,
+  );
   const ids = catalog.body.data.map((m) => m.id);
   assert(ids.includes(`group/${slug}`), `missing group/${slug} in ${ids.join(",")}`);
   assert(
@@ -102,18 +114,25 @@ async function main() {
   );
   steps.push("list-models");
 
-  const delGroup = await req(`/v1/config/groups/${encodeURIComponent(groupId)}`, { method: "DELETE" });
+  const delGroup = await req(`/v1/config/groups/${encodeURIComponent(groupId)}`, {
+    method: "DELETE",
+  });
   assert(delGroup.status === 204 || delGroup.status === 200, `delete group: ${delGroup.status}`);
   steps.push("delete-group");
 
-  const delModel = await req(`/v1/config/models/${encodeURIComponent(modelId)}`, { method: "DELETE" });
+  const delModel = await req(`/v1/config/models/${encodeURIComponent(modelId)}`, {
+    method: "DELETE",
+  });
   assert(delModel.status === 204 || delModel.status === 200, `delete model: ${delModel.status}`);
   steps.push("delete-model");
 
   const delProvider = await req(`/v1/config/providers/${encodeURIComponent(providerId)}`, {
     method: "DELETE",
   });
-  assert(delProvider.status === 204 || delProvider.status === 200, `delete provider: ${delProvider.status}`);
+  assert(
+    delProvider.status === 204 || delProvider.status === 200,
+    `delete provider: ${delProvider.status}`,
+  );
   steps.push("delete-provider");
 
   console.log(JSON.stringify({ ok: true, schemaVersion: SCHEMA_VERSION, steps }, null, 2));

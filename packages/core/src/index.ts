@@ -34,6 +34,7 @@ export async function fetchHealth(baseUrl: string, init?: RequestInit): Promise<
 }
 
 export * from "./ids.js";
+export * from "./routing.js";
 export {
   ApiKey,
   AppConfig,

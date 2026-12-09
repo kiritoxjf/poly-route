@@ -17,6 +17,7 @@
 - [x] Commitlint + Husky（`commitlint.config.mjs` + `.husky/commit-msg`；EN Conventional Commits）
 - [x] Step 6 切片 2：桌面 Node `FileAdapter` + Provider/Group CRUD 冒烟（`smoke:config` 通过）
 - [x] Step 6 切片 3：网关 stub ConfigStore CRUD + `/v1/models` + Settings UI（`smoke:gateway` 通过）
+- [x] Step 7：路由运行时 + 网关 `/v1/chat/completions` 非流式代理（`smoke:routing` / `smoke:chat` 通过）
 
 ## 已拍板（勿重新争论）
 
@@ -58,19 +59,26 @@ Provider（含自定义）→ Routing Group（order/rotate/smart…）→ Chat�
 
 ## 下一步
 
-1. **Step 7**（建议）：网关 `/v1/chat/completions` + 路由运行时（`order`/`rotate` + failover）
-2. 本机装好 Rust 后：`pnpm --filter @polyroute/desktop tauri dev`（托盘 / 真网关）
-3. 暂缓真实 MCP / 市场上架 / 账号系统
+1. 本机装好 Rust 后：`pnpm --filter @polyroute/desktop tauri dev`（托盘 / 真网关）
+2. 暂缓真实 MCP / 市场上架 / 账号系统
 
 ### Step 6 切片 3 验收备注（2026-12-09）
 
 - 新增：`apps/desktop/scripts/node-file-adapter.mjs`（纯 ESM twin，供 stub/smoke）
-- 重写：`apps/desktop/scripts/gateway-stub.mjs` — `ConfigStore` @ `data/desktop/`；`GET /health`（含 `schemaVersion`/`dataDir`）；`GET /v1/models`（`group/<slug>`；冲突→`provider/<id>/<wireId>`）；`/v1/config/{providers,models,groups}` CRUD；Provider DELETE 有 model 时 409；Model DELETE 在 group 内时 409；其他 `/v1/*` → 501（Step 7）
+- 重写：`apps/desktop/scripts/gateway-stub.mjs` — `ConfigStore` @ `data/desktop/`；`GET /health`（含 `schemaVersion`/`dataDir`）；`GET /v1/models`（`group/<slug>`；冲突→`provider/<id>/<wireId>`）；`/v1/config/{providers,models,groups}` CRUD；Provider DELETE 有 model 时 409；Model DELETE 在 group 内时 409
 - Settings UI：`apps/desktop/src/App.tsx` + `styles.css`（Providers/Models/Groups CRUD；默认导航 Settings）
 - 类型：`apps/desktop/src/vite-env.d.ts`；`pnpm --filter @polyroute/desktop typecheck` 通过
 - 冒烟：`apps/desktop/scripts/smoke-gateway.mjs` + `smoke:gateway`；支持 `POLYROUTE_GATEWAY_PORT`（本机 `:8787` 若被占用可改端口）
 - 覆盖：health → create provider/model/group → delete-provider-blocked(409) → patch group→rotate → list-models → delete-group/model/provider
 - 冒烟通过：`ok:true`，`schemaVersion:"0.3"`，10 steps
+
+### Step 7 验收备注（2026-12-09）
+
+- 新增：`packages/core/src/routing.ts`，支持目标解析、叶子成员展开（嵌套最多 3 层）、能力与冷却过滤、`order`/`rotate` 调度、错误分类、成员与 Key failover，以及持久化 member/key cooldown
+- 网关：`POST /v1/chat/completions` 支持 Bearer 鉴权、`openai-chat` 非流式转发、组/模型路由、429 failover、超时与取消处理；响应包含 `X-PolyRoute-Model`、`X-PolyRoute-Provider`、`X-PolyRoute-Attempts`
+- 冒烟：`packages/core/scripts/smoke-routing.mjs` + `apps/desktop/scripts/smoke-chat.mjs`；覆盖路由 failover、嵌套组、环与深度限制、Key cooldown、鉴权、流式拒绝、未知模型、provider-qualified model id 与协议错误
+- 验证：`pnpm check`、core build/typecheck、desktop typecheck、`smoke:routing`、`smoke:chat`、`smoke:gateway`（隔离端口 `8791`）和 `smoke:config` 通过
+- 约束：Step 7 先交付非流式代理；流式响应与写出正文后的 failover 留待后续步骤
 
 ### Step 6 切片 2 验收备注（2026-12-04）
 
@@ -98,8 +106,8 @@ Provider（含自定义）→ Routing Group（order/rotate/smart…）→ Chat�
 
 ```
 继续 PolyRoute 项目：已读 docs/ 下全部简规（含 routing-runtime、magpie-reference、conventions）。
-Step 1–6 切片3 已完成（Zod+ConfigStore；FileAdapter；gateway stub CRUD + /v1/models；Settings UI；smoke:config / smoke:gateway）。
-请从 Step 7 继续：网关 /v1/chat/completions + order/rotate failover。暂缓真实 MCP / 市场上架 / 账号系统。
+Step 1–7 已完成（Zod+ConfigStore；FileAdapter；gateway stub CRUD + /v1/models；Settings UI；路由运行时；非流式 chat proxy；smoke:config / smoke:gateway / smoke:routing / smoke:chat）。
+下一步先在本机安装 Rust 并验证 `tauri dev`，暂缓真实 MCP / 市场上架 / 账号系统。
 ```
 
 ## 工作区
