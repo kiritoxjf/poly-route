@@ -3,7 +3,7 @@
 **项目名：** PolyRoute（poly = 多供应商；route = 核心能力；2026-12-04 已拍板）  
 **主文档（必读）：** [`product-design-v1.md`](./product-design-v1.md)（标题 v0.2：功能点 + 技术选型 + 交接计划）
 
-## 当前进度（2026-12-04）
+## 当前进度（2026-12-09）
 
 - [x] 项目计划迁入本仓库 `D:\Project\polyroute\docs\`
 - [x] 项目名敲定 **PolyRoute**
@@ -16,6 +16,7 @@
 - [x] 项目规范：`docs/conventions.md`（已确认）+ 根目录 `AGENTS.md` + Biome（format/lint）
 - [x] Commitlint + Husky（`commitlint.config.mjs` + `.husky/commit-msg`；EN Conventional Commits）
 - [x] Step 6 切片 2：桌面 Node `FileAdapter` + Provider/Group CRUD 冒烟（`smoke:config` 通过）
+- [x] Step 6 切片 3：网关 stub ConfigStore CRUD + `/v1/models` + Settings UI（`smoke:gateway` 通过）
 
 ## 已拍板（勿重新争论）
 
@@ -57,9 +58,19 @@ Provider（含自定义）→ Routing Group（order/rotate/smart…）→ Chat�
 
 ## 下一步
 
-1. **Step 6 切片 3**（建议）：桌面 UI 接 Provider/Group CRUD（读 `ConfigStore` + `nodeFileAdapter`），或网关 stub 扩展 `/v1/models`
+1. **Step 7**（建议）：网关 `/v1/chat/completions` + 路由运行时（`order`/`rotate` + failover）
 2. 本机装好 Rust 后：`pnpm --filter @polyroute/desktop tauri dev`（托盘 / 真网关）
 3. 暂缓真实 MCP / 市场上架 / 账号系统
+
+### Step 6 切片 3 验收备注（2026-12-09）
+
+- 新增：`apps/desktop/scripts/node-file-adapter.mjs`（纯 ESM twin，供 stub/smoke）
+- 重写：`apps/desktop/scripts/gateway-stub.mjs` — `ConfigStore` @ `data/desktop/`；`GET /health`（含 `schemaVersion`/`dataDir`）；`GET /v1/models`（`group/<slug>`；冲突→`provider/<id>/<wireId>`）；`/v1/config/{providers,models,groups}` CRUD；Provider DELETE 有 model 时 409；Model DELETE 在 group 内时 409；其他 `/v1/*` → 501（Step 7）
+- Settings UI：`apps/desktop/src/App.tsx` + `styles.css`（Providers/Models/Groups CRUD；默认导航 Settings）
+- 类型：`apps/desktop/src/vite-env.d.ts`；`pnpm --filter @polyroute/desktop typecheck` 通过
+- 冒烟：`apps/desktop/scripts/smoke-gateway.mjs` + `smoke:gateway`；支持 `POLYROUTE_GATEWAY_PORT`（本机 `:8787` 若被占用可改端口）
+- 覆盖：health → create provider/model/group → delete-provider-blocked(409) → patch group→rotate → list-models → delete-group/model/provider
+- 冒烟通过：`ok:true`，`schemaVersion:"0.3"`，10 steps
 
 ### Step 6 切片 2 验收备注（2026-12-04）
 
@@ -87,8 +98,8 @@ Provider（含自定义）→ Routing Group（order/rotate/smart…）→ Chat�
 
 ```
 继续 PolyRoute 项目：已读 docs/ 下全部简规（含 routing-runtime、magpie-reference、conventions）。
-Step 1–6 切片2 已完成（Zod+ConfigStore；桌面 Node FileAdapter + smoke:config；Commitlint+Husky）。
-请从 Step 6 切片 3 继续：桌面 UI 接 Provider/Group CRUD，或扩展网关 stub。暂缓真实 MCP / 市场上架 / 账号系统。
+Step 1–6 切片3 已完成（Zod+ConfigStore；FileAdapter；gateway stub CRUD + /v1/models；Settings UI；smoke:config / smoke:gateway）。
+请从 Step 7 继续：网关 /v1/chat/completions + order/rotate failover。暂缓真实 MCP / 市场上架 / 账号系统。
 ```
 
 ## 工作区

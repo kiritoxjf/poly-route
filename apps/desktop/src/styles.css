@@ -16,12 +16,12 @@ body {
 }
 
 .shell {
-  max-width: 720px;
+  max-width: 880px;
   margin: 0 auto;
-  padding: 32px 24px 80px;
+  padding: 32px 24px 96px;
 }
 
-.top {
+.header {
   display: flex;
   justify-content: space-between;
   gap: 16px;
@@ -42,10 +42,15 @@ h1 {
   font-size: 28px;
 }
 
+.subtitle,
 .muted,
 .hint {
   color: #8b93a7;
   font-size: 14px;
+}
+
+.subtitle {
+  margin: 0;
 }
 
 button {
@@ -62,11 +67,18 @@ button:disabled {
   cursor: wait;
 }
 
+button.danger {
+  border-color: #5a2a30;
+  background: #2a1619;
+  color: #f07178;
+}
+
 .card {
   background: #161b27;
   border: 1px solid #2a3142;
   border-radius: 12px;
   padding: 20px;
+  margin-bottom: 16px;
 }
 
 .card h2 {
@@ -74,13 +86,31 @@ button:disabled {
   font-size: 16px;
 }
 
-dl {
+.card h3 {
+  margin: 20px 0 8px;
+  font-size: 14px;
+  color: #c5cce0;
+}
+
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.card-head h2 {
+  margin: 0;
+}
+
+dl.meta {
   margin: 0;
   display: grid;
   gap: 10px;
 }
 
-dl > div {
+dl.meta > div {
   display: grid;
   grid-template-columns: 72px 1fr;
   gap: 8px;
@@ -95,7 +125,8 @@ dd {
   margin: 0;
 }
 
-code {
+code,
+.mono {
   font-family: ui-monospace, Consolas, monospace;
   font-size: 13px;
 }
@@ -106,6 +137,59 @@ code {
 
 .bad {
   color: #f07178;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+  align-items: end;
+  margin: 12px 0 16px;
+  padding: 12px;
+  border: 1px dashed #2a3142;
+  border-radius: 10px;
+}
+
+.form-grid label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: #8b93a7;
+}
+
+.form-grid input,
+.form-grid select {
+  width: 100%;
+  border: 1px solid #2a3142;
+  background: #0f1218;
+  color: #e8ecf4;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid #2a3142;
+  border-radius: 10px;
+  background: #121722;
+}
+
+.row-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .nav {
@@ -122,14 +206,17 @@ code {
   backdrop-filter: blur(8px);
 }
 
-.nav span {
+.nav button {
   padding: 8px 14px;
   border-radius: 999px;
   color: #8b93a7;
   font-size: 13px;
+  background: transparent;
+  border-color: transparent;
 }
 
-.nav .active {
+.nav button.active {
   background: #243049;
   color: #e8ecf4;
+  border-color: #2a3142;
 }
