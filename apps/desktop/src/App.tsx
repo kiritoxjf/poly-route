@@ -27,6 +27,7 @@ const NAV = [
 type NavId = (typeof NAV)[number]["id"];
 type CatalogEntry = { id: string; owned_by?: string; polyroute?: { kind: string } };
 type Feedback = { kind: "error" | "success"; text: string };
+type DiscoveredModel = { wireId: string; existing: boolean };
 
 const GATEWAY_URL = gatewayBaseUrl();
 
@@ -68,6 +69,9 @@ export function App() {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [providerDialogOpen, setProviderDialogOpen] = useState(false);
   const [addingModel, setAddingModel] = useState(false);
+  const [discovering, setDiscovering] = useState(false);
+  const [discoveredModels, setDiscoveredModels] = useState<DiscoveredModel[] | null>(null);
+  const [selectedWireIds, setSelectedWireIds] = useState<string[]>([]);
   const [addingGroup, setAddingGroup] = useState(false);
 
   const page = NAV.find((item) => item.id === nav);
@@ -137,6 +141,12 @@ export function App() {
     }
   }
 
+  function resetDiscovery() {
+    setDiscovering(false);
+    setDiscoveredModels(null);
+    setSelectedWireIds([]);
+  }
+
   async function saveProvider(draft: ProviderDraft) {
     const created = await api<Provider>("/v1/config/providers", {
       method: "POST",
@@ -145,9 +155,64 @@ export function App() {
     setProviders((items) => [...items, created]);
     setSelectedId(created.id);
     setAddingModel(false);
+    resetDiscovery();
     setProviderDialogOpen(false);
     setLoaded(true);
     setFeedback({ kind: "success", text: "供应商已添加" });
+  }
+
+  async function discoverModels(providerId: string) {
+    if (controlsBusy || discovering) return;
+    setDiscovering(true);
+    setFeedback(null);
+    setAddingModel(false);
+    try {
+      const result = await api<{ models: DiscoveredModel[] }>(
+        `/v1/config/providers/${encodeURIComponent(providerId)}/discover`,
+        { method: "POST" },
+      );
+      setDiscoveredModels(result.models);
+      setSelectedWireIds(result.models.filter((item) => !item.existing).map((item) => item.wireId));
+      if (!result.models.length) {
+        setFeedback({ kind: "error", text: "上游未返回可用模型。" });
+      }
+    } catch (error) {
+      setDiscoveredModels(null);
+      setSelectedWireIds([]);
+      setFeedback({ kind: "error", text: errorMessage(error) });
+    } finally {
+      setDiscovering(false);
+    }
+  }
+
+  function toggleDiscoveredModel(wireId: string) {
+    setSelectedWireIds((prev) =>
+      prev.includes(wireId) ? prev.filter((item) => item !== wireId) : [...prev, wireId],
+    );
+  }
+
+  function enableDiscoveredModels(providerId: string) {
+    const picks = (discoveredModels ?? []).filter(
+      (item) => !item.existing && selectedWireIds.includes(item.wireId),
+    );
+    if (!picks.length) {
+      setFeedback({ kind: "error", text: "请先勾选要启用的模型。" });
+      return;
+    }
+    void updateConfig(async () => {
+      for (const item of picks) {
+        await api("/v1/config/models", {
+          method: "POST",
+          body: JSON.stringify({
+            providerId,
+            wireId: item.wireId,
+            name: item.wireId,
+            source: "discovered",
+          }),
+        });
+      }
+      resetDiscovery();
+    }, `已启用 ${picks.length} 个模型`);
   }
 
   function addModel(event: FormEvent<HTMLFormElement>, providerId: string) {
@@ -312,6 +377,7 @@ export function App() {
                           onClick={() => {
                             setSelectedId(item.id);
                             setAddingModel(false);
+                            resetDiscovery();
                           }}
                         >
                           <span className="monogram" aria-hidden="true">
@@ -367,14 +433,69 @@ export function App() {
                     <h3>
                       模型 <span className="muted">{providerModels.length}</span>
                     </h3>
-                    <button
-                      type="button"
-                      disabled={controlsBusy || addingModel}
-                      onClick={() => setAddingModel(true)}
-                    >
-                      ＋ 添加模型
-                    </button>
+                    <div className="row-actions">
+                      <button
+                        type="button"
+                        disabled={controlsBusy || discovering}
+                        onClick={() => void discoverModels(provider.id)}
+                      >
+                        {discovering ? "发现中…" : "发现模型"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={controlsBusy || addingModel || discovering}
+                        onClick={() => {
+                          resetDiscovery();
+                          setAddingModel(true);
+                        }}
+                      >
+                        ＋ 手动添加
+                      </button>
+                    </div>
                   </div>
+                  {discoveredModels && (
+                    <div className="discover-panel">
+                      <div className="section-heading">
+                        <div>
+                          <h3>上游模型</h3>
+                          <p className="muted">勾选后写入本地配置，已存在的模型不可重复添加。</p>
+                        </div>
+                        <div className="row-actions">
+                          <button type="button" disabled={busy} onClick={resetDiscovery}>
+                            关闭
+                          </button>
+                          <button
+                            className="primary"
+                            type="button"
+                            disabled={controlsBusy || discovering}
+                            onClick={() => enableDiscoveredModels(provider.id)}
+                          >
+                            启用所选
+                          </button>
+                        </div>
+                      </div>
+                      {discoveredModels.length === 0 ? (
+                        <p className="muted">上游未返回模型。</p>
+                      ) : (
+                        <ul className="discover-list">
+                          {discoveredModels.map((item) => (
+                            <li key={item.wireId}>
+                              <label>
+                                <input
+                                  type="checkbox"
+                                  checked={item.existing || selectedWireIds.includes(item.wireId)}
+                                  disabled={item.existing || controlsBusy}
+                                  onChange={() => toggleDiscoveredModel(item.wireId)}
+                                />
+                                <code>{item.wireId}</code>
+                                {item.existing ? <span className="muted">已启用</span> : null}
+                              </label>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
                   {addingModel && (
                     <form
                       className="inline-form"
@@ -398,8 +519,10 @@ export function App() {
                       </div>
                     </form>
                   )}
-                  {!providerModels.length && !addingModel && (
-                    <p className="muted">添加供应商支持的模型 ID 后，即可在路由组里选择。</p>
+                  {!providerModels.length && !addingModel && !discoveredModels && (
+                    <p className="muted">
+                      先发现上游模型并勾选启用，或手动添加模型 ID，即可在路由组里选择。
+                    </p>
                   )}
                   {providerModels.length > 0 && (
                     <ul className="data-list">
@@ -410,7 +533,10 @@ export function App() {
                             <br />
                             <code>{model.wireId}</code>
                           </div>
-                          <span className="muted">{model.enabled ? "已启用" : "已停用"}</span>
+                          <span className="muted">
+                            {model.source === "discovered" ? "已发现 · " : ""}
+                            {model.enabled ? "已启用" : "已停用"}
+                          </span>
                         </li>
                       ))}
                     </ul>

@@ -19,6 +19,7 @@ import {
   newMemberId,
   newModelId,
   newProviderId,
+  normalizeBaseUrl,
   POLYROUTE_VERSION,
   RoutingError,
   RoutingRuntime,
@@ -402,6 +403,70 @@ async function handleChat(req, res) {
   }
 }
 
+async function handleDiscover(_req, res, providerId) {
+  const snap = store.snapshot();
+  const provider = snap.providers.find((item) => item.id === providerId);
+  if (!provider) {
+    send(res, 404, { error: "not_found", id: providerId });
+    return;
+  }
+  if (provider.protocol !== "openai-chat") {
+    send(res, 400, {
+      error: "protocol_unsupported",
+      message: "Only openai-chat providers can discover models",
+    });
+    return;
+  }
+
+  const key = provider.apiKeys.find((item) => item.enabled) ?? provider.apiKeys[0];
+  const apiKey = resolveApiKey(provider, key);
+  if (!apiKey) {
+    send(res, 400, {
+      error: "key_missing",
+      message: "Set POLYROUTE_KEY_<keyId> or POLYROUTE_API_KEY before discovering models",
+    });
+    return;
+  }
+
+  try {
+    const url = new URL(`${normalizeBaseUrl(provider.baseUrl)}/models`);
+    for (const [name, value] of Object.entries(provider.query ?? {})) {
+      url.searchParams.set(name, value);
+    }
+    const headers = new Headers(provider.headers ?? {});
+    headers.set("authorization", `Bearer ${apiKey}`);
+    const response = await fetch(url, { headers, signal: AbortSignal.timeout(15_000) });
+    if (!response.ok) {
+      send(res, 502, {
+        error: "discover_failed",
+        message: `Upstream model list returned ${response.status}`,
+      });
+      return;
+    }
+    const payload = await response.json();
+    const items = Array.isArray(payload?.data) ? payload.data : [];
+    const configured = new Set(
+      snap.models.filter((item) => item.providerId === provider.id).map((item) => item.wireId),
+    );
+    const wireIds = [
+      ...new Set(
+        items
+          .map((item) => (typeof item?.id === "string" ? item.id : null))
+          .filter((wireId) => wireId !== null),
+      ),
+    ].sort((a, b) => a.localeCompare(b));
+    send(res, 200, {
+      providerId: provider.id,
+      models: wireIds.map((wireId) => ({ wireId, existing: configured.has(wireId) })),
+    });
+  } catch (error) {
+    send(res, 502, {
+      error: "discover_failed",
+      message: error instanceof Error ? error.message : "Model discovery failed",
+    });
+  }
+}
+
 async function handleConfig(req, res, pathname) {
   const parts = pathname.split("/").filter(Boolean);
   // v1 / config / <entity> / [id]
@@ -411,6 +476,11 @@ async function handleConfig(req, res, pathname) {
 
   if (!["providers", "models", "groups"].includes(entity)) {
     send(res, 404, { error: "not_found", path: pathname });
+    return;
+  }
+
+  if (entity === "providers" && parts[4] === "discover" && method === "POST" && id) {
+    await handleDiscover(req, res, id);
     return;
   }
 

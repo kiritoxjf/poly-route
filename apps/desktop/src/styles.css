@@ -132,6 +132,24 @@ button.danger { color: var(--danger); }
 .data-list li + li { border-top: 1px solid var(--border); }
 .inline-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 158px), 1fr)); gap: 10px; margin-bottom: 14px; }
 .inline-form .row-actions { grid-column: 1 / -1; justify-content: flex-end; }
+.discover-panel {
+  margin-bottom: 14px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--inset);
+}
+.discover-panel .section-heading { margin-bottom: 10px; }
+.discover-list { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow: auto; }
+.discover-list li + li { border-top: 1px solid var(--border); }
+.discover-list label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 2px;
+}
+.discover-list input[type="checkbox"] { width: 16px; min-width: 16px; min-height: 16px; padding: 0; }
 label { min-width: 0; display: grid; gap: 4px; font-size: 13px; }
 input, select { width: 100%; min-width: 0; min-height: 35px; padding: 7px 9px; border-radius: 6px; border: 1px solid var(--border); background: var(--inset); }
 
