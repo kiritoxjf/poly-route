@@ -47,7 +47,7 @@ PolyRoute unifies every model source a user pays for — API keys, coding plans,
 ## Current Status
 
 - **Milestone:** M1 — Skeleton (current)
-- **Repository contents:** `README.md`, `README.zh-CN.md`, `AGENTS.md`, `DESIGN.md`, `docs/` (design, specs, ADRs), Rust workspace (`rust/`), Flutter app (`app/`), FRB bridge + dev CLI, CI workflow (`.github/workflows/`), Husky/commitlint (`package.json`, `.husky/`), tooling scripts (`tools/`)
+- **Repository contents:** `README.md`, `README.zh-CN.md`, `AGENTS.md`, `DESIGN.md`, `docs/` (design, specs, ADRs), Rust workspace (`rust/`), Flutter app (`app/`, with the 5-tab themed navigation shell, startup handshake and blocking error screen, diagnostics echo, and About/open-source licenses page), FRB bridge + dev CLI, CI workflow (`.github/workflows/`), Husky/commitlint (`package.json`, `.husky/`), tooling scripts (`tools/`)
 - **Next milestone:** M2 — Provider & Chat MVP
 
 ## Overview

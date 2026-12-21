@@ -16,6 +16,11 @@ class _FakeCoreBridge implements CoreBridge {
   final List<StreamController<EchoEventView>> controllers = [];
 
   @override
+  Future<HandshakeView> initialize(CoreInitRequest request) async {
+    return handshake();
+  }
+
+  @override
   HandshakeView handshake() {
     return const HandshakeView(
       contractVersion: '1.0.0',
@@ -24,6 +29,11 @@ class _FakeCoreBridge implements CoreBridge {
       capabilities: ['dev.echo'],
       initializedAtMs: 0,
     );
+  }
+
+  @override
+  LifecycleAckView setLifecycle(CoreLifecycleState state) {
+    return LifecycleAckView(state: state, accepted: true);
   }
 
   @override
@@ -66,6 +76,18 @@ Widget _buildApp(CoreBridge bridge) {
   );
 }
 
+Future<void> _openDiagnostics(
+  WidgetTester tester,
+  AppLocalizations l10n,
+) async {
+  await tester.tap(find.text(l10n.tabSettings));
+  await tester.pumpAndSettle();
+  await tester.ensureVisible(find.text(l10n.settingsDiagnostics));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(l10n.settingsDiagnostics));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('shows handshake values from Core', (tester) async {
     final l10n = await AppLocalizations.delegate.load(const Locale('en'));
@@ -73,6 +95,7 @@ void main() {
 
     await tester.pumpWidget(_buildApp(bridge));
     await tester.pumpAndSettle();
+    await _openDiagnostics(tester, l10n);
 
     expect(find.text(l10n.m1SkeletonTitle), findsOneWidget);
     expect(find.text('1.0.0'), findsOneWidget);
@@ -86,6 +109,7 @@ void main() {
 
     await tester.pumpWidget(_buildApp(bridge));
     await tester.pumpAndSettle();
+    await _openDiagnostics(tester, l10n);
 
     await tester.enterText(find.byType(TextField), 'Hello');
     await tester.pump();
@@ -103,6 +127,7 @@ void main() {
 
     await tester.pumpWidget(_buildApp(bridge));
     await tester.pumpAndSettle();
+    await _openDiagnostics(tester, l10n);
 
     await tester.enterText(find.byType(TextField), 'Hello');
     await tester.pump();

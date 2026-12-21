@@ -76,4 +76,204 @@ class AppLocalizationsZh extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get tabChat => '对话';
+
+  @override
+  String get tabRouting => '路由';
+
+  @override
+  String get tabProviders => '供应商';
+
+  @override
+  String get tabUsage => '用量';
+
+  @override
+  String get tabSettings => '设置';
+
+  @override
+  String get chatTitle => '对话';
+
+  @override
+  String get chatEmptyTitle => '还没有对话';
+
+  @override
+  String get chatEmptyMessage => '添加供应商和路由后即可开始对话，历史会话会显示在这里。';
+
+  @override
+  String get chatNewAction => '新建对话';
+
+  @override
+  String get chatComposerHint => '消息输入将在 M2 的对话功能中提供';
+
+  @override
+  String get chatSendButton => '发送消息';
+
+  @override
+  String get chatSendComingSoon => '当前里程碑尚未开放发送消息';
+
+  @override
+  String get routingTitle => '路由';
+
+  @override
+  String get routingEmptyTitle => '还没有路由组';
+
+  @override
+  String get routingEmptyMessage => '将供应商编组，设置故障转移顺序与配额。路由组决定每次请求由哪个供应商处理。';
+
+  @override
+  String get routingCreateAction => '新建路由组';
+
+  @override
+  String get routingComingSoon => '当前里程碑尚未开放路由组编辑';
+
+  @override
+  String get providersTitle => '供应商';
+
+  @override
+  String get providersEmptyTitle => '尚未接入供应商';
+
+  @override
+  String get providersEmptyMessage => '添加 API 供应商或连接远程 Magpie 实例后即可开始路由请求。';
+
+  @override
+  String get providersAddAction => '添加供应商';
+
+  @override
+  String get providersComingSoon => '当前里程碑尚未开放供应商配置';
+
+  @override
+  String get usageTitle => '用量';
+
+  @override
+  String get usageEmptyTitle => '暂无用量记录';
+
+  @override
+  String get usageEmptyMessage => '首条请求完成后，Token 数、费用与请求历史会显示在这里。';
+
+  @override
+  String get usageRefreshAction => '刷新用量';
+
+  @override
+  String get usageComingSoon => '当前里程碑尚未开放用量同步';
+
+  @override
+  String get settingsTitle => '设置';
+
+  @override
+  String get settingsSectionModelsAgents => '模型与智能体';
+
+  @override
+  String get settingsDefaultModel => '默认模型';
+
+  @override
+  String get settingsDefaultModelSubtitle => '选择新对话默认使用的模型';
+
+  @override
+  String get settingsAgents => '智能体';
+
+  @override
+  String get settingsAgentsSubtitle => '配置智能体循环与工具';
+
+  @override
+  String get settingsSectionIntegrations => '集成';
+
+  @override
+  String get settingsMcpServers => 'MCP 服务器';
+
+  @override
+  String get settingsMcpServersSubtitle => '管理 HTTP/SSE 工具服务器';
+
+  @override
+  String get settingsNetwork => '网络与代理';
+
+  @override
+  String get settingsNetworkSubtitle => '代理、TLS 与局域网访问';
+
+  @override
+  String get settingsSectionData => '数据与隐私';
+
+  @override
+  String get settingsPrivacy => '隐私与安全';
+
+  @override
+  String get settingsPrivacySubtitle => '密钥保险库、脱敏规则与应用锁';
+
+  @override
+  String get settingsBackup => '备份与同步';
+
+  @override
+  String get settingsBackupSubtitle => '加密备份与同步目标';
+
+  @override
+  String get settingsSectionApp => '应用';
+
+  @override
+  String get settingsAppearance => '外观';
+
+  @override
+  String get settingsAppearanceSubtitle => '主题、密度与文字大小';
+
+  @override
+  String get settingsDiagnostics => 'Core 诊断';
+
+  @override
+  String get settingsDiagnosticsSubtitle => '握手与流式回显（M1）';
+
+  @override
+  String get settingsAbout => '关于';
+
+  @override
+  String get settingsAboutSubtitle => '版本、许可与项目信息';
+
+  @override
+  String get settingsItemComingSoon => '当前里程碑尚未开放此设置';
+
+  @override
+  String get aboutTitle => '关于 PolyRoute';
+
+  @override
+  String get aboutDescription => '基于 Flutter 与 Rust 构建的端侧 AI 路由工作台。';
+
+  @override
+  String get aboutVersionLabel => '版本';
+
+  @override
+  String get aboutLicenseLabel => '许可证';
+
+  @override
+  String get aboutLicenseValue => 'Apache License 2.0';
+
+  @override
+  String get aboutFontsNotice =>
+      '字体：Inter 与 JetBrains Mono（SIL Open Font License 1.1）';
+
+  @override
+  String get aboutOpenSourceLicensesAction => '开源许可证';
+
+  @override
+  String get aboutOpenSourceLicensesSubtitle =>
+      '查看 PolyRoute 使用的 Flutter、Rust crate 与软件包许可证';
+
+  @override
+  String get startupBlockedTitle => 'PolyRoute 无法启动';
+
+  @override
+  String get errorValidationInvalidArgument => '输入参数无效，请检查后重试。';
+
+  @override
+  String get errorCoreContractIncompatible => '应用与核心组件版本不兼容，请更新 PolyRoute 后重试。';
+
+  @override
+  String get errorCoreNotInitialized => '核心组件尚未初始化，请重启应用后重试。';
+
+  @override
+  String get errorCoreAlreadyInitialized => '核心组件已使用不同配置完成初始化。';
+
+  @override
+  String get errorInternalUnexpected => 'PolyRoute 遇到未预期的错误，请重启应用后重试。';
+
+  @override
+  String get errorUnknown => '出现问题，请重试。';
 }

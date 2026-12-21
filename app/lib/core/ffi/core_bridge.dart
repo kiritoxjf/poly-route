@@ -1,5 +1,33 @@
 import 'package:flutter/foundation.dart';
 
+/// FFI contract version shipped by this Flutter build.
+///
+/// Must be compatible with the Rust Core `CONTRACT_VERSION`: equal major and
+/// client minor not newer than Core minor.
+const String kCoreContractVersion = '1.0.0';
+
+/// App version shown in About and sent during Core initialization.
+const String kAppVersion = '0.1.0';
+
+/// Parameters sent to `core_initialize`.
+///
+/// M1 has no SQLite or vault yet, so storage path and master key are not part
+/// of this request until M2; see docs/spec/ffi-contract.md §3.1.
+@immutable
+class CoreInitRequest {
+  const CoreInitRequest({
+    required this.clientContractVersion,
+    required this.appVersion,
+    required this.platform,
+    required this.locale,
+  });
+
+  final String clientContractVersion;
+  final String appVersion;
+  final String platform;
+  final String locale;
+}
+
 /// Handshake values exposed to the UI layer.
 @immutable
 class HandshakeView {
@@ -18,6 +46,18 @@ class HandshakeView {
   final int initializedAtMs;
 }
 
+/// Lifecycle signal forwarded to Core by the Flutter shell.
+enum CoreLifecycleState { foreground, background, backgroundExpiring }
+
+/// Acknowledgement from `core_set_lifecycle`.
+@immutable
+class LifecycleAckView {
+  const LifecycleAckView({required this.state, required this.accepted});
+
+  final CoreLifecycleState state;
+  final bool accepted;
+}
+
 /// One event from the M1 development echo stream.
 @immutable
 class EchoEventView {
@@ -32,13 +72,178 @@ class EchoEventView {
   final bool done;
 }
 
+/// Coarse error categories from docs/spec/error-model.md §3.
+enum CoreErrorCategory {
+  validation,
+  auth,
+  permission,
+  notFound,
+  conflict,
+  rateLimit,
+  quota,
+  network,
+  timeout,
+  cancelled,
+  upstream,
+  routing,
+  agent,
+  tool,
+  mcp,
+  stream,
+  storage,
+  crypto,
+  backup,
+  sync,
+  core,
+  internal,
+  unknown,
+}
+
+/// Structured follow-up action kinds from error-model.md §4.
+enum CoreSuggestedActionKind {
+  retry,
+  reauth,
+  openSettings,
+  editProvider,
+  editRouting,
+  switchModel,
+  wait,
+  updateApp,
+  compactContext,
+  unknown,
+}
+
+/// Settings destinations referenced by `open_settings` actions.
+enum CoreSettingsSection {
+  network,
+  providers,
+  mcp,
+  usage,
+  privacy,
+  appearance,
+  backup,
+  about,
+  unknown,
+}
+
+/// Whitelisted context keys from error-model.md §5.
+enum CoreDetailKey {
+  contractExpected,
+  contractActual,
+  schemaVersion,
+  resetAtMs,
+  limit,
+  actual,
+}
+
+@immutable
+class CoreActionTargetView {
+  const CoreActionTargetView({this.settingsSection});
+
+  final CoreSettingsSection? settingsSection;
+}
+
+@immutable
+class CoreSuggestedActionView {
+  const CoreSuggestedActionView({required this.kind, this.target});
+
+  final CoreSuggestedActionKind kind;
+  final CoreActionTargetView? target;
+}
+
+@immutable
+class CoreFieldErrorView {
+  const CoreFieldErrorView({
+    required this.field,
+    required this.code,
+    required this.message,
+  });
+
+  final String field;
+  final String code;
+  final String message;
+}
+
+@immutable
+class CoreErrorDetailsView {
+  const CoreErrorDetailsView({
+    this.fieldErrors = const [],
+    this.context = const {},
+  });
+
+  final List<CoreFieldErrorView> fieldErrors;
+  final Map<CoreDetailKey, String> context;
+}
+
+/// Typed Dart error preserving the stable code, category, retryability,
+/// suggested actions and sanitized details from `CoreErrorDto`.
+@immutable
+class CoreErrorView implements Exception {
+  const CoreErrorView({
+    required this.code,
+    required this.category,
+    required this.message,
+    required this.retryable,
+    this.retryAfterMs,
+    this.suggestedActions = const [],
+    this.details = const CoreErrorDetailsView(),
+    required this.diagnosticId,
+  });
+
+  final String code;
+  final CoreErrorCategory category;
+  final String message;
+  final bool retryable;
+  final int? retryAfterMs;
+  final List<CoreSuggestedActionView> suggestedActions;
+  final CoreErrorDetailsView details;
+  final String diagnosticId;
+
+  bool get hasUpdateAppAction => suggestedActions.any(
+    (action) => action.kind == CoreSuggestedActionKind.updateApp,
+  );
+
+  @override
+  String toString() => 'CoreErrorView($code, $diagnosticId)';
+}
+
+/// Returns whether a client contract version is compatible with [coreVersion].
+///
+/// Major versions must match and the client minor must not exceed Core's minor.
+/// Invalid semver strings are treated as incompatible.
+bool isCoreContractCompatible(String clientVersion, String coreVersion) {
+  final client = _parseContractVersion(clientVersion);
+  final core = _parseContractVersion(coreVersion);
+  if (client == null || core == null) return false;
+  return client.major == core.major && client.minor <= core.minor;
+}
+
+({int major, int minor, int patch})? _parseContractVersion(String raw) {
+  final match = RegExp(r'^(\d+)\.(\d+)\.(\d+)$').firstMatch(raw);
+  if (match == null) return null;
+  return (
+    major: int.parse(match.group(1)!),
+    minor: int.parse(match.group(2)!),
+    patch: int.parse(match.group(3)!),
+  );
+}
+
 /// Boundary between Flutter features and Rust Core.
 ///
 /// Features depend on this interface so widget tests can replace the native
 /// bridge with a deterministic fake.
 abstract interface class CoreBridge {
+  /// Initializes Core and returns the handshake. Must complete before
+  /// [handshake] succeeds against the real bridge.
+  Future<HandshakeView> initialize(CoreInitRequest request);
+
+  /// Returns the stored handshake snapshot.
   HandshakeView handshake();
 
+  /// Forwards a lifecycle state change to Core.
+  LifecycleAckView setLifecycle(CoreLifecycleState state);
+
+  /// Development echo stream used by the M1 diagnostics page.
   Stream<EchoEventView> echoStream({
     required String text,
     required int chunkSize,

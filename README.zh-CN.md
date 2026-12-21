@@ -47,7 +47,7 @@ PolyRoute 把用户付费购买的各种模型来源 —— API Key、Coding Pla
 ## 当前状态
 
 - **里程碑：** M1 — 骨架（当前）
-- **仓库内容：** `README.md`、`README.zh-CN.md`、`AGENTS.md`、`DESIGN.md`、`docs/`（设计、契约、ADR）、Rust workspace（`rust/`）、Flutter 应用（`app/`）、FRB 桥接与开发 CLI、CI 工作流（`.github/workflows/`）、Husky/commitlint（`package.json`、`.husky/`）、工具脚本（`tools/`）
+- **仓库内容：** `README.md`、`README.zh-CN.md`、`AGENTS.md`、`DESIGN.md`、`docs/`（设计、契约、ADR）、Rust workspace（`rust/`）、Flutter 应用（`app/`，含 5 tab 主题/导航壳、初始化握手与阻塞式错误页、诊断回显、关于/开源许可证页）、FRB 桥接与开发 CLI、CI 工作流（`.github/workflows/`）、Husky/commitlint（`package.json`、`.husky/`）、工具脚本（`tools/`）
 - **下一里程碑：** M2 — 供应商与对话 MVP
 
 ## 项目简介

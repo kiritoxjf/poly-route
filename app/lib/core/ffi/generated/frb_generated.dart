@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 105084132;
+  int get rustContentHash => 183032671;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -81,7 +81,15 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
 abstract class RustLibApi extends BaseApi {
   HandshakeDto crateApiCoreHandshake();
 
+  Future<HandshakeDto> crateApiCoreInitialize({required CoreInitDto init});
+
+  LifecycleAckDto crateApiCoreSetLifecycle({
+    required CoreLifecycleStateDto state,
+  });
+
   Stream<EchoEventDto> crateApiEchoStream({required EchoRequestDto request});
+
+  Future<ErrorDetailsDto> crateApiErrorDetailsDtoDefault();
 }
 
 class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
@@ -102,7 +110,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_handshake_dto,
-          decodeErrorData: null,
+          decodeErrorData: sse_decode_core_error_dto,
         ),
         constMeta: kCrateApiCoreHandshakeConstMeta,
         argValues: [],
@@ -113,6 +121,59 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiCoreHandshakeConstMeta =>
       const TaskConstMeta(debugName: "core_handshake", argNames: []);
+
+  @override
+  Future<HandshakeDto> crateApiCoreInitialize({required CoreInitDto init}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_box_autoadd_core_init_dto(init, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 2,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_handshake_dto,
+          decodeErrorData: sse_decode_core_error_dto,
+        ),
+        constMeta: kCrateApiCoreInitializeConstMeta,
+        argValues: [init],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiCoreInitializeConstMeta =>
+      const TaskConstMeta(debugName: "core_initialize", argNames: ["init"]);
+
+  @override
+  LifecycleAckDto crateApiCoreSetLifecycle({
+    required CoreLifecycleStateDto state,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_core_lifecycle_state_dto(state, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 3)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_lifecycle_ack_dto,
+          decodeErrorData: sse_decode_core_error_dto,
+        ),
+        constMeta: kCrateApiCoreSetLifecycleConstMeta,
+        argValues: [state],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiCoreSetLifecycleConstMeta =>
+      const TaskConstMeta(debugName: "core_set_lifecycle", argNames: ["state"]);
 
   @override
   Stream<EchoEventDto> crateApiEchoStream({required EchoRequestDto request}) {
@@ -127,7 +188,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 2,
+              funcId: 4,
               port: port_,
             );
           },
@@ -148,6 +209,33 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     debugName: "echo_stream",
     argNames: ["request", "sink"],
   );
+
+  @override
+  Future<ErrorDetailsDto> crateApiErrorDetailsDtoDefault() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 5,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_error_details_dto,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiErrorDetailsDtoDefaultConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiErrorDetailsDtoDefaultConstMeta =>
+      const TaskConstMeta(debugName: "error_details_dto_default", argNames: []);
 
   @protected
   AnyhowException dco_decode_AnyhowException(dynamic raw) {
@@ -170,15 +258,106 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ActionTargetDto dco_decode_action_target_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 1)
+      throw Exception('unexpected arr length: expect 1 but see ${arr.length}');
+    return ActionTargetDto(
+      settingsSection: dco_decode_opt_box_autoadd_settings_section_dto(arr[0]),
+    );
+  }
+
+  @protected
   bool dco_decode_bool(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as bool;
   }
 
   @protected
+  ActionTargetDto dco_decode_box_autoadd_action_target_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_action_target_dto(raw);
+  }
+
+  @protected
+  CoreInitDto dco_decode_box_autoadd_core_init_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_core_init_dto(raw);
+  }
+
+  @protected
   EchoRequestDto dco_decode_box_autoadd_echo_request_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_echo_request_dto(raw);
+  }
+
+  @protected
+  SettingsSectionDto dco_decode_box_autoadd_settings_section_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_settings_section_dto(raw);
+  }
+
+  @protected
+  BigInt dco_decode_box_autoadd_u_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_u_64(raw);
+  }
+
+  @protected
+  CoreErrorDto dco_decode_core_error_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    return CoreErrorDto(
+      code: dco_decode_String(arr[0]),
+      category: dco_decode_error_category_dto(arr[1]),
+      message: dco_decode_String(arr[2]),
+      retryable: dco_decode_bool(arr[3]),
+      retryAfterMs: dco_decode_opt_box_autoadd_u_64(arr[4]),
+      suggestedActions: dco_decode_list_suggested_action_dto(arr[5]),
+      details: dco_decode_error_details_dto(arr[6]),
+      diagnosticId: dco_decode_String(arr[7]),
+    );
+  }
+
+  @protected
+  CoreInitDto dco_decode_core_init_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return CoreInitDto(
+      clientContractVersion: dco_decode_String(arr[0]),
+      appVersion: dco_decode_String(arr[1]),
+      platform: dco_decode_String(arr[2]),
+      locale: dco_decode_String(arr[3]),
+    );
+  }
+
+  @protected
+  CoreLifecycleStateDto dco_decode_core_lifecycle_state_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return CoreLifecycleStateDto.values[raw as int];
+  }
+
+  @protected
+  DetailEntryDto dco_decode_detail_entry_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return DetailEntryDto(
+      key: dco_decode_detail_key_dto(arr[0]),
+      value: dco_decode_String(arr[1]),
+    );
+  }
+
+  @protected
+  DetailKeyDto dco_decode_detail_key_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return DetailKeyDto.values[raw as int];
   }
 
   @protected
@@ -208,6 +387,43 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ErrorActionKindDto dco_decode_error_action_kind_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ErrorActionKindDto.values[raw as int];
+  }
+
+  @protected
+  ErrorCategoryDto dco_decode_error_category_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ErrorCategoryDto.values[raw as int];
+  }
+
+  @protected
+  ErrorDetailsDto dco_decode_error_details_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return ErrorDetailsDto(
+      fieldErrors: dco_decode_list_field_error_dto(arr[0]),
+      context: dco_decode_list_detail_entry_dto(arr[1]),
+    );
+  }
+
+  @protected
+  FieldErrorDto dco_decode_field_error_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return FieldErrorDto(
+      field: dco_decode_String(arr[0]),
+      code: dco_decode_String(arr[1]),
+      message: dco_decode_String(arr[2]),
+    );
+  }
+
+  @protected
   HandshakeDto dco_decode_handshake_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -223,9 +439,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  int dco_decode_i_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as int;
+  }
+
+  @protected
   PlatformInt64 dco_decode_i_64(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dcoDecodeI64(raw);
+  }
+
+  @protected
+  LifecycleAckDto dco_decode_lifecycle_ack_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return LifecycleAckDto(
+      state: dco_decode_core_lifecycle_state_dto(arr[0]),
+      accepted: dco_decode_bool(arr[1]),
+    );
   }
 
   @protected
@@ -235,15 +469,79 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<DetailEntryDto> dco_decode_list_detail_entry_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_detail_entry_dto).toList();
+  }
+
+  @protected
+  List<FieldErrorDto> dco_decode_list_field_error_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_field_error_dto).toList();
+  }
+
+  @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as Uint8List;
   }
 
   @protected
+  List<SuggestedActionDto> dco_decode_list_suggested_action_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_suggested_action_dto).toList();
+  }
+
+  @protected
+  ActionTargetDto? dco_decode_opt_box_autoadd_action_target_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_action_target_dto(raw);
+  }
+
+  @protected
+  SettingsSectionDto? dco_decode_opt_box_autoadd_settings_section_dto(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null
+        ? null
+        : dco_decode_box_autoadd_settings_section_dto(raw);
+  }
+
+  @protected
+  BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_u_64(raw);
+  }
+
+  @protected
+  SettingsSectionDto dco_decode_settings_section_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return SettingsSectionDto.values[raw as int];
+  }
+
+  @protected
+  SuggestedActionDto dco_decode_suggested_action_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return SuggestedActionDto(
+      kind: dco_decode_error_action_kind_dto(arr[0]),
+      target: dco_decode_opt_box_autoadd_action_target_dto(arr[1]),
+    );
+  }
+
+  @protected
   int dco_decode_u_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
+  }
+
+  @protected
+  BigInt dco_decode_u_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dcoDecodeU64(raw);
   }
 
   @protected
@@ -281,9 +579,34 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ActionTargetDto sse_decode_action_target_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_settingsSection = sse_decode_opt_box_autoadd_settings_section_dto(
+      deserializer,
+    );
+    return ActionTargetDto(settingsSection: var_settingsSection);
+  }
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getUint8() != 0;
+  }
+
+  @protected
+  ActionTargetDto sse_decode_box_autoadd_action_target_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_action_target_dto(deserializer));
+  }
+
+  @protected
+  CoreInitDto sse_decode_box_autoadd_core_init_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_core_init_dto(deserializer));
   }
 
   @protected
@@ -292,6 +615,84 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_echo_request_dto(deserializer));
+  }
+
+  @protected
+  SettingsSectionDto sse_decode_box_autoadd_settings_section_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_settings_section_dto(deserializer));
+  }
+
+  @protected
+  BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_u_64(deserializer));
+  }
+
+  @protected
+  CoreErrorDto sse_decode_core_error_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_code = sse_decode_String(deserializer);
+    var var_category = sse_decode_error_category_dto(deserializer);
+    var var_message = sse_decode_String(deserializer);
+    var var_retryable = sse_decode_bool(deserializer);
+    var var_retryAfterMs = sse_decode_opt_box_autoadd_u_64(deserializer);
+    var var_suggestedActions = sse_decode_list_suggested_action_dto(
+      deserializer,
+    );
+    var var_details = sse_decode_error_details_dto(deserializer);
+    var var_diagnosticId = sse_decode_String(deserializer);
+    return CoreErrorDto(
+      code: var_code,
+      category: var_category,
+      message: var_message,
+      retryable: var_retryable,
+      retryAfterMs: var_retryAfterMs,
+      suggestedActions: var_suggestedActions,
+      details: var_details,
+      diagnosticId: var_diagnosticId,
+    );
+  }
+
+  @protected
+  CoreInitDto sse_decode_core_init_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_clientContractVersion = sse_decode_String(deserializer);
+    var var_appVersion = sse_decode_String(deserializer);
+    var var_platform = sse_decode_String(deserializer);
+    var var_locale = sse_decode_String(deserializer);
+    return CoreInitDto(
+      clientContractVersion: var_clientContractVersion,
+      appVersion: var_appVersion,
+      platform: var_platform,
+      locale: var_locale,
+    );
+  }
+
+  @protected
+  CoreLifecycleStateDto sse_decode_core_lifecycle_state_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return CoreLifecycleStateDto.values[inner];
+  }
+
+  @protected
+  DetailEntryDto sse_decode_detail_entry_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_key = sse_decode_detail_key_dto(deserializer);
+    var var_value = sse_decode_String(deserializer);
+    return DetailEntryDto(key: var_key, value: var_value);
+  }
+
+  @protected
+  DetailKeyDto sse_decode_detail_key_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return DetailKeyDto.values[inner];
   }
 
   @protected
@@ -317,6 +718,43 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ErrorActionKindDto sse_decode_error_action_kind_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return ErrorActionKindDto.values[inner];
+  }
+
+  @protected
+  ErrorCategoryDto sse_decode_error_category_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return ErrorCategoryDto.values[inner];
+  }
+
+  @protected
+  ErrorDetailsDto sse_decode_error_details_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_fieldErrors = sse_decode_list_field_error_dto(deserializer);
+    var var_context = sse_decode_list_detail_entry_dto(deserializer);
+    return ErrorDetailsDto(fieldErrors: var_fieldErrors, context: var_context);
+  }
+
+  @protected
+  FieldErrorDto sse_decode_field_error_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_field = sse_decode_String(deserializer);
+    var var_code = sse_decode_String(deserializer);
+    var var_message = sse_decode_String(deserializer);
+    return FieldErrorDto(
+      field: var_field,
+      code: var_code,
+      message: var_message,
+    );
+  }
+
+  @protected
   HandshakeDto sse_decode_handshake_dto(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_contractVersion = sse_decode_String(deserializer);
@@ -334,9 +772,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  int sse_decode_i_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getInt32();
+  }
+
+  @protected
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getPlatformInt64();
+  }
+
+  @protected
+  LifecycleAckDto sse_decode_lifecycle_ack_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_state = sse_decode_core_lifecycle_state_dto(deserializer);
+    var var_accepted = sse_decode_bool(deserializer);
+    return LifecycleAckDto(state: var_state, accepted: var_accepted);
   }
 
   @protected
@@ -352,6 +804,34 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<DetailEntryDto> sse_decode_list_detail_entry_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <DetailEntryDto>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_detail_entry_dto(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<FieldErrorDto> sse_decode_list_field_error_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <FieldErrorDto>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_field_error_dto(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var len_ = sse_decode_i_32(deserializer);
@@ -359,9 +839,85 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<SuggestedActionDto> sse_decode_list_suggested_action_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <SuggestedActionDto>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_suggested_action_dto(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  ActionTargetDto? sse_decode_opt_box_autoadd_action_target_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_action_target_dto(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  SettingsSectionDto? sse_decode_opt_box_autoadd_settings_section_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_settings_section_dto(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_u_64(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  SettingsSectionDto sse_decode_settings_section_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return SettingsSectionDto.values[inner];
+  }
+
+  @protected
+  SuggestedActionDto sse_decode_suggested_action_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_kind = sse_decode_error_action_kind_dto(deserializer);
+    var var_target = sse_decode_opt_box_autoadd_action_target_dto(deserializer);
+    return SuggestedActionDto(kind: var_kind, target: var_target);
+  }
+
+  @protected
   int sse_decode_u_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getUint32();
+  }
+
+  @protected
+  BigInt sse_decode_u_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getBigUint64();
   }
 
   @protected
@@ -373,12 +929,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   void sse_decode_unit(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-  }
-
-  @protected
-  int sse_decode_i_32(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return deserializer.buffer.getInt32();
   }
 
   @protected
@@ -414,9 +964,39 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_action_target_dto(
+    ActionTargetDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_opt_box_autoadd_settings_section_dto(
+      self.settingsSection,
+      serializer,
+    );
+  }
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putUint8(self ? 1 : 0);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_action_target_dto(
+    ActionTargetDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_action_target_dto(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_core_init_dto(
+    CoreInitDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_core_init_dto(self, serializer);
   }
 
   @protected
@@ -426,6 +1006,68 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_echo_request_dto(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_settings_section_dto(
+    SettingsSectionDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_settings_section_dto(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self, serializer);
+  }
+
+  @protected
+  void sse_encode_core_error_dto(CoreErrorDto self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.code, serializer);
+    sse_encode_error_category_dto(self.category, serializer);
+    sse_encode_String(self.message, serializer);
+    sse_encode_bool(self.retryable, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.retryAfterMs, serializer);
+    sse_encode_list_suggested_action_dto(self.suggestedActions, serializer);
+    sse_encode_error_details_dto(self.details, serializer);
+    sse_encode_String(self.diagnosticId, serializer);
+  }
+
+  @protected
+  void sse_encode_core_init_dto(CoreInitDto self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.clientContractVersion, serializer);
+    sse_encode_String(self.appVersion, serializer);
+    sse_encode_String(self.platform, serializer);
+    sse_encode_String(self.locale, serializer);
+  }
+
+  @protected
+  void sse_encode_core_lifecycle_state_dto(
+    CoreLifecycleStateDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_detail_entry_dto(
+    DetailEntryDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_detail_key_dto(self.key, serializer);
+    sse_encode_String(self.value, serializer);
+  }
+
+  @protected
+  void sse_encode_detail_key_dto(DetailKeyDto self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
   }
 
   @protected
@@ -448,6 +1090,45 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_error_action_kind_dto(
+    ErrorActionKindDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_error_category_dto(
+    ErrorCategoryDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_error_details_dto(
+    ErrorDetailsDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_list_field_error_dto(self.fieldErrors, serializer);
+    sse_encode_list_detail_entry_dto(self.context, serializer);
+  }
+
+  @protected
+  void sse_encode_field_error_dto(
+    FieldErrorDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.field, serializer);
+    sse_encode_String(self.code, serializer);
+    sse_encode_String(self.message, serializer);
+  }
+
+  @protected
   void sse_encode_handshake_dto(HandshakeDto self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.contractVersion, serializer);
@@ -458,9 +1139,25 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_i_32(int self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putInt32(self);
+  }
+
+  @protected
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putPlatformInt64(self);
+  }
+
+  @protected
+  void sse_encode_lifecycle_ack_dto(
+    LifecycleAckDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_core_lifecycle_state_dto(self.state, serializer);
+    sse_encode_bool(self.accepted, serializer);
   }
 
   @protected
@@ -469,6 +1166,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_String(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_detail_entry_dto(
+    List<DetailEntryDto> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_detail_entry_dto(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_field_error_dto(
+    List<FieldErrorDto> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_field_error_dto(item, serializer);
     }
   }
 
@@ -483,9 +1204,82 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_suggested_action_dto(
+    List<SuggestedActionDto> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_suggested_action_dto(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_action_target_dto(
+    ActionTargetDto? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_action_target_dto(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_settings_section_dto(
+    SettingsSectionDto? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_settings_section_dto(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_u_64(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_settings_section_dto(
+    SettingsSectionDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_suggested_action_dto(
+    SuggestedActionDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_error_action_kind_dto(self.kind, serializer);
+    sse_encode_opt_box_autoadd_action_target_dto(self.target, serializer);
+  }
+
+  @protected
   void sse_encode_u_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putUint32(self);
+  }
+
+  @protected
+  void sse_encode_u_64(BigInt self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putBigUint64(self);
   }
 
   @protected
@@ -497,11 +1291,5 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   void sse_encode_unit(void self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-  }
-
-  @protected
-  void sse_encode_i_32(int self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    serializer.buffer.putInt32(self);
   }
 }

@@ -8,6 +8,10 @@
 // The generated FFI entrypoints are invoked by FRB's runtime, which upholds
 // their raw-pointer safety contract; silence the macro's false positive.
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
+// CoreErrorDto is intentionally structured after the sanitized error contract
+// (stable code, category, actions, whitelisted details, diagnostic id), so the
+// Err variant is large by design across the FFI boundary.
+#![allow(clippy::result_large_err)]
 
 pub mod api;
 pub mod frb_generated;

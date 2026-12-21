@@ -84,5 +84,242 @@
         "type": "int"
       }
     }
+  },
+  "tabChat": "Chat",
+  "@tabChat": {
+    "description": "Bottom navigation label for the Chat tab."
+  },
+  "tabRouting": "Routing",
+  "@tabRouting": {
+    "description": "Bottom navigation label for the Routing tab."
+  },
+  "tabProviders": "Providers",
+  "@tabProviders": {
+    "description": "Bottom navigation label for the Providers tab."
+  },
+  "tabUsage": "Usage",
+  "@tabUsage": {
+    "description": "Bottom navigation label for the Usage tab."
+  },
+  "tabSettings": "Settings",
+  "@tabSettings": {
+    "description": "Bottom navigation label for the Settings tab."
+  },
+  "chatTitle": "Chat",
+  "@chatTitle": {
+    "description": "Page title for the Chat tab."
+  },
+  "chatEmptyTitle": "No conversations yet",
+  "@chatEmptyTitle": {
+    "description": "Empty state title on the Chat page."
+  },
+  "chatEmptyMessage": "Start a chat after adding a provider and route. Your conversations will appear here.",
+  "@chatEmptyMessage": {
+    "description": "Empty state body explaining how conversations appear on the Chat page."
+  },
+  "chatNewAction": "New chat",
+  "@chatNewAction": {
+    "description": "Button that starts a new chat."
+  },
+  "chatComposerHint": "Message input will be available with Chat in M2",
+  "@chatComposerHint": {
+    "description": "Placeholder hint in the chat composer preview."
+  },
+  "chatSendButton": "Send message",
+  "@chatSendButton": {
+    "description": "Accessible label and tooltip for the chat send button."
+  },
+  "chatSendComingSoon": "Chat sending is not available in this milestone",
+  "@chatSendComingSoon": {
+    "description": "Snackbar message when the placeholder chat action is tapped."
+  },
+  "routingTitle": "Routing",
+  "@routingTitle": {
+    "description": "Page title for the Routing tab."
+  },
+  "routingEmptyTitle": "No routing groups yet",
+  "@routingEmptyTitle": {
+    "description": "Empty state title on the Routing page."
+  },
+  "routingEmptyMessage": "Group providers, set fallback order and quotas. Routing groups decide which provider serves each request.",
+  "@routingEmptyMessage": {
+    "description": "Empty state body explaining what routing groups do."
+  },
+  "routingCreateAction": "Create routing group",
+  "@routingCreateAction": {
+    "description": "Button that creates a routing group."
+  },
+  "routingComingSoon": "Routing group editing is not available in this milestone",
+  "@routingComingSoon": {
+    "description": "Snackbar message when the placeholder routing action is tapped."
+  },
+  "providersTitle": "Providers",
+  "@providersTitle": {
+    "description": "Page title for the Providers tab."
+  },
+  "providersEmptyTitle": "No providers connected",
+  "@providersEmptyTitle": {
+    "description": "Empty state title on the Providers page."
+  },
+  "providersEmptyMessage": "Add an API provider or connect a remote Magpie instance to start routing requests.",
+  "@providersEmptyMessage": {
+    "description": "Empty state body explaining how to connect a provider."
+  },
+  "providersAddAction": "Add provider",
+  "@providersAddAction": {
+    "description": "Button that adds a provider."
+  },
+  "providersComingSoon": "Provider setup is not available in this milestone",
+  "@providersComingSoon": {
+    "description": "Snackbar message when the placeholder provider action is tapped."
+  },
+  "usageTitle": "Usage",
+  "@usageTitle": {
+    "description": "Page title for the Usage tab."
+  },
+  "usageEmptyTitle": "No usage recorded",
+  "@usageEmptyTitle": {
+    "description": "Empty state title on the Usage page."
+  },
+  "usageEmptyMessage": "Token counts, cost and request history will appear here after the first request completes.",
+  "@usageEmptyMessage": {
+    "description": "Empty state body explaining when usage data appears."
+  },
+  "usageRefreshAction": "Refresh usage",
+  "@usageRefreshAction": {
+    "description": "Button and tooltip that refreshes usage data."
+  },
+  "usageComingSoon": "Usage sync is not available in this milestone",
+  "@usageComingSoon": {
+    "description": "Snackbar message when the placeholder usage refresh is tapped."
+  },
+  "settingsTitle": "Settings",
+  "@settingsTitle": {
+    "description": "Page title for the Settings tab."
+  },
+  "settingsSectionModelsAgents": "Models & agents",
+  "@settingsSectionModelsAgents": {
+    "description": "Settings section heading for model and agent settings."
+  },
+  "settingsDefaultModel": "Default model",
+  "@settingsDefaultModel": {
+    "description": "Settings row title for the default model."
+  },
+  "settingsDefaultModelSubtitle": "Choose the model used by new chats",
+  "@settingsDefaultModelSubtitle": {
+    "description": "Settings row subtitle for the default model."
+  },
+  "settingsAgents": "Agents",
+  "@settingsAgents": {
+    "description": "Settings row title for agents."
+  },
+  "settingsAgentsSubtitle": "Configure agent loop and tools",
+  "@settingsAgentsSubtitle": {
+    "description": "Settings row subtitle for agents."
+  },
+  "settingsSectionIntegrations": "Integrations",
+  "@settingsSectionIntegrations": {
+    "description": "Settings section heading for integrations."
+  },
+  "settingsMcpServers": "MCP servers",
+  "@settingsMcpServers": {
+    "description": "Settings row title for MCP servers."
+  },
+  "settingsMcpServersSubtitle": "Manage HTTP/SSE tool servers",
+  "@settingsMcpServersSubtitle": {
+    "description": "Settings row subtitle for MCP servers."
+  },
+  "settingsNetwork": "Network & proxy",
+  "@settingsNetwork": {
+    "description": "Settings row title for network and proxy settings."
+  },
+  "settingsNetworkSubtitle": "Proxy, TLS and local network access",
+  "@settingsNetworkSubtitle": {
+    "description": "Settings row subtitle for network and proxy settings."
+  },
+  "settingsSectionData": "Data & privacy",
+  "@settingsSectionData": {
+    "description": "Settings section heading for data and privacy."
+  },
+  "settingsPrivacy": "Privacy & security",
+  "@settingsPrivacy": {
+    "description": "Settings row title for privacy and security."
+  },
+  "settingsPrivacySubtitle": "Secret vault, masking rules and app lock",
+  "@settingsPrivacySubtitle": {
+    "description": "Settings row subtitle for privacy and security."
+  },
+  "settingsBackup": "Backup & sync",
+  "@settingsBackup": {
+    "description": "Settings row title for backup and sync."
+  },
+  "settingsBackupSubtitle": "Encrypted backups and sync destinations",
+  "@settingsBackupSubtitle": {
+    "description": "Settings row subtitle for backup and sync."
+  },
+  "settingsSectionApp": "App",
+  "@settingsSectionApp": {
+    "description": "Settings section heading for app-level settings."
+  },
+  "settingsAppearance": "Appearance",
+  "@settingsAppearance": {
+    "description": "Settings row title for appearance."
+  },
+  "settingsAppearanceSubtitle": "Theme, density and text size",
+  "@settingsAppearanceSubtitle": {
+    "description": "Settings row subtitle for appearance."
+  },
+  "settingsDiagnostics": "Core diagnostics",
+  "@settingsDiagnostics": {
+    "description": "Settings row title for Core diagnostics."
+  },
+  "settingsDiagnosticsSubtitle": "Handshake and streaming echo (M1)",
+  "@settingsDiagnosticsSubtitle": {
+    "description": "Settings row subtitle for Core diagnostics."
+  },
+  "settingsAbout": "About",
+  "@settingsAbout": {
+    "description": "Settings row title for About."
+  },
+  "settingsAboutSubtitle": "Version, licenses and project info",
+  "@settingsAboutSubtitle": {
+    "description": "Settings row subtitle for About."
+  },
+  "settingsItemComingSoon": "This setting is not available in this milestone",
+  "@settingsItemComingSoon": {
+    "description": "Snackbar message when a placeholder settings row is tapped."
+  },
+  "aboutTitle": "About PolyRoute",
+  "aboutDescription": "An on-device AI routing workspace built with Flutter and Rust.",
+  "aboutVersionLabel": "Version",
+  "aboutLicenseLabel": "License",
+  "aboutLicenseValue": "Apache License 2.0",
+  "aboutFontsNotice": "Fonts: Inter and JetBrains Mono (SIL Open Font License 1.1)",
+  "aboutOpenSourceLicensesAction": "Open-source licenses",
+  "aboutOpenSourceLicensesSubtitle": "Licenses for Flutter, Rust crates and packages used by PolyRoute",
+  "startupBlockedTitle": "PolyRoute can't start",
+  "errorValidationInvalidArgument": "Some input is invalid. Check the values and try again.",
+  "@errorValidationInvalidArgument": {
+    "description": "User-facing message for error code validation.invalid_argument."
+  },
+  "errorCoreContractIncompatible": "This app and core build are incompatible. Update PolyRoute and try again.",
+  "@errorCoreContractIncompatible": {
+    "description": "User-facing message for error code core.contract_incompatible."
+  },
+  "errorCoreNotInitialized": "Core is not initialized yet. Restart the app and try again.",
+  "@errorCoreNotInitialized": {
+    "description": "User-facing message for error code core.not_initialized."
+  },
+  "errorCoreAlreadyInitialized": "Core is already initialized with different settings.",
+  "@errorCoreAlreadyInitialized": {
+    "description": "User-facing message for error code core.already_initialized."
+  },
+  "errorInternalUnexpected": "PolyRoute hit an unexpected error. Restart the app and try again.",
+  "@errorInternalUnexpected": {
+    "description": "User-facing message for error code internal.unexpected."
+  },
+  "errorUnknown": "Something went wrong. Try again.",
+  "@errorUnknown": {
+    "description": "Fallback user-facing message for an unrecognized error code."
   }
 }

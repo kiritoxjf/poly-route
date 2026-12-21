@@ -47,6 +47,12 @@ fn core_set_lifecycle(state: CoreLifecycleStateDto) -> Result<LifecycleAckDto, C
   - `background_expiring`：系统即将挂起/后台时间到期；Core 取消活动网络/工具任务，持久化部分输出，将 run 标记为 `interrupted`，使待审批失效。
 - iOS/Android 的 `beginBackgroundTask`、前台服务、通知权限由 Flutter 平台服务负责；Core 不直接调用平台生命周期 API。
 
+#### M1 实现子集（当前）
+
+- M1 已落地 `core_initialize`、`core_handshake`、`core_set_lifecycle` 与结构化 `CoreErrorDto`；`CoreInitDto` 当前仅包含 `client_contract_version`、`app_version`、`platform`、`locale`。`data_dir` 与 `master_key` 在 M2 落地 SQLite 与保险库时按本契约追加，M1 不传递未使用的路径或密钥。
+- M1 启动流程：`main()` 先 `RustLib.init()`，再调用 `core_initialize`；失败（含 `core.contract_incompatible`）或握手版本不匹配时显示阻塞式启动错误页，不进入业务界面。前台/后台切换通过 `WidgetsBindingObserver` 转发 `core_set_lifecycle`。
+- `echo_stream` 是 M1 开发/诊断用回显通道（Settings → Core diagnostics），不承载业务事件；正式流式 run 语义（取消、背压、重放、`stream.lagged`）随 M2/M3 按 §6 实现。
+
 ### 3.2 握手 DTO
 
 ```text

@@ -4,7 +4,7 @@
 
 ## 0. 当前阶段
 
-- 仓库处于 **M1 骨架阶段**：已落地设计文档、工程基础配置、Rust workspace（`rust/`，各 crate 为最小骨架，`polyroute-core` 提供握手与 UTF-8 回显分块，`polyroute-cli` 提供 `handshake`/`echo` 命令）、Flutter 应用（`app/`，含主题 token、ARB 中英文、Echo 回显骨架与测试）、FRB 2.13.0 桥接（`rust/crates/ffi` + `app/lib/core/ffi/generated`）、CI（`.github/workflows/ci.yml`）与 Husky/commitlint 提交钩子。
+- 仓库处于 **M1 骨架阶段**：已落地设计文档、工程基础配置、Rust workspace（`rust/`，`polyroute-core` 提供契约校验、结构化错误模型、握手与 UTF-8 回显分块，`polyroute-ffi` 暴露初始化/生命周期/开发回显流，`polyroute-cli` 提供 `handshake`/`echo` 命令）、Flutter 应用（`app/`，含主题 token、ARB 中英文、5 tab 导航壳（设置页保留诊断与开源许可证入口）、初始化握手与阻塞式错误页、Echo 诊断页）、FRB 2.13.0 桥接（`rust/crates/ffi` + `app/lib/core/ffi/generated`）、CI（`.github/workflows/ci.yml`）与 Husky/commitlint 提交钩子。
 - 未经任务明确要求，不要凭空扩展后续里程碑范围或改动设计决策；需要落地 M2+ 功能时，先确认对应里程碑（见 README 的 Roadmap / 路线图章节）。
 - 若实现与文档冲突，以 README 的产品/架构约定为准；若文档本身需要变更，在同一变更中更新文档并说明原因。
 

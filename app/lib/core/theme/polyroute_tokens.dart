@@ -232,6 +232,67 @@ class PolyRouteRadii {
   }
 }
 
+/// Density tokens from DESIGN.md §5. "compact" is the v1 default; "standard"
+/// widens spacing and row heights without changing information structure, and
+/// is applied automatically when the system text scale reaches 1.5x.
+@immutable
+class PolyRouteDensityTokens {
+  const PolyRouteDensityTokens({
+    required this.pagePadding,
+    required this.cardPadding,
+    required this.cardGap,
+    required this.sectionGap,
+    required this.listRowMinHeight,
+    required this.appBarMinHeight,
+    required this.pageBottomPadding,
+  });
+
+  final double pagePadding;
+  final double cardPadding;
+  final double cardGap;
+  final double sectionGap;
+  final double listRowMinHeight;
+  final double appBarMinHeight;
+  final double pageBottomPadding;
+
+  static const compact = PolyRouteDensityTokens(
+    pagePadding: 16,
+    cardPadding: 12,
+    cardGap: 12,
+    sectionGap: 16,
+    listRowMinHeight: 52,
+    appBarMinHeight: 52,
+    pageBottomPadding: 24,
+  );
+
+  static const standard = PolyRouteDensityTokens(
+    pagePadding: 16,
+    cardPadding: 16,
+    cardGap: 16,
+    sectionGap: 24,
+    listRowMinHeight: 64,
+    appBarMinHeight: 56,
+    pageBottomPadding: 32,
+  );
+
+  static PolyRouteDensityTokens lerp(
+    PolyRouteDensityTokens a,
+    PolyRouteDensityTokens b,
+    double t,
+  ) {
+    double mix(double x, double y) => x + (y - x) * t;
+    return PolyRouteDensityTokens(
+      pagePadding: mix(a.pagePadding, b.pagePadding),
+      cardPadding: mix(a.cardPadding, b.cardPadding),
+      cardGap: mix(a.cardGap, b.cardGap),
+      sectionGap: mix(a.sectionGap, b.sectionGap),
+      listRowMinHeight: mix(a.listRowMinHeight, b.listRowMinHeight),
+      appBarMinHeight: mix(a.appBarMinHeight, b.appBarMinHeight),
+      pageBottomPadding: mix(a.pageBottomPadding, b.pageBottomPadding),
+    );
+  }
+}
+
 /// Theme extension carrying all PolyRoute design tokens.
 @immutable
 class PolyRouteTokens extends ThemeExtension<PolyRouteTokens> {
@@ -239,22 +300,26 @@ class PolyRouteTokens extends ThemeExtension<PolyRouteTokens> {
     this.colors = PolyRouteColors.dark,
     this.spacing = const PolyRouteSpacing(),
     this.radii = const PolyRouteRadii(),
+    this.density = PolyRouteDensityTokens.compact,
   });
 
   final PolyRouteColors colors;
   final PolyRouteSpacing spacing;
   final PolyRouteRadii radii;
+  final PolyRouteDensityTokens density;
 
   @override
   PolyRouteTokens copyWith({
     PolyRouteColors? colors,
     PolyRouteSpacing? spacing,
     PolyRouteRadii? radii,
+    PolyRouteDensityTokens? density,
   }) {
     return PolyRouteTokens(
       colors: colors ?? this.colors,
       spacing: spacing ?? this.spacing,
       radii: radii ?? this.radii,
+      density: density ?? this.density,
     );
   }
 
@@ -265,6 +330,7 @@ class PolyRouteTokens extends ThemeExtension<PolyRouteTokens> {
       colors: PolyRouteColors.lerp(colors, other.colors, t),
       spacing: PolyRouteSpacing.lerp(spacing, other.spacing, t),
       radii: PolyRouteRadii.lerp(radii, other.radii, t),
+      density: PolyRouteDensityTokens.lerp(density, other.density, t),
     );
   }
 }

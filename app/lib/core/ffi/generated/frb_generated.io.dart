@@ -33,10 +33,40 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String dco_decode_String(dynamic raw);
 
   @protected
+  ActionTargetDto dco_decode_action_target_dto(dynamic raw);
+
+  @protected
   bool dco_decode_bool(dynamic raw);
 
   @protected
+  ActionTargetDto dco_decode_box_autoadd_action_target_dto(dynamic raw);
+
+  @protected
+  CoreInitDto dco_decode_box_autoadd_core_init_dto(dynamic raw);
+
+  @protected
   EchoRequestDto dco_decode_box_autoadd_echo_request_dto(dynamic raw);
+
+  @protected
+  SettingsSectionDto dco_decode_box_autoadd_settings_section_dto(dynamic raw);
+
+  @protected
+  BigInt dco_decode_box_autoadd_u_64(dynamic raw);
+
+  @protected
+  CoreErrorDto dco_decode_core_error_dto(dynamic raw);
+
+  @protected
+  CoreInitDto dco_decode_core_init_dto(dynamic raw);
+
+  @protected
+  CoreLifecycleStateDto dco_decode_core_lifecycle_state_dto(dynamic raw);
+
+  @protected
+  DetailEntryDto dco_decode_detail_entry_dto(dynamic raw);
+
+  @protected
+  DetailKeyDto dco_decode_detail_key_dto(dynamic raw);
 
   @protected
   EchoEventDto dco_decode_echo_event_dto(dynamic raw);
@@ -45,19 +75,66 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EchoRequestDto dco_decode_echo_request_dto(dynamic raw);
 
   @protected
+  ErrorActionKindDto dco_decode_error_action_kind_dto(dynamic raw);
+
+  @protected
+  ErrorCategoryDto dco_decode_error_category_dto(dynamic raw);
+
+  @protected
+  ErrorDetailsDto dco_decode_error_details_dto(dynamic raw);
+
+  @protected
+  FieldErrorDto dco_decode_field_error_dto(dynamic raw);
+
+  @protected
   HandshakeDto dco_decode_handshake_dto(dynamic raw);
+
+  @protected
+  int dco_decode_i_32(dynamic raw);
 
   @protected
   PlatformInt64 dco_decode_i_64(dynamic raw);
 
   @protected
+  LifecycleAckDto dco_decode_lifecycle_ack_dto(dynamic raw);
+
+  @protected
   List<String> dco_decode_list_String(dynamic raw);
+
+  @protected
+  List<DetailEntryDto> dco_decode_list_detail_entry_dto(dynamic raw);
+
+  @protected
+  List<FieldErrorDto> dco_decode_list_field_error_dto(dynamic raw);
 
   @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
+  List<SuggestedActionDto> dco_decode_list_suggested_action_dto(dynamic raw);
+
+  @protected
+  ActionTargetDto? dco_decode_opt_box_autoadd_action_target_dto(dynamic raw);
+
+  @protected
+  SettingsSectionDto? dco_decode_opt_box_autoadd_settings_section_dto(
+    dynamic raw,
+  );
+
+  @protected
+  BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw);
+
+  @protected
+  SettingsSectionDto dco_decode_settings_section_dto(dynamic raw);
+
+  @protected
+  SuggestedActionDto dco_decode_suggested_action_dto(dynamic raw);
+
+  @protected
   int dco_decode_u_32(dynamic raw);
+
+  @protected
+  BigInt dco_decode_u_64(dynamic raw);
 
   @protected
   int dco_decode_u_8(dynamic raw);
@@ -77,12 +154,50 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
+  ActionTargetDto sse_decode_action_target_dto(SseDeserializer deserializer);
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer);
+
+  @protected
+  ActionTargetDto sse_decode_box_autoadd_action_target_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CoreInitDto sse_decode_box_autoadd_core_init_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   EchoRequestDto sse_decode_box_autoadd_echo_request_dto(
     SseDeserializer deserializer,
   );
+
+  @protected
+  SettingsSectionDto sse_decode_box_autoadd_settings_section_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer);
+
+  @protected
+  CoreErrorDto sse_decode_core_error_dto(SseDeserializer deserializer);
+
+  @protected
+  CoreInitDto sse_decode_core_init_dto(SseDeserializer deserializer);
+
+  @protected
+  CoreLifecycleStateDto sse_decode_core_lifecycle_state_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DetailEntryDto sse_decode_detail_entry_dto(SseDeserializer deserializer);
+
+  @protected
+  DetailKeyDto sse_decode_detail_key_dto(SseDeserializer deserializer);
 
   @protected
   EchoEventDto sse_decode_echo_event_dto(SseDeserializer deserializer);
@@ -91,28 +206,86 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EchoRequestDto sse_decode_echo_request_dto(SseDeserializer deserializer);
 
   @protected
+  ErrorActionKindDto sse_decode_error_action_kind_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ErrorCategoryDto sse_decode_error_category_dto(SseDeserializer deserializer);
+
+  @protected
+  ErrorDetailsDto sse_decode_error_details_dto(SseDeserializer deserializer);
+
+  @protected
+  FieldErrorDto sse_decode_field_error_dto(SseDeserializer deserializer);
+
+  @protected
   HandshakeDto sse_decode_handshake_dto(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_i_32(SseDeserializer deserializer);
 
   @protected
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
 
   @protected
+  LifecycleAckDto sse_decode_lifecycle_ack_dto(SseDeserializer deserializer);
+
+  @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
+
+  @protected
+  List<DetailEntryDto> sse_decode_list_detail_entry_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<FieldErrorDto> sse_decode_list_field_error_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
+  List<SuggestedActionDto> sse_decode_list_suggested_action_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ActionTargetDto? sse_decode_opt_box_autoadd_action_target_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SettingsSectionDto? sse_decode_opt_box_autoadd_settings_section_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer);
+
+  @protected
+  SettingsSectionDto sse_decode_settings_section_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SuggestedActionDto sse_decode_suggested_action_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   int sse_decode_u_32(SseDeserializer deserializer);
+
+  @protected
+  BigInt sse_decode_u_64(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_8(SseDeserializer deserializer);
 
   @protected
   void sse_decode_unit(SseDeserializer deserializer);
-
-  @protected
-  int sse_decode_i_32(SseDeserializer deserializer);
 
   @protected
   void sse_encode_AnyhowException(
@@ -130,13 +303,61 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
+  void sse_encode_action_target_dto(
+    ActionTargetDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_action_target_dto(
+    ActionTargetDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_core_init_dto(
+    CoreInitDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_echo_request_dto(
     EchoRequestDto self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_box_autoadd_settings_section_dto(
+    SettingsSectionDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_core_error_dto(CoreErrorDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_core_init_dto(CoreInitDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_core_lifecycle_state_dto(
+    CoreLifecycleStateDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_detail_entry_dto(
+    DetailEntryDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_detail_key_dto(DetailKeyDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_echo_event_dto(EchoEventDto self, SseSerializer serializer);
@@ -148,13 +369,55 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_error_action_kind_dto(
+    ErrorActionKindDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_error_category_dto(
+    ErrorCategoryDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_error_details_dto(
+    ErrorDetailsDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_field_error_dto(FieldErrorDto self, SseSerializer serializer);
+
+  @protected
   void sse_encode_handshake_dto(HandshakeDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_i_32(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
 
   @protected
+  void sse_encode_lifecycle_ack_dto(
+    LifecycleAckDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_detail_entry_dto(
+    List<DetailEntryDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_field_error_dto(
+    List<FieldErrorDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_prim_u_8_strict(
@@ -163,16 +426,49 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_suggested_action_dto(
+    List<SuggestedActionDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_action_target_dto(
+    ActionTargetDto? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_settings_section_dto(
+    SettingsSectionDto? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_settings_section_dto(
+    SettingsSectionDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_suggested_action_dto(
+    SuggestedActionDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_u_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_u_64(BigInt self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_8(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_i_32(int self, SseSerializer serializer);
 }
 
 // Section: wire_class

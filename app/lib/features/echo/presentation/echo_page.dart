@@ -7,8 +7,8 @@ import 'package:polyroute/core/theme/polyroute_theme.dart';
 import 'package:polyroute/features/echo/application/echo_controller.dart';
 import 'package:polyroute/l10n/generated/app_localizations.dart';
 
-/// M1 skeleton screen: verifies the Rust handshake and the streaming echo
-/// channel end to end. Replaced by the real 5-tab shell in M2.
+/// Core diagnostics screen: verifies the Rust handshake and the streaming echo
+/// channel end to end, reachable from Settings → Core diagnostics.
 class EchoPage extends ConsumerStatefulWidget {
   const EchoPage({super.key});
 
@@ -77,6 +77,15 @@ class _EchoPageState extends ConsumerState<EchoPage> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (Navigator.of(context).canPop()) ...[
+                        IconButton(
+                          tooltip: MaterialLocalizations.of(context)
+                              .backButtonTooltip,
+                          onPressed: () => Navigator.of(context).maybePop(),
+                          icon: const Icon(LucideIcons.arrowLeft, size: 24),
+                        ),
+                        SizedBox(width: tokens.spacing.s4),
+                      ],
                       Container(
                         width: 36,
                         height: 36,

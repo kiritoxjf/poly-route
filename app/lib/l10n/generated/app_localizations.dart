@@ -214,6 +214,402 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =0{No chunks} =1{1 chunk} other{{count} chunks}}'**
   String echoChunkCount(int count);
+
+  /// Bottom navigation label for the Chat tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat'**
+  String get tabChat;
+
+  /// Bottom navigation label for the Routing tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Routing'**
+  String get tabRouting;
+
+  /// Bottom navigation label for the Providers tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Providers'**
+  String get tabProviders;
+
+  /// Bottom navigation label for the Usage tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage'**
+  String get tabUsage;
+
+  /// Bottom navigation label for the Settings tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get tabSettings;
+
+  /// Page title for the Chat tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat'**
+  String get chatTitle;
+
+  /// Empty state title on the Chat page.
+  ///
+  /// In en, this message translates to:
+  /// **'No conversations yet'**
+  String get chatEmptyTitle;
+
+  /// Empty state body explaining how conversations appear on the Chat page.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a chat after adding a provider and route. Your conversations will appear here.'**
+  String get chatEmptyMessage;
+
+  /// Button that starts a new chat.
+  ///
+  /// In en, this message translates to:
+  /// **'New chat'**
+  String get chatNewAction;
+
+  /// Placeholder hint in the chat composer preview.
+  ///
+  /// In en, this message translates to:
+  /// **'Message input will be available with Chat in M2'**
+  String get chatComposerHint;
+
+  /// Accessible label and tooltip for the chat send button.
+  ///
+  /// In en, this message translates to:
+  /// **'Send message'**
+  String get chatSendButton;
+
+  /// Snackbar message when the placeholder chat action is tapped.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat sending is not available in this milestone'**
+  String get chatSendComingSoon;
+
+  /// Page title for the Routing tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Routing'**
+  String get routingTitle;
+
+  /// Empty state title on the Routing page.
+  ///
+  /// In en, this message translates to:
+  /// **'No routing groups yet'**
+  String get routingEmptyTitle;
+
+  /// Empty state body explaining what routing groups do.
+  ///
+  /// In en, this message translates to:
+  /// **'Group providers, set fallback order and quotas. Routing groups decide which provider serves each request.'**
+  String get routingEmptyMessage;
+
+  /// Button that creates a routing group.
+  ///
+  /// In en, this message translates to:
+  /// **'Create routing group'**
+  String get routingCreateAction;
+
+  /// Snackbar message when the placeholder routing action is tapped.
+  ///
+  /// In en, this message translates to:
+  /// **'Routing group editing is not available in this milestone'**
+  String get routingComingSoon;
+
+  /// Page title for the Providers tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Providers'**
+  String get providersTitle;
+
+  /// Empty state title on the Providers page.
+  ///
+  /// In en, this message translates to:
+  /// **'No providers connected'**
+  String get providersEmptyTitle;
+
+  /// Empty state body explaining how to connect a provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an API provider or connect a remote Magpie instance to start routing requests.'**
+  String get providersEmptyMessage;
+
+  /// Button that adds a provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Add provider'**
+  String get providersAddAction;
+
+  /// Snackbar message when the placeholder provider action is tapped.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider setup is not available in this milestone'**
+  String get providersComingSoon;
+
+  /// Page title for the Usage tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage'**
+  String get usageTitle;
+
+  /// Empty state title on the Usage page.
+  ///
+  /// In en, this message translates to:
+  /// **'No usage recorded'**
+  String get usageEmptyTitle;
+
+  /// Empty state body explaining when usage data appears.
+  ///
+  /// In en, this message translates to:
+  /// **'Token counts, cost and request history will appear here after the first request completes.'**
+  String get usageEmptyMessage;
+
+  /// Button and tooltip that refreshes usage data.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh usage'**
+  String get usageRefreshAction;
+
+  /// Snackbar message when the placeholder usage refresh is tapped.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage sync is not available in this milestone'**
+  String get usageComingSoon;
+
+  /// Page title for the Settings tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settingsTitle;
+
+  /// Settings section heading for model and agent settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Models & agents'**
+  String get settingsSectionModelsAgents;
+
+  /// Settings row title for the default model.
+  ///
+  /// In en, this message translates to:
+  /// **'Default model'**
+  String get settingsDefaultModel;
+
+  /// Settings row subtitle for the default model.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the model used by new chats'**
+  String get settingsDefaultModelSubtitle;
+
+  /// Settings row title for agents.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents'**
+  String get settingsAgents;
+
+  /// Settings row subtitle for agents.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure agent loop and tools'**
+  String get settingsAgentsSubtitle;
+
+  /// Settings section heading for integrations.
+  ///
+  /// In en, this message translates to:
+  /// **'Integrations'**
+  String get settingsSectionIntegrations;
+
+  /// Settings row title for MCP servers.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP servers'**
+  String get settingsMcpServers;
+
+  /// Settings row subtitle for MCP servers.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage HTTP/SSE tool servers'**
+  String get settingsMcpServersSubtitle;
+
+  /// Settings row title for network and proxy settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Network & proxy'**
+  String get settingsNetwork;
+
+  /// Settings row subtitle for network and proxy settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Proxy, TLS and local network access'**
+  String get settingsNetworkSubtitle;
+
+  /// Settings section heading for data and privacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Data & privacy'**
+  String get settingsSectionData;
+
+  /// Settings row title for privacy and security.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy & security'**
+  String get settingsPrivacy;
+
+  /// Settings row subtitle for privacy and security.
+  ///
+  /// In en, this message translates to:
+  /// **'Secret vault, masking rules and app lock'**
+  String get settingsPrivacySubtitle;
+
+  /// Settings row title for backup and sync.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup & sync'**
+  String get settingsBackup;
+
+  /// Settings row subtitle for backup and sync.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted backups and sync destinations'**
+  String get settingsBackupSubtitle;
+
+  /// Settings section heading for app-level settings.
+  ///
+  /// In en, this message translates to:
+  /// **'App'**
+  String get settingsSectionApp;
+
+  /// Settings row title for appearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get settingsAppearance;
+
+  /// Settings row subtitle for appearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme, density and text size'**
+  String get settingsAppearanceSubtitle;
+
+  /// Settings row title for Core diagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'Core diagnostics'**
+  String get settingsDiagnostics;
+
+  /// Settings row subtitle for Core diagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'Handshake and streaming echo (M1)'**
+  String get settingsDiagnosticsSubtitle;
+
+  /// Settings row title for About.
+  ///
+  /// In en, this message translates to:
+  /// **'About'**
+  String get settingsAbout;
+
+  /// Settings row subtitle for About.
+  ///
+  /// In en, this message translates to:
+  /// **'Version, licenses and project info'**
+  String get settingsAboutSubtitle;
+
+  /// Snackbar message when a placeholder settings row is tapped.
+  ///
+  /// In en, this message translates to:
+  /// **'This setting is not available in this milestone'**
+  String get settingsItemComingSoon;
+
+  /// No description provided for @aboutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'About PolyRoute'**
+  String get aboutTitle;
+
+  /// No description provided for @aboutDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'An on-device AI routing workspace built with Flutter and Rust.'**
+  String get aboutDescription;
+
+  /// No description provided for @aboutVersionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Version'**
+  String get aboutVersionLabel;
+
+  /// No description provided for @aboutLicenseLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'License'**
+  String get aboutLicenseLabel;
+
+  /// No description provided for @aboutLicenseValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Apache License 2.0'**
+  String get aboutLicenseValue;
+
+  /// No description provided for @aboutFontsNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Fonts: Inter and JetBrains Mono (SIL Open Font License 1.1)'**
+  String get aboutFontsNotice;
+
+  /// No description provided for @aboutOpenSourceLicensesAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Open-source licenses'**
+  String get aboutOpenSourceLicensesAction;
+
+  /// No description provided for @aboutOpenSourceLicensesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Licenses for Flutter, Rust crates and packages used by PolyRoute'**
+  String get aboutOpenSourceLicensesSubtitle;
+
+  /// No description provided for @startupBlockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'PolyRoute can\'t start'**
+  String get startupBlockedTitle;
+
+  /// User-facing message for error code validation.invalid_argument.
+  ///
+  /// In en, this message translates to:
+  /// **'Some input is invalid. Check the values and try again.'**
+  String get errorValidationInvalidArgument;
+
+  /// User-facing message for error code core.contract_incompatible.
+  ///
+  /// In en, this message translates to:
+  /// **'This app and core build are incompatible. Update PolyRoute and try again.'**
+  String get errorCoreContractIncompatible;
+
+  /// User-facing message for error code core.not_initialized.
+  ///
+  /// In en, this message translates to:
+  /// **'Core is not initialized yet. Restart the app and try again.'**
+  String get errorCoreNotInitialized;
+
+  /// User-facing message for error code core.already_initialized.
+  ///
+  /// In en, this message translates to:
+  /// **'Core is already initialized with different settings.'**
+  String get errorCoreAlreadyInitialized;
+
+  /// User-facing message for error code internal.unexpected.
+  ///
+  /// In en, this message translates to:
+  /// **'PolyRoute hit an unexpected error. Restart the app and try again.'**
+  String get errorInternalUnexpected;
+
+  /// Fallback user-facing message for an unrecognized error code.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Try again.'**
+  String get errorUnknown;
 }
 
 class _AppLocalizationsDelegate

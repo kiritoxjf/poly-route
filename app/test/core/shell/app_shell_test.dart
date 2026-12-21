@@ -1,0 +1,97 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:polyroute/app.dart';
+import 'package:polyroute/core/shell/polyroute_navigation.dart';
+import 'package:polyroute/l10n/generated/app_localizations.dart';
+
+Future<void> _pumpAppAt(WidgetTester tester, Size size) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpWidget(const ProviderScope(child: PolyRouteApp()));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('compact width shows five-tab bottom navigation', (tester) async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    await _pumpAppAt(tester, const Size(400, 800));
+
+    expect(find.byType(PolyRouteBottomNavBar), findsOneWidget);
+    expect(find.byType(PolyRouteNavRail), findsNothing);
+    expect(find.text(l10n.chatEmptyTitle), findsOneWidget);
+
+    final nav = find.byType(PolyRouteBottomNavBar);
+    for (final tab in [
+      l10n.tabChat,
+      l10n.tabRouting,
+      l10n.tabProviders,
+      l10n.tabUsage,
+      l10n.tabSettings,
+    ]) {
+      expect(
+        find.descendant(of: nav, matching: find.text(tab)),
+        findsOneWidget,
+      );
+    }
+
+    await tester.tap(
+      find.descendant(of: nav, matching: find.text(l10n.tabProviders)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.providersEmptyTitle), findsOneWidget);
+
+    await tester.tap(
+      find.descendant(of: nav, matching: find.text(l10n.tabUsage)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.usageEmptyTitle), findsOneWidget);
+  });
+
+  testWidgets('wide width shows navigation rail instead of bottom bar', (
+    tester,
+  ) async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    await _pumpAppAt(tester, const Size(900, 800));
+
+    expect(find.byType(PolyRouteNavRail), findsOneWidget);
+    expect(find.byType(PolyRouteBottomNavBar), findsNothing);
+
+    final rail = find.byType(PolyRouteNavRail);
+    expect(
+      find.descendant(of: rail, matching: find.text(l10n.tabSettings)),
+      findsOneWidget,
+    );
+
+    await tester.tap(
+      find.descendant(of: rail, matching: find.text(l10n.tabRouting)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.routingEmptyTitle), findsOneWidget);
+  });
+
+  testWidgets('bottom navigation labels survive 200% text scaling', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await _pumpAppAt(tester, const Size(360, 800));
+    expect(find.byType(PolyRouteBottomNavBar), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('settings lists the core diagnostics entry', (tester) async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    await _pumpAppAt(tester, const Size(400, 800));
+
+    await tester.tap(find.text(l10n.tabSettings));
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.settingsDefaultModel), findsOneWidget);
+    expect(find.text(l10n.settingsDiagnostics), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}

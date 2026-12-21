@@ -9,6 +9,18 @@ extension PolyRouteThemeContext on BuildContext {
 
   PolyRouteMotion get motion => Theme.of(this).extension<PolyRouteMotion>()!;
 
+  /// Effective density: the configured density unless the system text scale
+  /// reaches 1.5x (DESIGN.md §5 / §14), which switches to standard spacing.
+  PolyRouteDensityTokens get layoutTokens {
+    final configured = tokens.density;
+    final data = MediaQuery.maybeOf(this);
+    final scale = data == null ? 1.0 : data.textScaler.scale(14) / 14;
+    return scale >= 1.5 ? PolyRouteDensityTokens.standard : configured;
+  }
+
+  /// True when non-essential motion should be suppressed (DESIGN.md §10).
+  bool get reduceMotion => MediaQuery.maybeOf(this)?.disableAnimations ?? false;
+
   /// Monospace style for model IDs, versions, metrics, and other literal data.
   TextStyle monoText({Color? color, double? fontSize}) {
     final theme = Theme.of(this);
@@ -286,7 +298,29 @@ abstract final class PolyRouteTheme {
         ),
         textStyle: textTheme.bodySmall!.copyWith(color: colors.ink),
       ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: colors.surface2,
+        contentTextStyle: textTheme.bodySmall!.copyWith(color: colors.ink),
+        behavior: SnackBarBehavior.floating,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(tokens.radii.control),
+          side: BorderSide(color: colors.hairlineStrong),
+        ),
+      ),
       extensions: <ThemeExtension<dynamic>>[tokens, motion],
+    );
+  }
+
+  /// System bar styling for the v1 dark theme (DESIGN.md §9).
+  static SystemUiOverlayStyle systemOverlayStyle(PolyRouteColors colors) {
+    return SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.light,
+      statusBarBrightness: Brightness.dark,
+      systemNavigationBarColor: colors.surface1,
+      systemNavigationBarDividerColor: colors.hairline,
+      systemNavigationBarIconBrightness: Brightness.light,
     );
   }
 }

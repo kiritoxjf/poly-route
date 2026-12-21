@@ -1,13 +1,21 @@
 //! Core domain types and pure business rules for PolyRoute.
 //!
-//! M1 keeps this crate intentionally small: a handshake description and a
-//! deterministic echo chunker used to prove the Flutter -> Rust streaming path.
-//! Provider, routing, agent, and storage services land in later milestones.
+//! M1 keeps this crate intentionally small: contract compatibility, the
+//! centralized error model, a handshake description and a deterministic echo
+//! chunker used to prove the Flutter -> Rust streaming path. Provider, routing,
+//! agent, and storage services land in later milestones.
 
 #![forbid(unsafe_code)]
 
-/// FFI contract version implemented by this Core build.
-pub const CONTRACT_VERSION: &str = "1.0.0";
+pub mod contract;
+pub mod error;
+
+pub use contract::{is_client_contract_compatible, ContractVersion, CONTRACT_VERSION};
+pub use error::{
+    codes, sanitize_detail_value, ActionTarget, CoreError, DetailEntry, DetailKey, ErrorActionKind,
+    ErrorCategory, ErrorCodeDescriptor, ErrorDetails, FieldError, SettingsSection, SuggestedAction,
+    ERROR_CODE_REGISTRY,
+};
 
 /// Core package version.
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -72,7 +80,7 @@ mod tests {
     fn handshake_describes_m1_contract() {
         let info = handshake_info();
 
-        assert_eq!(info.contract_version, "1.0.0");
+        assert_eq!(info.contract_version, CONTRACT_VERSION);
         assert_eq!(info.core_version, env!("CARGO_PKG_VERSION"));
         assert_eq!(info.schema_version, 0);
         assert_eq!(info.capabilities, vec!["dev.echo".to_string()]);

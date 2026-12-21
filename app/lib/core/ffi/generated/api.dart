@@ -7,10 +7,21 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `fmt`, `fmt`, `fmt`
+// These functions are ignored because they are not marked as `pub`: `handshake`, `initialize`, `map_action`, `map_detail`, `map_field_error`, `now_ms`, `run_guarded`, `runtime`, `set_lifecycle`, `with_runtime`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `CoreRuntime`, `InitializedCore`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`
+// These functions are ignored (category: IgnoreBecauseOwnerTyShouldIgnore): `default`
 
-/// Returns Core versions and capabilities without touching persistent storage.
+/// Initializes the M1 Core runtime. Must be the first successful command.
+Future<HandshakeDto> coreInitialize({required CoreInitDto init}) =>
+    RustLib.instance.api.crateApiCoreInitialize(init: init);
+
+/// Returns the stored handshake; fails with `core.not_initialized` before init.
 HandshakeDto coreHandshake() => RustLib.instance.api.crateApiCoreHandshake();
+
+/// Updates the foreground/background lifecycle state.
+LifecycleAckDto coreSetLifecycle({required CoreLifecycleStateDto state}) =>
+    RustLib.instance.api.crateApiCoreSetLifecycle(state: state);
 
 /// Streams `request.text` back in UTF-8 safe chunks, followed by a final
 /// `done = true` event with an empty delta.
@@ -19,6 +30,136 @@ HandshakeDto coreHandshake() => RustLib.instance.api.crateApiCoreHandshake();
 /// storage access and is replaced by the real run stream in M2/M3.
 Stream<EchoEventDto> echoStream({required EchoRequestDto request}) =>
     RustLib.instance.api.crateApiEchoStream(request: request);
+
+class ActionTargetDto {
+  final SettingsSectionDto? settingsSection;
+
+  const ActionTargetDto({this.settingsSection});
+
+  @override
+  int get hashCode => settingsSection.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ActionTargetDto &&
+          runtimeType == other.runtimeType &&
+          settingsSection == other.settingsSection;
+}
+
+/// Canonical error DTO crossing the FFI boundary (error-model.md §2).
+class CoreErrorDto implements FrbException {
+  final String code;
+  final ErrorCategoryDto category;
+  final String message;
+  final bool retryable;
+  final BigInt? retryAfterMs;
+  final List<SuggestedActionDto> suggestedActions;
+  final ErrorDetailsDto details;
+  final String diagnosticId;
+
+  const CoreErrorDto({
+    required this.code,
+    required this.category,
+    required this.message,
+    required this.retryable,
+    this.retryAfterMs,
+    required this.suggestedActions,
+    required this.details,
+    required this.diagnosticId,
+  });
+
+  @override
+  int get hashCode =>
+      code.hashCode ^
+      category.hashCode ^
+      message.hashCode ^
+      retryable.hashCode ^
+      retryAfterMs.hashCode ^
+      suggestedActions.hashCode ^
+      details.hashCode ^
+      diagnosticId.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CoreErrorDto &&
+          runtimeType == other.runtimeType &&
+          code == other.code &&
+          category == other.category &&
+          message == other.message &&
+          retryable == other.retryable &&
+          retryAfterMs == other.retryAfterMs &&
+          suggestedActions == other.suggestedActions &&
+          details == other.details &&
+          diagnosticId == other.diagnosticId;
+}
+
+/// Initialization payload for the M1 skeleton.
+///
+/// M1 has no SQLite or vault yet, so `data_dir` / `master_key` from the M0
+/// contract are intentionally not part of this DTO. They arrive together with
+/// the storage and vault work in M2; see docs/spec/ffi-contract.md §3.1.
+class CoreInitDto {
+  final String clientContractVersion;
+  final String appVersion;
+  final String platform;
+  final String locale;
+
+  const CoreInitDto({
+    required this.clientContractVersion,
+    required this.appVersion,
+    required this.platform,
+    required this.locale,
+  });
+
+  @override
+  int get hashCode =>
+      clientContractVersion.hashCode ^
+      appVersion.hashCode ^
+      platform.hashCode ^
+      locale.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CoreInitDto &&
+          runtimeType == other.runtimeType &&
+          clientContractVersion == other.clientContractVersion &&
+          appVersion == other.appVersion &&
+          platform == other.platform &&
+          locale == other.locale;
+}
+
+/// Foreground/background lifecycle signal forwarded by Flutter.
+enum CoreLifecycleStateDto { foreground, background, backgroundExpiring }
+
+class DetailEntryDto {
+  final DetailKeyDto key;
+  final String value;
+
+  const DetailEntryDto({required this.key, required this.value});
+
+  @override
+  int get hashCode => key.hashCode ^ value.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DetailEntryDto &&
+          runtimeType == other.runtimeType &&
+          key == other.key &&
+          value == other.value;
+}
+
+enum DetailKeyDto {
+  contractExpected,
+  contractActual,
+  schemaVersion,
+  resetAtMs,
+  limit,
+  actual,
+}
 
 /// One event from the development echo stream.
 class EchoEventDto {
@@ -70,6 +211,88 @@ class EchoRequestDto {
           delayMs == other.delayMs;
 }
 
+enum ErrorActionKindDto {
+  retry,
+  reauth,
+  openSettings,
+  editProvider,
+  editRouting,
+  switchModel,
+  wait,
+  updateApp,
+  compactContext,
+}
+
+enum ErrorCategoryDto {
+  validation,
+  auth,
+  permission,
+  notFound,
+  conflict,
+  rateLimit,
+  quota,
+  network,
+  timeout,
+  cancelled,
+  upstream,
+  routing,
+  agent,
+  tool,
+  mcp,
+  stream,
+  storage,
+  crypto,
+  backup,
+  sync_,
+  core,
+  internal,
+}
+
+class ErrorDetailsDto {
+  final List<FieldErrorDto> fieldErrors;
+  final List<DetailEntryDto> context;
+
+  const ErrorDetailsDto({required this.fieldErrors, required this.context});
+
+  static Future<ErrorDetailsDto> default_() =>
+      RustLib.instance.api.crateApiErrorDetailsDtoDefault();
+
+  @override
+  int get hashCode => fieldErrors.hashCode ^ context.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ErrorDetailsDto &&
+          runtimeType == other.runtimeType &&
+          fieldErrors == other.fieldErrors &&
+          context == other.context;
+}
+
+class FieldErrorDto {
+  final String field;
+  final String code;
+  final String message;
+
+  const FieldErrorDto({
+    required this.field,
+    required this.code,
+    required this.message,
+  });
+
+  @override
+  int get hashCode => field.hashCode ^ code.hashCode ^ message.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FieldErrorDto &&
+          runtimeType == other.runtimeType &&
+          field == other.field &&
+          code == other.code &&
+          message == other.message;
+}
+
 /// Handshake payload matching the M0 contract subset available in M1.
 class HandshakeDto {
   final String contractVersion;
@@ -104,4 +327,52 @@ class HandshakeDto {
           schemaVersion == other.schemaVersion &&
           capabilities == other.capabilities &&
           initializedAtMs == other.initializedAtMs;
+}
+
+/// Acknowledgement for `core_set_lifecycle`.
+class LifecycleAckDto {
+  final CoreLifecycleStateDto state;
+  final bool accepted;
+
+  const LifecycleAckDto({required this.state, required this.accepted});
+
+  @override
+  int get hashCode => state.hashCode ^ accepted.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LifecycleAckDto &&
+          runtimeType == other.runtimeType &&
+          state == other.state &&
+          accepted == other.accepted;
+}
+
+enum SettingsSectionDto {
+  network,
+  providers,
+  mcp,
+  usage,
+  privacy,
+  appearance,
+  backup,
+  about,
+}
+
+class SuggestedActionDto {
+  final ErrorActionKindDto kind;
+  final ActionTargetDto? target;
+
+  const SuggestedActionDto({required this.kind, this.target});
+
+  @override
+  int get hashCode => kind.hashCode ^ target.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SuggestedActionDto &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          target == other.target;
 }
