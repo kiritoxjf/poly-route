@@ -28,8 +28,29 @@
 - Android 为通用 APK（armv7 + aarch64 + x86_64 三 ABI）；按 ABI 拆分（`--split-per-abi`）或 App Bundle 分发可进一步减小单设备下载体积。
 - Windows 产物目录中占比较大的文件：`flutter_windows.dll` 20.35 MiB、`data/app.so` 6.22 MiB、字体 `InterVariable.ttf` 0.84 MiB + `JetBrainsMonoVariable.ttf` 0.29 MiB、`data/icudtl.dat` 0.82 MiB、`polyroute_ffi.dll` 0.49 MiB、`polyroute.exe` 0.09 MiB。
 - Android release 当前使用 debug 签名（`app/android` 中的 TODO），仅用于 M1 本地验证；正式分发前需配置 release 签名，包体数值可能随签名与混淆配置略有变化。
-- 尚未在真机或模拟器上测量启动时间与安装后占用；接入 Android 模拟器/真机后补充。
+- Android 运行验证在 API 36 x86_64 模拟器完成，结果见下节；尚未在实体真机上测量。
 - 临时工作区构建后已移除，不进入仓库。
+
+## Android 模拟器运行验证
+
+| 项目 | 结果 |
+| --- | --- |
+| 环境 | `polyroute_api36` AVD（`system-images;android-36;google_apis_playstore;x86_64`，`emulator-5554`，1080×2400，系统语言英文） |
+| 安装包 | `app-release.apk`（53,826,816 字节），`adb install -r` 成功；`versionName=0.1.0` |
+| 冷启动耗时 | `am start -W`（force-stop 后）：`TotalTime 1024 ms`，`WaitTime 1042 ms` |
+| 运行内存 | 启动后 `dumpsys meminfo`：`TOTAL PSS 82,257 KB`（约 80.3 MiB），`TOTAL RSS 157,780 KB`（约 154.1 MiB） |
+| 对照（debug APK） | 同一模拟器：冷启动 `TotalTime 3832 ms`，`TOTAL PSS 320,506 KB`（约 313.0 MiB）；仅作 debug 开销参考 |
+
+验证路径：
+
+- 首次启动直接进入 Chat 空状态；底部 5 个 tab（Chat / Routing / Providers / Usage / Settings）标签完整显示，选中项语义为 `selected=true`；逐个切换后各页面标题与空状态正确。
+- Settings → Core diagnostics：`Core handshake` 显示 Contract `1.0.0`、Core `0.1.0`、Schema `0`、Capabilities `dev.echo`；`Streaming echo` 显示 `Ready`。
+- 流式回显：输入 `hello polyroute` 返回 `5 chunks` 与 `Stream complete`；输入 62 字符文本返回 `21 chunks` 与 `Stream complete`。
+- 生命周期：切到后台再切回前台后页面状态保留，无崩溃。
+- Settings → About 显示版本 `0.1.0`、`Apache License 2.0` 与字体声明；进入 Open-source licenses 成功打开 Flutter `LicensePage` 与许可证列表。
+- `logcat` 未出现应用 `FATAL EXCEPTION`、`E/flutter`、`Unhandled Exception` 或 FRB content hash 错误。
+
+说明：release 构建仍使用 debug 签名（见上节），仅用于模拟器验收；模拟器为 x86_64 虚拟化环境，冷启动与内存数值不代表实体机表现。
 
 ## 复现
 
