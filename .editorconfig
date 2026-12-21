@@ -1,0 +1,45 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+[*.rs]
+indent_size = 4
+max_line_length = 100
+
+[*.toml]
+indent_size = 4
+max_line_length = 100
+
+[*.dart]
+indent_size = 2
+max_line_length = 80
+
+[*.{yaml,yml,json,jsonc,arb}]
+indent_size = 2
+max_line_length = 120
+
+[*.{kt,kts,swift}]
+indent_size = 4
+
+[*.{xml,plist,html,css,scss}]
+indent_size = 2
+
+[*.md]
+# Preserve Markdown hard line breaks (two trailing spaces).
+trim_trailing_whitespace = false
+max_line_length = 120
+
+[*.{sh,bash,zsh}]
+indent_size = 2
+
+[Makefile]
+indent_style = tab
+
+[*.{bat,cmd}]
+end_of_line = crlf

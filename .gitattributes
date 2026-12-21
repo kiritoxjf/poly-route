@@ -1,0 +1,59 @@
+# Normalize text files to LF in the repository; binary assets are marked explicitly.
+* text=auto eol=lf
+
+# Windows scripts may require CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary assets and archives.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.icns binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.jar binary
+*.zip binary
+*.gz binary
+*.tar binary
+*.7z binary
+*.mp4 binary
+*.webm binary
+*.mov binary
+*.mp3 binary
+*.wav binary
+*.pdf binary
+
+# Native libraries and build artifacts.
+*.so binary
+*.dll binary
+*.dylib binary
+*.a binary
+*.lib binary
+*.rlib binary
+*.o binary
+*.obj binary
+*.pdb binary
+*.exe binary
+*.class binary
+*.dex binary
+*.apk binary
+*.aab binary
+*.ipa binary
+
+# Local databases and user backups.
+*.db binary
+*.sqlite binary
+*.sqlite3 binary
+*.db-shm binary
+*.db-wal binary
+*.polyroute-backup binary
+
+# Generated bindings: keep diffs reviewable, but collapse in GitHub linguist.
+**/frb_generated*.rs linguist-generated=true
+app/lib/core/ffi/generated/** linguist-generated=true

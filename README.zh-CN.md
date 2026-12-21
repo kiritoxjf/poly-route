@@ -6,14 +6,14 @@
 [![平台](https://img.shields.io/badge/platform-iOS%20%7C%20Android-black)](#技术选型)
 [![核心](https://img.shields.io/badge/core-Rust-orange)](#技术选型)
 [![界面](https://img.shields.io/badge/UI-Flutter-02569B)](#技术选型)
-[![许可证](https://img.shields.io/badge/license-TBD-lightgrey)](#许可证)
+[![许可证](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](#许可证)
 
 > **移动端优先的多模型路由与端侧 Agent 工作台。**
 
 PolyRoute 把用户付费购买的各种模型来源 —— API Key、Coding Plan、订阅账号、远程 magpie 网关 —— 统一到一个可路由、可故障转移、可统计配额的模型池中，并在手机/平板上提供可调用 MCP 工具的端侧 Agent 对话体验。
 
 > [!NOTE]
-> **当前状态：方案设计阶段（M0）。** 仓库目前只有设计文档，尚无源码与构建配置。本 README 是产品与架构基线；工程规范见 [AGENTS.md](./AGENTS.md)。
+> **当前状态：方案设计阶段（M0）。** 仓库目前只有设计文档与仓库基础配置，尚无源码与构建配置。本 README 是产品与架构基线；工程规范见 [AGENTS.md](./AGENTS.md)。
 
 ## 目录
 
@@ -47,7 +47,7 @@ PolyRoute 把用户付费购买的各种模型来源 —— API Key、Coding Pla
 ## 当前状态
 
 - **里程碑：** M0 — 方案设计
-- **仓库内容：** `README.md`、`README.zh-CN.md`、`AGENTS.md`、`DESIGN.md`、`commitlint.config.mjs`
+- **仓库内容：** `README.md`、`README.zh-CN.md`、`AGENTS.md`、`DESIGN.md`、`docs/design/screens-and-flows.md`、`docs/spec/ffi-contract.md`、`docs/spec/error-model.md`、`docs/adr/`、`.gitattributes`、`.editorconfig`、`.gitignore`、`LICENSE`、`commitlint.config.mjs`
 - **下一里程碑：** M1 — Rust workspace、Flutter App 与 `flutter_rust_bridge` 骨架
 
 ## 项目简介
@@ -392,9 +392,15 @@ polyroute/
 ├── README.zh-CN.md            # 简体中文 README
 ├── AGENTS.md                  # 编码 Agent 工程规范
 ├── DESIGN.md                  # 视觉设计系统（深色 / 科技感 / 高信息密度）
+├── LICENSE                    # Apache License 2.0
+├── .editorconfig              # 格式与空白字符规则
+├── .gitattributes             # LF 归一化、二进制/生成文件标记
+├── .gitignore                 # 构建产物、密钥与本地配置
 ├── commitlint.config.mjs      # 提交信息规则
 ├── docs/
-│   ├── adr/                   # 架构决策记录
+│   ├── design/                # 页面清单、信息架构与核心用户流程
+│   ├── spec/                  # Flutter–Rust FFI 契约与错误模型
+│   ├── adr/                   # 架构决策记录（0000 模板、0001–0005）
 │   ├── compat/                # magpie 协议/备份兼容说明与测试向量
 │   └── subsystems/            # 各子系统细化设计（随实现补充）
 ├── rust/                      # Cargo workspace
@@ -476,15 +482,17 @@ flutter_rust_bridge_codegen generate
 4. **magpie 备份格式兼容：** 需确认格式版本与稳定测试向量；在验证前不承诺完全兼容。
 5. **iOS 后台长任务：** 产品上接受前台优先，还是为特定场景引入后台刷新/通知收尾，需要 M3 前定稿。
 6. **本地脱敏模型：** 模型选型、包体/内存占用、下载与更新策略待评估。
-7. **许可证：** PolyRoute 自身许可证待定（建议 MIT 或 Apache-2.0，落地前确认）；magpie 为 MIT，但 PolyRoute 不复制其代码。
 
 ## 文档
 
 - [README.md](./README.md) —— 英文产品与架构概览（主版本）
 - [README.zh-CN.md](./README.zh-CN.md) —— 简体中文版
 - [AGENTS.md](./AGENTS.md) —— 工程约束、架构规则、测试、安全与提交规范
-- [DESIGN.md](./DESIGN.md) —— 视觉设计系统与 UI 规范（深色、科技感、高信息密度；Linear 启发的移动端适配 token）
-- `docs/adr/` —— 架构决策记录（随决策建立）
+- [DESIGN.md](./DESIGN.md) —— 视觉与交互设计系统（v1 仅深色、科技感、高信息密度；token、动效、数据可视化、图标、文案与无障碍规范）
+- [docs/design/screens-and-flows.md](./docs/design/screens-and-flows.md) —— 信息架构、页面清单、核心用户流程与状态约定
+- [docs/spec/ffi-contract.md](./docs/spec/ffi-contract.md) —— Flutter–Rust FFI 契约：命令、流、DTO、版本协商、背压与密钥边界
+- [docs/spec/error-model.md](./docs/spec/error-model.md) —— 错误分类、稳定错误码、重试语义、建议动作、脱敏详情与本地化映射
+- [docs/adr/](./docs/adr/) —— 架构决策记录（0001 技术栈与 clean-room、0002 本地存储与保险库、0003 路由与故障转移、0004 远程 magpie 兼容、0005 许可证）
 - `docs/compat/` —— magpie 协议/数据兼容说明与测试向量
 - `docs/subsystems/` —— 各子系统细化设计（随实现补充）
 
@@ -500,6 +508,8 @@ flutter_rust_bridge_codegen generate
 
 ## 许可证
 
-PolyRoute 的许可证**待定**（建议 MIT 或 Apache-2.0，首次发布前确认）。
+PolyRoute 采用 **Apache License 2.0** 许可证，完整文本见 [LICENSE](./LICENSE)。
+
+除非另有明确声明，提交到本仓库的贡献均按 Apache-2.0 授权。第三方依赖保留各自许可证；Apache-2.0 不授予 PolyRoute 名称或 Logo 的商标使用权。
 
 [magpie](https://github.com/yetone/magpie) 采用 MIT 许可证。PolyRoute 是独立实现，不复制其源码或资源；PolyRoute 与 magpie 项目及作者无隶属关系，也未获其背书。

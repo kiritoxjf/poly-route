@@ -4,7 +4,7 @@
 
 ## 0. 当前阶段
 
-- 仓库处于 **M0 方案设计阶段**：目前只有 `README.md`、`README.zh-CN.md`、`AGENTS.md`、`DESIGN.md` 与 `commitlint.config.mjs`，尚无代码、构建脚本或依赖清单。
+- 仓库处于 **M0 方案设计阶段**：目前只有设计文档（`README.md`、`README.zh-CN.md`、`AGENTS.md`、`DESIGN.md`、`docs/design/screens-and-flows.md`、`docs/spec/ffi-contract.md`、`docs/spec/error-model.md`、`docs/adr/`）、工程基础配置（`.gitattributes`、`.editorconfig`、`.gitignore`、`LICENSE`）与 `commitlint.config.mjs`，尚无代码、构建脚本或依赖清单。
 - 未经任务明确要求，不要凭空创建大规模脚手架或改动设计决策；需要落地代码时，先确认对应里程碑（见 README 的 Roadmap / 路线图章节）。
 - 若实现与文档冲突，以 README 的产品/架构约定为准；若文档本身需要变更，在同一变更中更新文档并说明原因。
 
@@ -14,8 +14,11 @@
 | --- | --- |
 | `README.md`（英文主版本） / `README.zh-CN.md`（简体中文） | 产品定位、功能设计、总体架构、数据模型、路线图、风险；两版需同步，冲突时以英文版为准 |
 | `AGENTS.md` | 工程约束、目录与依赖规则、编码/测试/安全规范、常用命令 |
-| `DESIGN.md` | 视觉设计系统：深色/科技感/高信息密度 token（颜色、字体、间距、圆角、组件状态）与 UI 规范；所有 UI 变更的事实源 |
-| `docs/adr/NNNN-*.md`（待建） | 重大架构决策记录（技术选型、协议兼容策略、存储/加密方案等） |
+| `DESIGN.md` | 视觉与交互设计系统：v1 深色/科技感/高信息密度 token、组件、主题策略、动效与触感、数据可视化、图标、文案与无障碍规范；所有 UI 变更的事实源 |
+| `docs/design/screens-and-flows.md` | 页面与核心流程：信息架构、5 tab 归属、页面清单、核心用户流程、空/加载/错误状态约定 |
+| `docs/spec/ffi-contract.md` | Flutter–Rust FFI 契约：初始化/握手、命令与流、DTO、run 事件与审批、背压/取消、密钥边界；FFI 变更的事实源 |
+| `docs/spec/error-model.md` | 错误模型：分类、稳定错误码、重试语义、类型化建议动作、脱敏详情、本地化映射与测试要求 |
+| `docs/adr/NNNN-*.md` | 架构决策记录：模板与首批 0001–0005（技术栈与 clean-room、本地存储与保险库、路由与故障转移、远程 magpie 兼容、许可证） |
 | `docs/compat/`（待建） | 与 magpie 的协议/备份兼容说明、测试向量与差异记录 |
 | `docs/subsystems/`（待建） | 各子系统细化设计，随实现补充 |
 
@@ -101,7 +104,7 @@ app/                         # Flutter
   lib/features/<feature>/    # presentation / application / data
   test/
 tools/                       # 构建、代码生成、检查脚本
-docs/{adr,compat,subsystems}/
+docs/{adr,compat,design,spec,subsystems}/
 ```
 
 ### 3.2 依赖方向
@@ -120,6 +123,8 @@ docs/{adr,compat,subsystems}/
 - 领域 ID 使用 newtype（如 `ProviderId`、`SessionId`），避免字符串混用。
 
 ## 4. 编码约定
+
+- 所有文本文件遵循 `.editorconfig` 与 `.gitattributes`：UTF-8、LF、文件末尾换行；Rust/TOML 4 空格，Dart/YAML/JSON/ARB 2 空格；Rust 行宽 100、Dart 80、Markdown 120；Markdown 保留硬换行尾随空格。二进制与生成文件按 `.gitattributes` 标记；不提交 `.gitignore` 中的密钥、签名、构建产物与本地配置。
 
 ### 4.1 Rust
 
@@ -147,16 +152,21 @@ docs/{adr,compat,subsystems}/
 
 ### 4.4 FFI
 
-- 命令面保持类型化、可版本化；错误映射为稳定错误码 + 用户可读信息 + 可重试标记。
-- 流式事件使用 FRB stream/事件通道；支持按 `run_id` 取消与多路复用；注意背压与 App 挂起时的缓冲上限。
-- FFI 层不做网络/存储逻辑；只做参数校验、调用编排、事件转换。
+- 任何 FFI 变更先阅读并同步 [docs/spec/ffi-contract.md](./docs/spec/ffi-contract.md) 与 [docs/spec/error-model.md](./docs/spec/error-model.md)；命令、事件、DTO、错误码、动作与详情键的增删改遵循其中的版本与命名规则。
+- 命令面保持类型化、可版本化；初始化必须做契约握手（semver，同 major 向后兼容）；错误映射为稳定错误码 + 分类 + 可重试标记 + 类型化建议动作 + 白名单脱敏详情，不在 Dart 用字符串匹配错误码。
+- 流式事件使用 FRB stream；支持按 `run_id`/`operation_id` 订阅与 `seq` 重放、`after_seq` 续订；delta 合批（16–33ms）、有界队列、溢出以 `stream.lagged` 关闭并可重放；取消用 `CancellationToken`。
+- 密钥/令牌只进不出；DTO 不返回明文或 `secret_ref`；只返回 `has_secret`/掩码/状态；错误、日志、诊断不含密钥、原始上游响应体、完整 URL、用户内容。
+- FFI 层不做网络/存储逻辑；只做参数校验、调用编排、DTO/事件/错误映射与脱敏清洗；禁止 panic 穿越 FFI。
 
 ### 4.5 UI 与设计规范
 
-- 任何 UI 任务开始前必须阅读 [DESIGN.md](./DESIGN.md)；颜色、字体、字号、间距、圆角、边框与组件状态一律使用 `DESIGN.md` 的 token，不在页面中硬编码魔法数。
-- 视觉方向固定为 **深色 / 科技感 / 高信息密度**：`#010102` 画布 + surface 阶梯 + 1px hairline；单一 Lavender 强调色；指标/模型 ID 用等宽字体与 tabular figures；避免渐变、发光、玻璃拟态和投影堆叠。
-- Flutter 中通过 `ColorScheme`、`TextTheme` 与 `ThemeExtension`（如 `PolyRouteTokens`）落地 token；新增/修改 token 先改 `DESIGN.md`，再改 theme，再写页面。
-- 每个页面/组件必须覆盖加载、空、错误、禁用、流式/取消；涉及账号/路由/审批时补齐冷却、配额阈值、等待审批等状态。
+- 任何 UI 任务开始前必须阅读 [DESIGN.md](./DESIGN.md) 与 [docs/design/screens-and-flows.md](./docs/design/screens-and-flows.md)；页面结构、导航、流程与状态遵循后者，颜色、字体、字号、间距、圆角、边框、动效、图标与组件状态一律使用 `DESIGN.md` 的 token，不在页面中硬编码魔法数。
+- 视觉方向固定为 **深色 / 科技感 / 高信息密度**：v1 仅深色主题（token 预留浅色扩展）；`#010102` 画布 + surface 阶梯 + 1px hairline；`primary` 只作填充/非文本图形，深色表面上的文本/图标用 `primary-text`，交互控件边界用 `border-control`；指标/模型 ID 用等宽字体与 tabular figures；避免渐变、发光、玻璃拟态和投影堆叠。
+- 动效遵循 `DESIGN.md` §10：使用 `PolyRouteMotion` token，实现共享元素、数字滚动、stagger 等科技感动效，同时处理系统"减弱动效"与低端设备性能；禁止无限装饰动画与页面内魔法时长。
+- 图标只用 Lucide 线性图标（供应商 Logo 除外）；数据可视化遵循 §11 紧凑仪表盘规则；首发文案为简体中文 + English，全部走 ARB，错误文案遵循"发生了什么 + 可以做什么"，术语与按钮文案按 §13。
+- 无障碍遵循 §14（WCAG 2.2 AA 基础无障碍）：文本对比度、200% 系统字号不裁切、屏幕阅读器语义/焦点、状态不只靠颜色、图表摘要与数据表、减弱动效。
+- Flutter 中通过 `ColorScheme`、`TextTheme` 与 `ThemeExtension`（如 `PolyRouteTokens`、`PolyRouteMotion`）落地 token；新增/修改 token 先改 `DESIGN.md`，再改 theme，再写页面。
+- 每个页面/组件必须覆盖加载、空、错误、禁用、流式/取消；涉及账号/路由/审批时补齐冷却、配额阈值、等待审批、已中断等状态。
 - 不得直接使用 Linear 或 magpie 的 Logo、专有字体文件、截图或品牌素材；字体使用 OFL 许可的替代（Inter / JetBrains Mono），并在脚手架时记录许可。
 
 ## 5. 测试要求
@@ -200,7 +210,7 @@ flutter_rust_bridge_codegen generate
 - [ ] 安全自查：无密钥泄漏、无敏感日志、SSRF/审批/权限边界未被绕过、取消与生命周期路径已处理。
 - [ ] 数据库变更包含前向迁移与升级测试；不修改历史迁移。
 - [ ] 生成文件（FRB 等）与源码一致，不手改生成文件。
-- [ ] UI 变更遵循 `DESIGN.md`（仅使用 token、覆盖必需状态、通过移动端触控/安全区检查），新增 token 已先更新 `DESIGN.md`。
+- [ ] UI 变更遵循 `DESIGN.md` 与 `docs/design/screens-and-flows.md`（仅使用 token、覆盖必需状态、满足对比度与 200% 字号、处理减弱动效、文案走 ARB、通过移动端触控/安全区检查），新增 token 已先更新 `DESIGN.md`。
 - [ ] 提交信息符合第 8 节"提交规范"；脚手架落地后以 [commitlint.config.mjs](./commitlint.config.mjs) 为准，不得使用 `--no-verify` 绕过提交检查。
 - [ ] 不提交无关改动、构建产物、真实密钥或本地配置。
 
@@ -237,7 +247,6 @@ flutter_rust_bridge_codegen generate
 
 以下问题需产品/架构确认后再实现，相关任务中应先询问或记录到 ADR：
 
-- PolyRoute 自身许可证选择。
 - 各订阅适配器的优先级、回调方式、合规/商店审核结论。
 - magpie 备份格式兼容的版本范围与验证向量。
 - iOS 后台长任务的产品策略（前台优先 vs 有限后台收尾）。

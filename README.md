@@ -6,14 +6,14 @@
 [![Platforms](https://img.shields.io/badge/platform-iOS%20%7C%20Android-black)](#tech-stack)
 [![Core](https://img.shields.io/badge/core-Rust-orange)](#tech-stack)
 [![UI](https://img.shields.io/badge/UI-Flutter-02569B)](#tech-stack)
-[![License](https://img.shields.io/badge/license-TBD-lightgrey)](#license)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](#license)
 
 > **Mobile-first multi-model routing and on-device agent workspace.**
 
 PolyRoute unifies every model source a user pays for — API keys, coding plans, subscription accounts, and remote magpie gateways — into a single routable, failover-capable, quota-aware model pool, and provides an on-device agent chat experience with MCP tool calling on phones and tablets.
 
 > [!NOTE]
-> **Current status: Design stage (M0).** This repository currently contains design documentation only; there is no source code or build setup yet. This README is the product and architecture baseline. Engineering rules live in [AGENTS.md](./AGENTS.md).
+> **Current status: Design stage (M0).** This repository currently contains design documentation and repository configuration only; there is no source code or build setup yet. This README is the product and architecture baseline. Engineering rules live in [AGENTS.md](./AGENTS.md).
 
 ## Table of Contents
 
@@ -47,7 +47,7 @@ PolyRoute unifies every model source a user pays for — API keys, coding plans,
 ## Current Status
 
 - **Milestone:** M0 — Design
-- **Repository contents:** `README.md`, `README.zh-CN.md`, `AGENTS.md`, `DESIGN.md`, `commitlint.config.mjs`
+- **Repository contents:** `README.md`, `README.zh-CN.md`, `AGENTS.md`, `DESIGN.md`, `docs/design/screens-and-flows.md`, `docs/spec/ffi-contract.md`, `docs/spec/error-model.md`, `docs/adr/`, `.gitattributes`, `.editorconfig`, `.gitignore`, `LICENSE`, `commitlint.config.mjs`
 - **Next milestone:** M1 — Rust workspace, Flutter app, and `flutter_rust_bridge` skeleton
 
 ## Overview
@@ -393,9 +393,15 @@ polyroute/
 ├── README.zh-CN.md            # Simplified Chinese README
 ├── AGENTS.md                  # Engineering rules for coding agents
 ├── DESIGN.md                  # Visual design system (dark / tech / information-dense)
+├── LICENSE                    # Apache License 2.0
+├── .editorconfig              # Formatting & whitespace rules
+├── .gitattributes             # LF normalization, binary/generated markers
+├── .gitignore                 # Build artifacts, secrets, local config
 ├── commitlint.config.mjs      # Commit message rules
 ├── docs/
-│   ├── adr/                   # Architecture Decision Records
+│   ├── design/                # Screen inventory, navigation & core user flows
+│   ├── spec/                  # Flutter–Rust FFI contract & error model
+│   ├── adr/                   # Architecture Decision Records (0000 template, 0001–0005)
 │   ├── compat/                # magpie protocol/backup compatibility notes & vectors
 │   └── subsystems/            # Detailed subsystem designs (added with implementation)
 ├── rust/                      # Cargo workspace
@@ -477,15 +483,17 @@ Priority within every milestone: **never lose data, never leak secrets, keep str
 4. **magpie backup format compatibility:** format versions and stable test vectors must be confirmed; full compatibility is not promised until verified.
 5. **iOS background long-running tasks:** decide before M3 whether the product is foreground-first or adds background refresh/notification wrap-up for specific flows.
 6. **Local masking model:** model choice, app-size/memory footprint, download and update strategy need evaluation.
-7. **License:** PolyRoute's own license is TBD (MIT or Apache-2.0 suggested; confirm before release). magpie is MIT, but PolyRoute does not copy its code.
 
 ## Documentation
 
 - [README.md](./README.md) — English product & architecture overview (canonical)
 - [README.zh-CN.md](./README.zh-CN.md) — Simplified Chinese translation
 - [AGENTS.md](./AGENTS.md) — engineering constraints, architecture rules, testing, security, and commit conventions
-- [DESIGN.md](./DESIGN.md) — visual design system and UI rules (dark, technical, information-dense; Linear-inspired tokens adapted for mobile)
-- `docs/adr/` — architecture decision records (as decisions are made)
+- [DESIGN.md](./DESIGN.md) — visual and interaction design system (v1 dark-only, technical, information-dense; tokens, motion, data visualization, icons, UX writing, accessibility)
+- [docs/design/screens-and-flows.md](./docs/design/screens-and-flows.md) — information architecture, page inventory, core user flows, and state conventions
+- [docs/spec/ffi-contract.md](./docs/spec/ffi-contract.md) — Flutter–Rust FFI contract: commands, streams, DTOs, versioning, backpressure, secrets boundary
+- [docs/spec/error-model.md](./docs/spec/error-model.md) — error categories, stable codes, retry semantics, suggested actions, sanitized details, l10n mapping
+- [docs/adr/](./docs/adr/) — architecture decision records (0001 tech stack & clean-room, 0002 local storage & vault, 0003 routing & failover, 0004 remote magpie compatibility, 0005 license)
 - `docs/compat/` — magpie protocol/data compatibility notes and test vectors
 - `docs/subsystems/` — detailed subsystem designs (added with implementation)
 
@@ -501,6 +509,8 @@ When the English and Chinese READMEs diverge, `README.md` is authoritative; plea
 
 ## License
 
-PolyRoute's license is **to be determined** (MIT or Apache-2.0 suggested; confirm before the first release).
+PolyRoute is licensed under the **Apache License 2.0**. See [LICENSE](./LICENSE) for the full text.
+
+Unless otherwise stated, contributions submitted to this repository are licensed under Apache-2.0. Third-party dependencies remain under their own licenses; Apache-2.0 does not grant trademark rights to the PolyRoute name or logo.
 
 [magpie](https://github.com/yetone/magpie) is licensed under MIT. PolyRoute is an independent implementation and does not copy its source code or assets. PolyRoute is not affiliated with or endorsed by the magpie project or its author.
