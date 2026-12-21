@@ -1,0 +1,24 @@
+{
+  "@@locale": "zh",
+  "appTitle": "PolyRoute",
+  "m1SkeletonTitle": "M1 骨架",
+  "m1SkeletonSubtitle": "Flutter 外壳 + Rust Core 流式探针",
+  "handshakeSectionTitle": "Core 握手",
+  "handshakeContractLabel": "契约",
+  "handshakeCoreLabel": "Core",
+  "handshakeSchemaLabel": "Schema",
+  "handshakeCapabilitiesLabel": "能力",
+  "echoSectionTitle": "流式回显",
+  "echoInputLabel": "要回显的文本",
+  "echoInputHint": "输入消息，测试 Rust 流式通道",
+  "echoSendButton": "发送回显",
+  "echoStopButton": "停止",
+  "echoEmptyState": "输入文本并发送，查看 Rust Core 分块返回的流式结果。",
+  "echoStatusIdle": "就绪",
+  "echoStatusStreaming": "流式传输中…",
+  "echoStatusDone": "流已完成",
+  "echoStatusStopped": "已停止",
+  "echoStatusError": "流已中断",
+  "echoChunkCount": "{count, plural, =0{暂无分块} other{{count} 个分块}}"
+}
+

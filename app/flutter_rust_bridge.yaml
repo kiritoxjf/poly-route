@@ -1,0 +1,8 @@
+rust_input: crate::api
+rust_root: ../rust/crates/ffi
+dart_output: lib/core/ffi/generated
+dart_entrypoint_class_name: RustLib
+dart_format_line_length: 80
+web: false
+build_runner: false
+auto_upgrade_dependency: false

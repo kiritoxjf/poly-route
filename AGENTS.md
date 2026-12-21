@@ -4,8 +4,8 @@
 
 ## 0. 当前阶段
 
-- 仓库处于 **M0 方案设计阶段**：目前只有设计文档（`README.md`、`README.zh-CN.md`、`AGENTS.md`、`DESIGN.md`、`docs/design/screens-and-flows.md`、`docs/spec/ffi-contract.md`、`docs/spec/error-model.md`、`docs/adr/`）、工程基础配置（`.gitattributes`、`.editorconfig`、`.gitignore`、`LICENSE`）与 `commitlint.config.mjs`，尚无代码、构建脚本或依赖清单。
-- 未经任务明确要求，不要凭空创建大规模脚手架或改动设计决策；需要落地代码时，先确认对应里程碑（见 README 的 Roadmap / 路线图章节）。
+- 仓库处于 **M1 骨架阶段**：已落地设计文档、工程基础配置、Rust workspace（`rust/`，各 crate 为最小骨架，`polyroute-core` 提供握手与 UTF-8 回显分块，`polyroute-cli` 提供 `handshake`/`echo` 命令）、Flutter 应用（`app/`，含主题 token、ARB 中英文、Echo 回显骨架与测试）、FRB 2.13.0 桥接（`rust/crates/ffi` + `app/lib/core/ffi/generated`）、CI（`.github/workflows/ci.yml`）与 Husky/commitlint 提交钩子。
+- 未经任务明确要求，不要凭空扩展后续里程碑范围或改动设计决策；需要落地 M2+ 功能时，先确认对应里程碑（见 README 的 Roadmap / 路线图章节）。
 - 若实现与文档冲突，以 README 的产品/架构约定为准；若文档本身需要变更，在同一变更中更新文档并说明原因。
 
 ## 1. 文档地图与事实源
@@ -216,7 +216,7 @@ flutter_rust_bridge_codegen generate
 
 ## 8. 提交规范
 
-提交格式以 [commitlint.config.mjs](./commitlint.config.mjs) 为准（M1 接入 Husky/commit-msg 或等价 Git hook 与 CI 检查，加入后不得使用 `--no-verify` 绕过）。格式：
+提交格式以 [commitlint.config.mjs](./commitlint.config.mjs) 为准；已通过 Husky 接入 `.husky/commit-msg`（`npm install` 后生效），不得使用 `--no-verify` 绕过。格式：
 
 ```
 <type>(<scope>): <subject>
@@ -239,6 +239,7 @@ flutter_rust_bridge_codegen generate
 - **重试**：已有可见文本/工具执行后不要自动切换账号重放，避免重复输出或副作用重复执行。
 - **OAuth**：iOS 后台挂起可能导致 loopback 回调失败；token 刷新需单飞并原子写回；不要内嵌 WebView 收集密码。
 - **平台差异**：iOS ATS/Keychain 可访问性、Android cleartext 配置与 Keystore、后台限制、通知权限；测试要在真机/模拟器分别验证。
+- **Windows 本地构建**：非管理员且未开启 Developer Mode 时，Flutter 无法为插件创建符号链接；先运行 `pwsh -File tools/ensure_windows_plugin_junctions.ps1` 创建目录 junction。FRB 生成文件（`rust/crates/ffi/src/frb_generated.rs`、`app/lib/core/ffi/generated/`）不得手改；修改 FFI 后从 `app/` 运行 `flutter_rust_bridge_codegen generate`。
 - **远程 magpie**：局域网需要其开启共享并配置 Gateway Key；明文 HTTP 必须显式授权；不要把 Key 发给其他主机；管理 API 权限最小化。
 - **订阅适配**：不要用"看起来能用"的私有接口伪装官方支持；Claude 订阅只走远程 magpie；实验性适配器要可关闭。
 - **金额/配额**：避免浮点累计；区分厂商报告值、缓存值与本地估算，并标注来源。

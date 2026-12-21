@@ -1,0 +1,88 @@
+{
+  "@@locale": "en",
+  "appTitle": "PolyRoute",
+  "@appTitle": {
+    "description": "Application name."
+  },
+  "m1SkeletonTitle": "M1 skeleton",
+  "@m1SkeletonTitle": {
+    "description": "Title of the temporary M1 scaffold screen."
+  },
+  "m1SkeletonSubtitle": "Flutter shell + Rust Core streaming probe",
+  "@m1SkeletonSubtitle": {
+    "description": "Subtitle of the temporary M1 scaffold screen."
+  },
+  "handshakeSectionTitle": "Core handshake",
+  "@handshakeSectionTitle": {
+    "description": "Section title for the Core handshake details."
+  },
+  "handshakeContractLabel": "Contract",
+  "@handshakeContractLabel": {
+    "description": "Label for the FFI contract version."
+  },
+  "handshakeCoreLabel": "Core",
+  "@handshakeCoreLabel": {
+    "description": "Label for the Core package version."
+  },
+  "handshakeSchemaLabel": "Schema",
+  "@handshakeSchemaLabel": {
+    "description": "Label for the local storage schema version."
+  },
+  "handshakeCapabilitiesLabel": "Capabilities",
+  "@handshakeCapabilitiesLabel": {
+    "description": "Label for the Core capability list."
+  },
+  "echoSectionTitle": "Streaming echo",
+  "@echoSectionTitle": {
+    "description": "Section title for the M1 echo stream demo."
+  },
+  "echoInputLabel": "Text to echo",
+  "@echoInputLabel": {
+    "description": "Label for the echo input field."
+  },
+  "echoInputHint": "Type a message to test the Rust stream",
+  "@echoInputHint": {
+    "description": "Placeholder for the echo input field."
+  },
+  "echoSendButton": "Send echo",
+  "@echoSendButton": {
+    "description": "Primary button that starts the echo stream."
+  },
+  "echoStopButton": "Stop",
+  "@echoStopButton": {
+    "description": "Button that cancels the active echo stream."
+  },
+  "echoEmptyState": "Enter text and send it to watch chunks arrive from Rust Core.",
+  "@echoEmptyState": {
+    "description": "Empty state shown before any echo stream starts."
+  },
+  "echoStatusIdle": "Ready",
+  "@echoStatusIdle": {
+    "description": "Status badge when no echo stream is active."
+  },
+  "echoStatusStreaming": "Streaming…",
+  "@echoStatusStreaming": {
+    "description": "Status badge while echo chunks are streaming."
+  },
+  "echoStatusDone": "Stream complete",
+  "@echoStatusDone": {
+    "description": "Status badge after the echo stream completes."
+  },
+  "echoStatusStopped": "Stopped",
+  "@echoStatusStopped": {
+    "description": "Status badge after the user stops the echo stream."
+  },
+  "echoStatusError": "Stream interrupted",
+  "@echoStatusError": {
+    "description": "Status badge when the echo stream ends with an error."
+  },
+  "echoChunkCount": "{count, plural, =0{No chunks} =1{1 chunk} other{{count} chunks}}",
+  "@echoChunkCount": {
+    "description": "Number of non-empty chunks received from the echo stream.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
+}

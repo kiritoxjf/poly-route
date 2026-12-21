@@ -46,9 +46,9 @@ PolyRoute unifies every model source a user pays for — API keys, coding plans,
 
 ## Current Status
 
-- **Milestone:** M0 — Design
-- **Repository contents:** `README.md`, `README.zh-CN.md`, `AGENTS.md`, `DESIGN.md`, `docs/design/screens-and-flows.md`, `docs/spec/ffi-contract.md`, `docs/spec/error-model.md`, `docs/adr/`, `.gitattributes`, `.editorconfig`, `.gitignore`, `LICENSE`, `commitlint.config.mjs`
-- **Next milestone:** M1 — Rust workspace, Flutter app, and `flutter_rust_bridge` skeleton
+- **Milestone:** M1 — Skeleton (current)
+- **Repository contents:** `README.md`, `README.zh-CN.md`, `AGENTS.md`, `DESIGN.md`, `docs/` (design, specs, ADRs), Rust workspace (`rust/`), Flutter app (`app/`), FRB bridge + dev CLI, CI workflow (`.github/workflows/`), Husky/commitlint (`package.json`, `.husky/`), tooling scripts (`tools/`)
+- **Next milestone:** M2 — Provider & Chat MVP
 
 ## Overview
 
@@ -398,6 +398,9 @@ polyroute/
 ├── .gitattributes             # LF normalization, binary/generated markers
 ├── .gitignore                 # Build artifacts, secrets, local config
 ├── commitlint.config.mjs      # Commit message rules
+├── package.json               # Commit hooks tooling (Husky + commitlint)
+├── .husky/commit-msg          # Git commit-msg hook
+├── rust-toolchain.toml        # Pinned Rust toolchain (1.100.1)
 ├── docs/
 │   ├── design/                # Screen inventory, navigation & core user flows
 │   ├── spec/                  # Flutter–Rust FFI contract & error model
@@ -421,33 +424,56 @@ polyroute/
 ├── app/                       # Flutter application
 │   ├── lib/{core,features,l10n}/
 │   ├── test/
+│   ├── rust_builder/          # FRB cargokit plugin (Android/iOS/Windows)
+│   ├── windows/
 │   ├── ios/
 │   └── android/
-├── tools/                     # Build/codegen/check scripts
-└── .github/workflows/         # CI (from M1)
+├── tools/                     # Build/codegen/check scripts (Windows junction helper)
+└── .github/workflows/         # CI (Rust, Flutter, FRB drift checks)
 ```
 
 ## Getting Started
 
-> [!IMPORTANT]
-> PolyRoute is in the design stage (M0). There is no runnable app yet; the layout and commands below are the planned M1 baseline.
-
-Once M1 lands, the standard checks will be:
+Prerequisites: Flutter 3.50.3 (Dart 3.14.3), Rust 1.100.1 (pinned by `rust-toolchain.toml`), `flutter_rust_bridge_codegen` 2.13.0, and JDK 17 + Android SDK for Android builds.
 
 ```sh
 # Rust workspace
+cd rust
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 
-# Flutter app
-cd app
-flutter analyze
-flutter test
+# CLI smoke check
+cargo run -p polyroute-cli -- handshake
+cargo run -p polyroute-cli -- echo "你好，PolyRoute 👋" --chunk-size 3
 
-# flutter_rust_bridge code generation (update after changing FFI surface)
+# Flutter app
+cd ../app
+flutter pub get
+flutter gen-l10n
+flutter analyze --no-pub
+flutter test --no-pub
+
+# Run the M1 echo skeleton (Windows desktop or Android device/emulator)
+flutter run -d windows
+
+# Regenerate bridge bindings after changing the FFI surface
 flutter_rust_bridge_codegen generate
 ```
+
+Windows notes:
+
+- If `flutter build windows` or `flutter run -d windows` reports `Building with plugins requires symlink support`, enable Developer Mode or create directory junctions without elevation:
+
+  ```powershell
+  pwsh -File tools/ensure_windows_plugin_junctions.ps1
+  ```
+
+- iOS builds require macOS + Xcode. Chrome/Web is not a supported target for the Rust Core/FRB path.
+
+Android notes:
+
+- The first Android build downloads Gradle 9.5.0, AGP/Kotlin dependencies, Android SDK Build-Tools 36, and Rust Android targets (via Cargokit). Ensure Maven/Gradle and Rust dist servers are reachable, or configure mirrors in your local environment (do not commit machine-specific mirror config).
 
 See [AGENTS.md](./AGENTS.md) for the full engineering workflow, architecture boundaries, and security requirements.
 
@@ -455,8 +481,8 @@ See [AGENTS.md](./AGENTS.md) for the full engineering workflow, architecture bou
 
 | Milestone | Scope | Acceptance |
 | --- | --- | --- |
-| **M0 Design** (current) | `README.md`, `README.zh-CN.md`, `AGENTS.md`, commit rules | Architecture and boundaries agreed |
-| **M1 Skeleton** | Rust workspace + Flutter app + FRB bridge + CLI harness + CI | Both platforms build; `cargo test` / `flutter test` pass; minimal streaming echo channel works |
+| **M0 Design** (done) | `README.md`, `README.zh-CN.md`, `AGENTS.md`, commit rules, design specs, ADRs | Architecture and boundaries agreed |
+| **M1 Skeleton** (current) | Rust workspace + Flutter app + FRB bridge + CLI harness + CI | Both platforms build; `cargo test` / `flutter test` pass; minimal streaming echo channel works |
 | **M2 Provider & Chat MVP** | Encrypted vault, SQLite, API-key presets/custom providers, models.dev catalog, OpenAI Chat + Anthropic + Gemini adapters, streaming chat UI, session persistence, usage ledger | Add provider → fetch models → pick model → streaming chat → history survives restart |
 | **M3 On-Device Agent + MCP** | Agent loop, tool approval, MCP Streamable HTTP/OAuth, built-in web_search/web_fetch/file_read/share, context compaction, cancellation/recovery | Model can complete a multi-step task via MCP tools; approval/cancel/error paths tested |
 | **M4 Routing & Account Pools** | Routing groups (order/rotate/usage/smart), multiple keys/accounts, failover, affinity, quota display, subscription adapters (ChatGPT/Copilot experimental), remote magpie provider | Auto-switch on quota exhaustion; routing trace visible; remote magpie models usable in chat |

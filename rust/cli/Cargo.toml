@@ -1,0 +1,12 @@
+[package]
+name = "polyroute-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "polyroute-cli"
+path = "src/main.rs"
+
+[dependencies]
+polyroute-core.workspace = true

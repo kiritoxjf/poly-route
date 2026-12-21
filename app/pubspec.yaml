@@ -1,0 +1,39 @@
+name: polyroute
+description: "Mobile-first multi-model routing and on-device agent workbench."
+publish_to: 'none'
+
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  flutter_riverpod: ^3.5.0
+  flutter_rust_bridge: 2.13.0
+  go_router: ^18.2.1
+  intl: any
+  lucide_icons_flutter: ^4.0.5
+  material_ui: ^1.1.0
+  polyroute_ffi:
+    path: rust_builder
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  generate: true
+  uses-material-design: true
+
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/InterVariable.ttf
+    - family: JetBrainsMono
+      fonts:
+        - asset: assets/fonts/JetBrainsMonoVariable.ttf

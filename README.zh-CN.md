@@ -46,9 +46,9 @@ PolyRoute 把用户付费购买的各种模型来源 —— API Key、Coding Pla
 
 ## 当前状态
 
-- **里程碑：** M0 — 方案设计
-- **仓库内容：** `README.md`、`README.zh-CN.md`、`AGENTS.md`、`DESIGN.md`、`docs/design/screens-and-flows.md`、`docs/spec/ffi-contract.md`、`docs/spec/error-model.md`、`docs/adr/`、`.gitattributes`、`.editorconfig`、`.gitignore`、`LICENSE`、`commitlint.config.mjs`
-- **下一里程碑：** M1 — Rust workspace、Flutter App 与 `flutter_rust_bridge` 骨架
+- **里程碑：** M1 — 骨架（当前）
+- **仓库内容：** `README.md`、`README.zh-CN.md`、`AGENTS.md`、`DESIGN.md`、`docs/`（设计、契约、ADR）、Rust workspace（`rust/`）、Flutter 应用（`app/`）、FRB 桥接与开发 CLI、CI 工作流（`.github/workflows/`）、Husky/commitlint（`package.json`、`.husky/`）、工具脚本（`tools/`）
+- **下一里程碑：** M2 — 供应商与对话 MVP
 
 ## 项目简介
 
@@ -397,6 +397,9 @@ polyroute/
 ├── .gitattributes             # LF 归一化、二进制/生成文件标记
 ├── .gitignore                 # 构建产物、密钥与本地配置
 ├── commitlint.config.mjs      # 提交信息规则
+├── package.json               # 提交钩子工具（Husky + commitlint）
+├── .husky/commit-msg          # Git commit-msg 钩子
+├── rust-toolchain.toml        # 固定 Rust 工具链（1.100.1）
 ├── docs/
 │   ├── design/                # 页面清单、信息架构与核心用户流程
 │   ├── spec/                  # Flutter–Rust FFI 契约与错误模型
@@ -420,33 +423,56 @@ polyroute/
 ├── app/                       # Flutter 应用
 │   ├── lib/{core,features,l10n}/
 │   ├── test/
+│   ├── rust_builder/          # FRB cargokit 插件（Android/iOS/Windows）
+│   ├── windows/
 │   ├── ios/
 │   └── android/
-├── tools/                     # 构建/代码生成/检查脚本
-└── .github/workflows/         # CI（M1 起）
+├── tools/                     # 构建/代码生成/检查脚本（Windows junction 辅助脚本）
+└── .github/workflows/         # CI（Rust、Flutter、FRB 代码漂移检查）
 ```
 
 ## 快速开始
 
-> [!IMPORTANT]
-> PolyRoute 目前处于方案设计阶段（M0），尚无可用应用；下述结构与命令是 M1 的计划基线。
-
-M1 完成后，标准检查命令为：
+前置要求：Flutter 3.50.3（Dart 3.14.3）、Rust 1.100.1（由 `rust-toolchain.toml` 固定）、`flutter_rust_bridge_codegen` 2.13.0；Android 构建需要 JDK 17 与 Android SDK。
 
 ```sh
 # Rust workspace
+cd rust
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 
-# Flutter App
-cd app
-flutter analyze
-flutter test
+# CLI 冒烟检查
+cargo run -p polyroute-cli -- handshake
+cargo run -p polyroute-cli -- echo "你好，PolyRoute 👋" --chunk-size 3
 
-# flutter_rust_bridge 代码生成（修改 FFI 暴露接口后运行）
+# Flutter 应用
+cd ../app
+flutter pub get
+flutter gen-l10n
+flutter analyze --no-pub
+flutter test --no-pub
+
+# 运行 M1 回显骨架（Windows 桌面或 Android 真机/模拟器）
+flutter run -d windows
+
+# 修改 FFI 暴露接口后重新生成桥接代码
 flutter_rust_bridge_codegen generate
 ```
+
+Windows 注意事项：
+
+- 如果 `flutter build windows` 或 `flutter run -d windows` 报 `Building with plugins requires symlink support`，可开启 Developer Mode，或无需管理员权限创建目录 junction：
+
+  ```powershell
+  pwsh -File tools/ensure_windows_plugin_junctions.ps1
+  ```
+
+- iOS 构建需要 macOS + Xcode；Chrome/Web 不是 Rust Core/FRB 路径的支持目标。
+
+Android 注意事项：
+
+- 首次 Android 构建会下载 Gradle 9.5.0、AGP/Kotlin 依赖、Android SDK Build-Tools 36，并通过 Cargokit 安装 Rust Android targets。请确保可访问 Maven/Gradle 与 Rust 分发包服务器，或在本地环境配置镜像（不要把本机镜像配置提交到仓库）。
 
 完整工程流程、架构边界与安全要求见 [AGENTS.md](./AGENTS.md)。
 
@@ -454,8 +480,8 @@ flutter_rust_bridge_codegen generate
 
 | 里程碑 | 内容 | 验收标准 |
 | --- | --- | --- |
-| **M0 设计**（当前） | `README.md`、`README.zh-CN.md`、`AGENTS.md`、提交规范 | 架构与边界达成一致 |
-| **M1 骨架** | Rust workspace + Flutter App + FRB 桥接 + CLI 测试壳 + CI | 双端可构建；`cargo test`/`flutter test` 通过；最小流式回显通道可用 |
+| **M0 设计**（已完成） | `README.md`、`README.zh-CN.md`、`AGENTS.md`、提交规范、设计契约、ADR | 架构与边界达成一致 |
+| **M1 骨架**（当前） | Rust workspace + Flutter App + FRB 桥接 + CLI 测试壳 + CI | 双端可构建；`cargo test`/`flutter test` 通过；最小流式回显通道可用 |
 | **M2 供应商与对话 MVP** | 加密保险库、SQLite、API Key 预设/自定义、models.dev 目录、OpenAI Chat + Anthropic + Gemini 适配器、流式聊天 UI、会话持久化、用量账本 | 添加供应商 → 拉取模型 → 选择模型 → 流式对话 → 重启后历史保留 |
 | **M3 端侧 Agent + MCP** | Agent 循环、工具审批、MCP Streamable HTTP/OAuth、内置 web_search/web_fetch/file_read/share、上下文压缩、取消与恢复 | 模型可调用 MCP 工具完成多步任务；审批/取消/错误路径有测试 |
 | **M4 路由与账号池** | 路由组（order/rotate/usage/smart）、多 Key/账号、故障转移、粘性、配额展示、订阅适配器（ChatGPT/Copilot 实验性）、远程 magpie provider | 配额耗尽自动切换；路由追踪可见；远程 magpie 模型可对话 |
