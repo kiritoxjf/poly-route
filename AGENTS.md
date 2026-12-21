@@ -4,7 +4,7 @@
 
 ## 0. 当前阶段
 
-- 仓库处于 **M0 方案设计阶段**：目前只有 `README.md`、`README.zh-CN.md`、`AGENTS.md` 与 `commitlint.config.mjs`，尚无代码、构建脚本或依赖清单。
+- 仓库处于 **M0 方案设计阶段**：目前只有 `README.md`、`README.zh-CN.md`、`AGENTS.md`、`DESIGN.md` 与 `commitlint.config.mjs`，尚无代码、构建脚本或依赖清单。
 - 未经任务明确要求，不要凭空创建大规模脚手架或改动设计决策；需要落地代码时，先确认对应里程碑（见 README 的 Roadmap / 路线图章节）。
 - 若实现与文档冲突，以 README 的产品/架构约定为准；若文档本身需要变更，在同一变更中更新文档并说明原因。
 
@@ -14,6 +14,7 @@
 | --- | --- |
 | `README.md`（英文主版本） / `README.zh-CN.md`（简体中文） | 产品定位、功能设计、总体架构、数据模型、路线图、风险；两版需同步，冲突时以英文版为准 |
 | `AGENTS.md` | 工程约束、目录与依赖规则、编码/测试/安全规范、常用命令 |
+| `DESIGN.md` | 视觉设计系统：深色/科技感/高信息密度 token（颜色、字体、间距、圆角、组件状态）与 UI 规范；所有 UI 变更的事实源 |
 | `docs/adr/NNNN-*.md`（待建） | 重大架构决策记录（技术选型、协议兼容策略、存储/加密方案等） |
 | `docs/compat/`（待建） | 与 magpie 的协议/备份兼容说明、测试向量与差异记录 |
 | `docs/subsystems/`（待建） | 各子系统细化设计，随实现补充 |
@@ -150,6 +151,14 @@ docs/{adr,compat,subsystems}/
 - 流式事件使用 FRB stream/事件通道；支持按 `run_id` 取消与多路复用；注意背压与 App 挂起时的缓冲上限。
 - FFI 层不做网络/存储逻辑；只做参数校验、调用编排、事件转换。
 
+### 4.5 UI 与设计规范
+
+- 任何 UI 任务开始前必须阅读 [DESIGN.md](./DESIGN.md)；颜色、字体、字号、间距、圆角、边框与组件状态一律使用 `DESIGN.md` 的 token，不在页面中硬编码魔法数。
+- 视觉方向固定为 **深色 / 科技感 / 高信息密度**：`#010102` 画布 + surface 阶梯 + 1px hairline；单一 Lavender 强调色；指标/模型 ID 用等宽字体与 tabular figures；避免渐变、发光、玻璃拟态和投影堆叠。
+- Flutter 中通过 `ColorScheme`、`TextTheme` 与 `ThemeExtension`（如 `PolyRouteTokens`）落地 token；新增/修改 token 先改 `DESIGN.md`，再改 theme，再写页面。
+- 每个页面/组件必须覆盖加载、空、错误、禁用、流式/取消；涉及账号/路由/审批时补齐冷却、配额阈值、等待审批等状态。
+- 不得直接使用 Linear 或 magpie 的 Logo、专有字体文件、截图或品牌素材；字体使用 OFL 许可的替代（Inter / JetBrains Mono），并在脚手架时记录许可。
+
 ## 5. 测试要求
 
 任何功能变更必须包含相应测试；默认测试不访问真实外网、不使用真实凭据。
@@ -191,6 +200,7 @@ flutter_rust_bridge_codegen generate
 - [ ] 安全自查：无密钥泄漏、无敏感日志、SSRF/审批/权限边界未被绕过、取消与生命周期路径已处理。
 - [ ] 数据库变更包含前向迁移与升级测试；不修改历史迁移。
 - [ ] 生成文件（FRB 等）与源码一致，不手改生成文件。
+- [ ] UI 变更遵循 `DESIGN.md`（仅使用 token、覆盖必需状态、通过移动端触控/安全区检查），新增 token 已先更新 `DESIGN.md`。
 - [ ] 提交信息符合第 8 节"提交规范"；脚手架落地后以 [commitlint.config.mjs](./commitlint.config.mjs) 为准，不得使用 `--no-verify` 绕过提交检查。
 - [ ] 不提交无关改动、构建产物、真实密钥或本地配置。
 

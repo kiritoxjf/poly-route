@@ -47,7 +47,7 @@ PolyRoute unifies every model source a user pays for — API keys, coding plans,
 ## Current Status
 
 - **Milestone:** M0 — Design
-- **Repository contents:** `README.md`, `README.zh-CN.md`, `AGENTS.md`, `commitlint.config.mjs`
+- **Repository contents:** `README.md`, `README.zh-CN.md`, `AGENTS.md`, `DESIGN.md`, `commitlint.config.mjs`
 - **Next milestone:** M1 — Rust workspace, Flutter app, and `flutter_rust_bridge` skeleton
 
 ## Overview
@@ -392,6 +392,7 @@ polyroute/
 ├── README.md                  # English README (canonical)
 ├── README.zh-CN.md            # Simplified Chinese README
 ├── AGENTS.md                  # Engineering rules for coding agents
+├── DESIGN.md                  # Visual design system (dark / tech / information-dense)
 ├── commitlint.config.mjs      # Commit message rules
 ├── docs/
 │   ├── adr/                   # Architecture Decision Records
@@ -483,6 +484,7 @@ Priority within every milestone: **never lose data, never leak secrets, keep str
 - [README.md](./README.md) — English product & architecture overview (canonical)
 - [README.zh-CN.md](./README.zh-CN.md) — Simplified Chinese translation
 - [AGENTS.md](./AGENTS.md) — engineering constraints, architecture rules, testing, security, and commit conventions
+- [DESIGN.md](./DESIGN.md) — visual design system and UI rules (dark, technical, information-dense; Linear-inspired tokens adapted for mobile)
 - `docs/adr/` — architecture decision records (as decisions are made)
 - `docs/compat/` — magpie protocol/data compatibility notes and test vectors
 - `docs/subsystems/` — detailed subsystem designs (added with implementation)

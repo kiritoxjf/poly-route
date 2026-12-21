@@ -47,7 +47,7 @@ PolyRoute 把用户付费购买的各种模型来源 —— API Key、Coding Pla
 ## 当前状态
 
 - **里程碑：** M0 — 方案设计
-- **仓库内容：** `README.md`、`README.zh-CN.md`、`AGENTS.md`、`commitlint.config.mjs`
+- **仓库内容：** `README.md`、`README.zh-CN.md`、`AGENTS.md`、`DESIGN.md`、`commitlint.config.mjs`
 - **下一里程碑：** M1 — Rust workspace、Flutter App 与 `flutter_rust_bridge` 骨架
 
 ## 项目简介
@@ -391,6 +391,7 @@ polyroute/
 ├── README.md                  # 英文 README（主版本）
 ├── README.zh-CN.md            # 简体中文 README
 ├── AGENTS.md                  # 编码 Agent 工程规范
+├── DESIGN.md                  # 视觉设计系统（深色 / 科技感 / 高信息密度）
 ├── commitlint.config.mjs      # 提交信息规则
 ├── docs/
 │   ├── adr/                   # 架构决策记录
@@ -482,6 +483,7 @@ flutter_rust_bridge_codegen generate
 - [README.md](./README.md) —— 英文产品与架构概览（主版本）
 - [README.zh-CN.md](./README.zh-CN.md) —— 简体中文版
 - [AGENTS.md](./AGENTS.md) —— 工程约束、架构规则、测试、安全与提交规范
+- [DESIGN.md](./DESIGN.md) —— 视觉设计系统与 UI 规范（深色、科技感、高信息密度；Linear 启发的移动端适配 token）
 - `docs/adr/` —— 架构决策记录（随决策建立）
 - `docs/compat/` —— magpie 协议/数据兼容说明与测试向量
 - `docs/subsystems/` —— 各子系统细化设计（随实现补充）
