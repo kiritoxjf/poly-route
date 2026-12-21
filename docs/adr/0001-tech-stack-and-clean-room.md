@@ -60,7 +60,7 @@ PolyRoute 的目标是在 magpie 的供应商管理能力基础上，增加**移
 
 ## 实施与验证
 
-- M1：创建 Flutter app 与 Rust workspace 骨架，打通 FRB v2 初始化/握手；CI 运行 `cargo fmt --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo test --workspace`、`flutter analyze`、`flutter test` 与生成代码一致性检查。
+- M1：创建 Flutter app 与 Rust workspace 骨架，打通 FRB v2 初始化/握手；CI 运行 `cargo fmt --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo test --workspace`、`flutter analyze`、`flutter test` 与生成代码一致性检查。构建耗时与包体见 [M1 构建记录](../m1-build-record.md)。
 - M2–M3：按 README 架构落地 provider/routing/storage/agent/mcp；默认测试离线、使用 mock 服务器与假密钥。
 - 依赖方向与 clean-room 约束由 `AGENTS.md` 与代码评审保证；架构变更需新增/更新 ADR。
 
