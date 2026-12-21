@@ -70,6 +70,7 @@ class PolyRouteNavRail extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final tokens = context.tokens;
     final colors = tokens.colors;
+    final leftSafeInset = MediaQuery.paddingOf(context).left;
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -77,51 +78,67 @@ class PolyRouteNavRail extends StatelessWidget {
         border: Border(right: BorderSide(color: colors.hairline)),
       ),
       child: SizedBox(
-        width: 88,
-        child: SafeArea(
-          right: false,
-          child: Column(
-            children: [
-              SizedBox(height: tokens.spacing.s12),
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: colors.surface2,
-                  borderRadius: BorderRadius.circular(tokens.radii.control),
-                  border: Border.all(color: colors.hairline),
-                ),
-                child: Icon(
-                  LucideIcons300.terminal,
-                  size: 20,
-                  color: colors.primaryText,
-                ),
-              ),
-              SizedBox(height: tokens.spacing.s12),
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.symmetric(vertical: tokens.spacing.s4),
+        width: 88 + leftSafeInset,
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: IntrinsicHeight(
+                child: SafeArea(
+                  right: false,
                   child: Column(
                     children: [
-                      for (var index = 0; index < AppTab.values.length; index++)
-                        Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: tokens.spacing.s8,
-                            vertical: tokens.spacing.s4 / 2,
+                      SizedBox(height: tokens.spacing.s12),
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: colors.surface2,
+                          borderRadius: BorderRadius.circular(
+                            tokens.radii.control,
                           ),
-                          child: _NavItem(
-                            destination: AppTab.values[index],
-                            label: AppTab.values[index].label(l10n),
-                            selected: index == currentIndex,
-                            layout: _NavItemLayout.rail,
-                            onTap: () => onSelected(index),
-                          ),
+                          border: Border.all(color: colors.hairline),
                         ),
+                        child: Icon(
+                          LucideIcons300.terminal,
+                          size: 20,
+                          color: colors.primaryText,
+                        ),
+                      ),
+                      SizedBox(height: tokens.spacing.s12),
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            for (
+                              var index = 0;
+                              index < AppTab.values.length;
+                              index++
+                            )
+                              Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: tokens.spacing.s8,
+                                  vertical: tokens.spacing.s4 / 2,
+                                ),
+                                child: SizedBox(
+                                  width: double.infinity,
+                                  child: _NavItem(
+                                    destination: AppTab.values[index],
+                                    label: AppTab.values[index].label(l10n),
+                                    selected: index == currentIndex,
+                                    layout: _NavItemLayout.rail,
+                                    onTap: () => onSelected(index),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -192,6 +209,9 @@ class _NavItemState extends State<_NavItem> {
     );
 
     final isRail = widget.layout == _NavItemLayout.rail;
+    final horizontalPadding = isRail
+        ? tokens.spacing.s4
+        : tokens.spacing.s4 / 2;
     final radius = BorderRadius.circular(tokens.radii.control);
 
     final item = Material(
@@ -212,7 +232,7 @@ class _NavItemState extends State<_NavItem> {
           ),
           child: Padding(
             padding: EdgeInsets.symmetric(
-              horizontal: tokens.spacing.s4,
+              horizontal: horizontalPadding,
               vertical: tokens.spacing.s8,
             ),
             child: Center(child: content),
@@ -237,7 +257,10 @@ class _NavItemState extends State<_NavItem> {
               : null,
         ),
         child: isRail
-            ? item
+            ? Padding(
+                padding: EdgeInsets.symmetric(horizontal: tokens.spacing.s4),
+                child: item,
+              )
             : Padding(
                 padding: EdgeInsets.symmetric(
                   horizontal: tokens.spacing.s4 / 2,

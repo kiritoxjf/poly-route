@@ -72,6 +72,27 @@ void main() {
     expect(find.text(l10n.routingEmptyTitle), findsOneWidget);
   });
 
+  testWidgets('short wide window keeps rail labels readable', (tester) async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    await _pumpAppAt(tester, const Size(780, 360));
+
+    expect(find.byType(PolyRouteNavRail), findsOneWidget);
+    final rail = find.byType(PolyRouteNavRail);
+    for (final tab in [
+      l10n.tabChat,
+      l10n.tabRouting,
+      l10n.tabProviders,
+      l10n.tabUsage,
+      l10n.tabSettings,
+    ]) {
+      expect(
+        find.descendant(of: rail, matching: find.text(tab)),
+        findsOneWidget,
+      );
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('bottom navigation labels survive 200% text scaling', (
     tester,
   ) async {
