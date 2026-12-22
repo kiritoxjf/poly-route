@@ -53,7 +53,7 @@ PolyRoute 初始文档阶段将许可证标记为待定（建议 MIT 或 Apache-
 ## 实施与验证
 
 - M0：提交 `LICENSE`、本 ADR，更新中英文 README 许可证徽章/章节与 `AGENTS.md` 待决事项。
-- M1：Rust workspace/crate 元数据写 `license = "Apache-2.0"`；引入依赖时记录许可证检查；Flutter 应用关于页展示开源许可证（使用 Flutter 内置许可页并保留本 LICENSE）。
+- M1：Rust workspace/crate 元数据写 `license = "Apache-2.0"`；引入依赖时记录许可证检查（见 [第三方依赖许可证审查记录](../dependency-license-audit.md)）；Flutter 应用关于页展示开源许可证（使用 Flutter 内置许可页并保留本 LICENSE）。
 - 发布前：检查分发包包含 LICENSE/第三方声明，确认无未授权品牌素材或专有字体。
 
 ## 参考
