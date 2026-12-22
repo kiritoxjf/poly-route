@@ -276,4 +276,112 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get errorUnknown => '出现问题，请重试。';
+
+  @override
+  String get errorAuthPending => '等待浏览器完成授权。';
+
+  @override
+  String get errorAuthFailed => '授权失败，请重新开始登录。';
+
+  @override
+  String get errorAuthReauthRequired => '订阅登录已失效，请重新登录。';
+
+  @override
+  String get errorAuthSessionNotFound => '授权会话已失效，请重新发起登录。';
+
+  @override
+  String get errorQuotaExceeded => '已达到订阅用量限制。';
+
+  @override
+  String get errorPermissionUpstreamDenied => '上游服务拒绝了该请求。';
+
+  @override
+  String get errorNetworkUnreachable => '无法连接到服务。';
+
+  @override
+  String get errorTimeoutDeadlineExceeded => '请求超时。';
+
+  @override
+  String get errorUpstreamUnavailable => '上游服务暂时不可用。';
+
+  @override
+  String get errorUpstreamProtocolError => '无法解析上游响应。';
+
+  @override
+  String get errorProviderNotFound => '未找到该供应商。';
+
+  @override
+  String get errorAccountNotFound => '未找到该账号。';
+
+  @override
+  String get errorStorageFailed => '本地存储操作失败。';
+
+  @override
+  String get errorCoreStorageMigrationFailed => '本地数据库迁移失败。';
+
+  @override
+  String get errorCryptoVaultUnavailable => '凭据保险库不可用。';
+
+  @override
+  String get providersCursorName => 'Cursor';
+
+  @override
+  String get providersCursorSubtitle => '实验性订阅适配器（非官方）';
+
+  @override
+  String get providersExperimentalTitle => '实验性适配器';
+
+  @override
+  String get providersExperimentalBody =>
+      'Cursor 支持使用非官方登录与接口行为，可能随时失效或与 Cursor 条款冲突。请确认了解风险后再继续。';
+
+  @override
+  String get providersExperimentalContinue => '继续';
+
+  @override
+  String get providersCancel => '取消';
+
+  @override
+  String get providersAuthWaitingTitle => '等待浏览器登录';
+
+  @override
+  String get providersAuthWaitingBody => '请在浏览器中完成 Cursor 登录，并保持此页面打开。';
+
+  @override
+  String get providersAuthOpenAgain => '重新打开浏览器';
+
+  @override
+  String get providersAuthPolling => '正在等待授权…';
+
+  @override
+  String get providersAddCursor => '连接 Cursor 订阅';
+
+  @override
+  String get providersConnected => '已连接';
+
+  @override
+  String get providersFetchModels => '获取模型';
+
+  @override
+  String get providersRefreshModels => '刷新模型';
+
+  @override
+  String get providersFetchingModels => '正在获取模型…';
+
+  @override
+  String providersModelsTitle(Object count) {
+    return '模型（$count）';
+  }
+
+  @override
+  String get providersModelsEmpty => '尚未缓存模型';
+
+  @override
+  String get providersModelsError => '获取模型失败';
+
+  @override
+  String get providersRetry => '重试';
+
+  @override
+  String get providersCursorAccountLabel => 'Cursor 订阅';
 }

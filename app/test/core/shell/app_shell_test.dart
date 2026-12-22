@@ -2,16 +2,76 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:polyroute/app.dart';
+import 'package:polyroute/core/ffi/core_bridge.dart';
+import 'package:polyroute/core/ffi/core_providers.dart';
 import 'package:polyroute/core/shell/polyroute_navigation.dart';
 import 'package:polyroute/core/theme/polyroute_tokens.dart';
 import 'package:polyroute/l10n/generated/app_localizations.dart';
+
+class _EmptyBridge implements CoreBridge {
+  const _EmptyBridge();
+
+  @override
+  Future<HandshakeView> initialize(CoreInitRequest request) async =>
+      handshake();
+
+  @override
+  HandshakeView handshake() => const HandshakeView(
+    contractVersion: '1.0.0',
+    coreVersion: '0.1.0',
+    schemaVersion: 1,
+    capabilities: ['dev.echo'],
+    initializedAtMs: 0,
+  );
+
+  @override
+  LifecycleAckView setLifecycle(CoreLifecycleState state) =>
+      LifecycleAckView(state: state, accepted: true);
+
+  @override
+  Future<AuthStartView> authStart({required String providerKind}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<AccountView> authComplete({required String authId}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> authCancel({required String authId}) async {}
+
+  @override
+  Future<List<ProviderView>> providerList() async => const [];
+
+  @override
+  Future<List<AccountView>> accountList({String? providerId}) async => const [];
+
+  @override
+  Future<List<ModelView>> providerFetchModels({required String providerId}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<List<ModelView>> modelList({required String providerId}) async =>
+      const [];
+
+  @override
+  Stream<EchoEventView> echoStream({
+    required String text,
+    required int chunkSize,
+    required int delayMs,
+  }) => const Stream.empty();
+}
 
 Future<void> _pumpAppAt(WidgetTester tester, Size size) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  await tester.pumpWidget(const ProviderScope(child: PolyRouteApp()));
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [coreBridgeProvider.overrideWithValue(const _EmptyBridge())],
+      child: const PolyRouteApp(),
+    ),
+  );
   await tester.pumpAndSettle();
 }
 

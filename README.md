@@ -46,9 +46,10 @@ PolyRoute unifies every model source a user pays for — API keys, coding plans,
 
 ## Current Status
 
-- **Milestone:** M1 — Skeleton (current)
+- **Milestone:** M1 — Skeleton; M2 — Provider & Chat MVP in progress
 - **Repository contents:** `README.md`, `README.zh-CN.md`, `AGENTS.md`, `DESIGN.md`, `docs/` (design, specs, ADRs), Rust workspace (`rust/`), Flutter app (`app/`, with the 5-tab themed navigation shell, startup handshake and blocking error screen, diagnostics echo, and About/open-source licenses page), FRB bridge + dev CLI, CI workflow (`.github/workflows/`), Husky/commitlint (`package.json`, `.husky/`), tooling scripts (`tools/`)
-- **Next milestone:** M2 — Provider & Chat MVP
+- **Landed M2 slice:** SQLite schema v1 + AES-256-GCM encrypted vault, Core init with data dir/master key from platform secure storage, experimental Cursor subscription sign-in (system-browser PKCE + polling), encrypted token storage, remote model catalog fetch/cache, and the Providers UI to connect Cursor and list models. Remaining M2 items (API-key providers, chat streaming UI, sessions, usage ledger) are still pending; see [docs/compat/cursor.md](./docs/compat/cursor.md).
+- **Next milestone:** Complete M2 Provider & Chat MVP
 
 ## Overview
 

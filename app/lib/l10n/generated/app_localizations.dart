@@ -610,6 +610,216 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Something went wrong. Try again.'**
   String get errorUnknown;
+
+  /// Waiting for browser authorization.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for browser authorization.'**
+  String get errorAuthPending;
+
+  /// Authorization failed. Start sign-in again.
+  ///
+  /// In en, this message translates to:
+  /// **'Authorization failed. Start sign-in again.'**
+  String get errorAuthFailed;
+
+  /// The subscription sign-in expired. Sign in again.
+  ///
+  /// In en, this message translates to:
+  /// **'The subscription sign-in expired. Sign in again.'**
+  String get errorAuthReauthRequired;
+
+  /// The authorization session is no longer available.
+  ///
+  /// In en, this message translates to:
+  /// **'The authorization session is no longer available.'**
+  String get errorAuthSessionNotFound;
+
+  /// The subscription usage limit was reached.
+  ///
+  /// In en, this message translates to:
+  /// **'The subscription usage limit was reached.'**
+  String get errorQuotaExceeded;
+
+  /// The upstream service denied this request.
+  ///
+  /// In en, this message translates to:
+  /// **'The upstream service denied this request.'**
+  String get errorPermissionUpstreamDenied;
+
+  /// Could not reach the service.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the service.'**
+  String get errorNetworkUnreachable;
+
+  /// The request timed out.
+  ///
+  /// In en, this message translates to:
+  /// **'The request timed out.'**
+  String get errorTimeoutDeadlineExceeded;
+
+  /// The upstream service is temporarily unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The upstream service is temporarily unavailable.'**
+  String get errorUpstreamUnavailable;
+
+  /// The upstream response could not be understood.
+  ///
+  /// In en, this message translates to:
+  /// **'The upstream response could not be understood.'**
+  String get errorUpstreamProtocolError;
+
+  /// The provider was not found.
+  ///
+  /// In en, this message translates to:
+  /// **'The provider was not found.'**
+  String get errorProviderNotFound;
+
+  /// The account was not found.
+  ///
+  /// In en, this message translates to:
+  /// **'The account was not found.'**
+  String get errorAccountNotFound;
+
+  /// Local storage failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Local storage failed.'**
+  String get errorStorageFailed;
+
+  /// The local database could not be migrated.
+  ///
+  /// In en, this message translates to:
+  /// **'The local database could not be migrated.'**
+  String get errorCoreStorageMigrationFailed;
+
+  /// The credential vault is unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The credential vault is unavailable.'**
+  String get errorCryptoVaultUnavailable;
+
+  /// Cursor
+  ///
+  /// In en, this message translates to:
+  /// **'Cursor'**
+  String get providersCursorName;
+
+  /// Experimental subscription adapter (unofficial)
+  ///
+  /// In en, this message translates to:
+  /// **'Experimental subscription adapter (unofficial)'**
+  String get providersCursorSubtitle;
+
+  /// Experimental adapter
+  ///
+  /// In en, this message translates to:
+  /// **'Experimental adapter'**
+  String get providersExperimentalTitle;
+
+  /// Cursor support uses unofficial sign-in and API behavior. It may stop working or conflict with Cursor terms. Continue only if you understand the risk.
+  ///
+  /// In en, this message translates to:
+  /// **'Cursor support uses unofficial sign-in and API behavior. It may stop working or conflict with Cursor terms. Continue only if you understand the risk.'**
+  String get providersExperimentalBody;
+
+  /// Continue
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get providersExperimentalContinue;
+
+  /// Cancel
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get providersCancel;
+
+  /// Waiting for browser sign-in
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for browser sign-in'**
+  String get providersAuthWaitingTitle;
+
+  /// Finish signing in to Cursor in your browser. Keep this screen open.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish signing in to Cursor in your browser. Keep this screen open.'**
+  String get providersAuthWaitingBody;
+
+  /// Open browser again
+  ///
+  /// In en, this message translates to:
+  /// **'Open browser again'**
+  String get providersAuthOpenAgain;
+
+  /// Waiting for authorization…
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for authorization…'**
+  String get providersAuthPolling;
+
+  /// Connect Cursor subscription
+  ///
+  /// In en, this message translates to:
+  /// **'Connect Cursor subscription'**
+  String get providersAddCursor;
+
+  /// Connected
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get providersConnected;
+
+  /// Fetch models
+  ///
+  /// In en, this message translates to:
+  /// **'Fetch models'**
+  String get providersFetchModels;
+
+  /// Refresh models
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh models'**
+  String get providersRefreshModels;
+
+  /// Fetching models…
+  ///
+  /// In en, this message translates to:
+  /// **'Fetching models…'**
+  String get providersFetchingModels;
+
+  /// Models ({count})
+  ///
+  /// In en, this message translates to:
+  /// **'Models ({count})'**
+  String providersModelsTitle(Object count);
+
+  /// No models cached yet
+  ///
+  /// In en, this message translates to:
+  /// **'No models cached yet'**
+  String get providersModelsEmpty;
+
+  /// Could not fetch models
+  ///
+  /// In en, this message translates to:
+  /// **'Could not fetch models'**
+  String get providersModelsError;
+
+  /// Retry
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get providersRetry;
+
+  /// Cursor subscription
+  ///
+  /// In en, this message translates to:
+  /// **'Cursor subscription'**
+  String get providersCursorAccountLabel;
 }
 
 class _AppLocalizationsDelegate

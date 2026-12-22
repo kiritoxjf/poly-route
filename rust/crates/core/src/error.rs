@@ -12,6 +12,21 @@ pub mod codes {
     pub const CORE_CONTRACT_INCOMPATIBLE: &str = "core.contract_incompatible";
     pub const CORE_NOT_INITIALIZED: &str = "core.not_initialized";
     pub const CORE_ALREADY_INITIALIZED: &str = "core.already_initialized";
+    pub const AUTH_PENDING: &str = "auth.pending";
+    pub const AUTH_FAILED: &str = "auth.failed";
+    pub const AUTH_REAUTH_REQUIRED: &str = "auth.reauth_required";
+    pub const AUTH_SESSION_NOT_FOUND: &str = "auth.session_not_found";
+    pub const QUOTA_EXCEEDED: &str = "quota.exceeded";
+    pub const PERMISSION_UPSTREAM_DENIED: &str = "permission.upstream_denied";
+    pub const NETWORK_UNREACHABLE: &str = "network.unreachable";
+    pub const TIMEOUT_DEADLINE_EXCEEDED: &str = "timeout.deadline_exceeded";
+    pub const UPSTREAM_UNAVAILABLE: &str = "upstream.unavailable";
+    pub const UPSTREAM_PROTOCOL_ERROR: &str = "upstream.protocol_error";
+    pub const PROVIDER_NOT_FOUND: &str = "provider.not_found";
+    pub const ACCOUNT_NOT_FOUND: &str = "account.not_found";
+    pub const STORAGE_FAILED: &str = "storage.failed";
+    pub const STORAGE_MIGRATION_FAILED: &str = "core.storage_migration_failed";
+    pub const CRYPTO_VAULT_UNAVAILABLE: &str = "crypto.vault_unavailable";
     pub const INTERNAL_UNEXPECTED: &str = "internal.unexpected";
 }
 
@@ -272,6 +287,18 @@ impl CoreError {
         Self::from_descriptor(descriptor_for(codes::CORE_ALREADY_INITIALIZED))
     }
 
+    /// Builds an error from a registered stable code. Unknown codes fall back
+    /// to `internal.unexpected` so callers can never invent wire errors.
+    pub fn from_code(code: &str) -> Self {
+        match ERROR_CODE_REGISTRY
+            .iter()
+            .find(|descriptor| descriptor.code == code)
+        {
+            Some(descriptor) => Self::from_descriptor(descriptor),
+            None => Self::from_descriptor(descriptor_for(codes::INTERNAL_UNEXPECTED)),
+        }
+    }
+
     /// `validation.invalid_argument` with a sanitized field error.
     pub fn invalid_argument(field: &str, message: &str) -> Self {
         let mut error = Self::from_descriptor(descriptor_for(codes::VALIDATION_INVALID_ARGUMENT));
@@ -351,6 +378,126 @@ pub const ERROR_CODE_REGISTRY: &[ErrorCodeDescriptor] = &[
         arb_key: "errorCoreAlreadyInitialized",
     },
     ErrorCodeDescriptor {
+        code: codes::AUTH_PENDING,
+        category: ErrorCategory::Auth,
+        retryable: true,
+        default_action: Some(ErrorActionKind::Wait),
+        default_message: "Waiting for browser authorization.",
+        arb_key: "errorAuthPending",
+    },
+    ErrorCodeDescriptor {
+        code: codes::AUTH_FAILED,
+        category: ErrorCategory::Auth,
+        retryable: false,
+        default_action: Some(ErrorActionKind::Reauth),
+        default_message: "Authorization failed. Start sign-in again.",
+        arb_key: "errorAuthFailed",
+    },
+    ErrorCodeDescriptor {
+        code: codes::AUTH_REAUTH_REQUIRED,
+        category: ErrorCategory::Auth,
+        retryable: false,
+        default_action: Some(ErrorActionKind::Reauth),
+        default_message: "The subscription sign-in expired. Sign in again.",
+        arb_key: "errorAuthReauthRequired",
+    },
+    ErrorCodeDescriptor {
+        code: codes::AUTH_SESSION_NOT_FOUND,
+        category: ErrorCategory::Auth,
+        retryable: false,
+        default_action: Some(ErrorActionKind::Reauth),
+        default_message: "The authorization session is no longer available.",
+        arb_key: "errorAuthSessionNotFound",
+    },
+    ErrorCodeDescriptor {
+        code: codes::QUOTA_EXCEEDED,
+        category: ErrorCategory::Quota,
+        retryable: true,
+        default_action: Some(ErrorActionKind::Wait),
+        default_message: "The subscription usage limit was reached.",
+        arb_key: "errorQuotaExceeded",
+    },
+    ErrorCodeDescriptor {
+        code: codes::PERMISSION_UPSTREAM_DENIED,
+        category: ErrorCategory::Permission,
+        retryable: false,
+        default_action: None,
+        default_message: "The upstream service denied this request.",
+        arb_key: "errorPermissionUpstreamDenied",
+    },
+    ErrorCodeDescriptor {
+        code: codes::NETWORK_UNREACHABLE,
+        category: ErrorCategory::Network,
+        retryable: true,
+        default_action: Some(ErrorActionKind::Retry),
+        default_message: "Could not reach the service.",
+        arb_key: "errorNetworkUnreachable",
+    },
+    ErrorCodeDescriptor {
+        code: codes::TIMEOUT_DEADLINE_EXCEEDED,
+        category: ErrorCategory::Timeout,
+        retryable: true,
+        default_action: Some(ErrorActionKind::Retry),
+        default_message: "The request timed out.",
+        arb_key: "errorTimeoutDeadlineExceeded",
+    },
+    ErrorCodeDescriptor {
+        code: codes::UPSTREAM_UNAVAILABLE,
+        category: ErrorCategory::Upstream,
+        retryable: true,
+        default_action: Some(ErrorActionKind::Retry),
+        default_message: "The upstream service is temporarily unavailable.",
+        arb_key: "errorUpstreamUnavailable",
+    },
+    ErrorCodeDescriptor {
+        code: codes::UPSTREAM_PROTOCOL_ERROR,
+        category: ErrorCategory::Upstream,
+        retryable: false,
+        default_action: Some(ErrorActionKind::Retry),
+        default_message: "The upstream response could not be understood.",
+        arb_key: "errorUpstreamProtocolError",
+    },
+    ErrorCodeDescriptor {
+        code: codes::PROVIDER_NOT_FOUND,
+        category: ErrorCategory::NotFound,
+        retryable: false,
+        default_action: None,
+        default_message: "The provider was not found.",
+        arb_key: "errorProviderNotFound",
+    },
+    ErrorCodeDescriptor {
+        code: codes::ACCOUNT_NOT_FOUND,
+        category: ErrorCategory::NotFound,
+        retryable: false,
+        default_action: None,
+        default_message: "The account was not found.",
+        arb_key: "errorAccountNotFound",
+    },
+    ErrorCodeDescriptor {
+        code: codes::STORAGE_FAILED,
+        category: ErrorCategory::Storage,
+        retryable: false,
+        default_action: None,
+        default_message: "Local storage failed.",
+        arb_key: "errorStorageFailed",
+    },
+    ErrorCodeDescriptor {
+        code: codes::STORAGE_MIGRATION_FAILED,
+        category: ErrorCategory::Core,
+        retryable: false,
+        default_action: None,
+        default_message: "The local database could not be migrated.",
+        arb_key: "errorCoreStorageMigrationFailed",
+    },
+    ErrorCodeDescriptor {
+        code: codes::CRYPTO_VAULT_UNAVAILABLE,
+        category: ErrorCategory::Crypto,
+        retryable: false,
+        default_action: None,
+        default_message: "The credential vault is unavailable.",
+        arb_key: "errorCryptoVaultUnavailable",
+    },
+    ErrorCodeDescriptor {
         code: codes::INTERNAL_UNEXPECTED,
         category: ErrorCategory::Internal,
         retryable: false,
@@ -412,6 +559,21 @@ mod tests {
                 ),
                 ("core.not_initialized", "core", false, None),
                 ("core.already_initialized", "core", false, None),
+                ("auth.pending", "auth", true, Some("wait")),
+                ("auth.failed", "auth", false, Some("reauth")),
+                ("auth.reauth_required", "auth", false, Some("reauth")),
+                ("auth.session_not_found", "auth", false, Some("reauth")),
+                ("quota.exceeded", "quota", true, Some("wait")),
+                ("permission.upstream_denied", "permission", false, None),
+                ("network.unreachable", "network", true, Some("retry")),
+                ("timeout.deadline_exceeded", "timeout", true, Some("retry")),
+                ("upstream.unavailable", "upstream", true, Some("retry")),
+                ("upstream.protocol_error", "upstream", false, Some("retry")),
+                ("provider.not_found", "not_found", false, None),
+                ("account.not_found", "not_found", false, None),
+                ("storage.failed", "storage", false, None),
+                ("core.storage_migration_failed", "core", false, None),
+                ("crypto.vault_unavailable", "crypto", false, None),
                 ("internal.unexpected", "internal", false, None),
             ]
         );

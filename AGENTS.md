@@ -239,7 +239,7 @@ flutter_rust_bridge_codegen generate
 - **重试**：已有可见文本/工具执行后不要自动切换账号重放，避免重复输出或副作用重复执行。
 - **OAuth**：iOS 后台挂起可能导致 loopback 回调失败；token 刷新需单飞并原子写回；不要内嵌 WebView 收集密码。
 - **平台差异**：iOS ATS/Keychain 可访问性、Android cleartext 配置与 Keystore、后台限制、通知权限；测试要在真机/模拟器分别验证。
-- **Windows 本地构建**：非管理员且未开启 Developer Mode 时，Flutter 无法为插件创建符号链接；先运行 `pwsh -File tools/ensure_windows_plugin_junctions.ps1` 创建目录 junction。FRB 生成文件（`rust/crates/ffi/src/frb_generated.rs`、`app/lib/core/ffi/generated/`）不得手改；修改 FFI 后从 `app/` 运行 `flutter_rust_bridge_codegen generate`。
+- **Windows 本地构建**：非管理员且未开启 Developer Mode 时，Flutter 无法为插件创建符号链接；先运行 `pwsh -File tools/ensure_windows_plugin_junctions.ps1` 创建目录 junction。`flutter run` / F5 在依赖变化时会强制重建插件符号链接，因此建议开启 Windows Developer Mode，或在 `flutter pub get` 后重新运行该脚本。FRB 生成文件（`rust/crates/ffi/src/frb_generated.rs`、`app/lib/core/ffi/generated/`）不得手改；修改 FFI 后从 `app/` 运行 `flutter_rust_bridge_codegen generate`。
 - **远程 magpie**：局域网需要其开启共享并配置 Gateway Key；明文 HTTP 必须显式授权；不要把 Key 发给其他主机；管理 API 权限最小化。
 - **订阅适配**：不要用"看起来能用"的私有接口伪装官方支持；Claude 订阅只走远程 magpie；实验性适配器要可关闭。
 - **金额/配额**：避免浮点累计；区分厂商报告值、缓存值与本地估算，并标注来源。

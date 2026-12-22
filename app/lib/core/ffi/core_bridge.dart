@@ -9,10 +9,7 @@ const String kCoreContractVersion = '1.0.0';
 /// App version shown in About and sent during Core initialization.
 const String kAppVersion = '0.1.0';
 
-/// Parameters sent to `core_initialize`.
-///
-/// M1 has no SQLite or vault yet, so storage path and master key are not part
-/// of this request until M2; see docs/spec/ffi-contract.md §3.1.
+/// Parameters sent to `core_initialize`; see docs/spec/ffi-contract.md §3.
 @immutable
 class CoreInitRequest {
   const CoreInitRequest({
@@ -20,12 +17,23 @@ class CoreInitRequest {
     required this.appVersion,
     required this.platform,
     required this.locale,
+    required this.dataDir,
+    required this.masterKey,
   });
 
   final String clientContractVersion;
   final String appVersion;
   final String platform;
   final String locale;
+  final String dataDir;
+
+  /// 32-byte vault master key from platform secure storage. Write-only.
+  final List<int> masterKey;
+
+  @override
+  String toString() =>
+      'CoreInitRequest($clientContractVersion, $appVersion, $platform, '
+      '$locale, dataDir: $dataDir, masterKey: <redacted>)';
 }
 
 /// Handshake values exposed to the UI layer.
@@ -56,6 +64,85 @@ class LifecycleAckView {
 
   final CoreLifecycleState state;
   final bool accepted;
+}
+
+/// Result of `auth_start`; the authorize URL must open in the system browser.
+@immutable
+class AuthStartView {
+  const AuthStartView({
+    required this.authId,
+    required this.authorizeUrl,
+    required this.expiresAtMs,
+    required this.pollIntervalMs,
+  });
+
+  final String authId;
+  final String authorizeUrl;
+  final int expiresAtMs;
+  final int pollIntervalMs;
+}
+
+@immutable
+class ProviderView {
+  const ProviderView({
+    required this.id,
+    required this.kind,
+    required this.name,
+    required this.hasAccount,
+    required this.accountStatus,
+    required this.modelCount,
+    required this.createdAtMs,
+    required this.updatedAtMs,
+  });
+
+  final String id;
+  final String kind;
+  final String name;
+  final bool hasAccount;
+  final String? accountStatus;
+  final int modelCount;
+  final int createdAtMs;
+  final int updatedAtMs;
+}
+
+@immutable
+class AccountView {
+  const AccountView({
+    required this.id,
+    required this.providerId,
+    required this.label,
+    required this.status,
+    required this.hasSecret,
+    required this.createdAtMs,
+    required this.updatedAtMs,
+  });
+
+  final String id;
+  final String providerId;
+  final String label;
+  final String status;
+  final bool hasSecret;
+  final int createdAtMs;
+  final int updatedAtMs;
+}
+
+@immutable
+class ModelView {
+  const ModelView({
+    required this.providerId,
+    required this.modelId,
+    required this.displayName,
+    required this.supportsThinking,
+    required this.supportsImages,
+    required this.updatedAtMs,
+  });
+
+  final String providerId;
+  final String modelId;
+  final String displayName;
+  final bool supportsThinking;
+  final bool supportsImages;
+  final int updatedAtMs;
 }
 
 /// One event from the M1 development echo stream.
@@ -242,6 +329,27 @@ abstract interface class CoreBridge {
 
   /// Forwards a lifecycle state change to Core.
   LifecycleAckView setLifecycle(CoreLifecycleState state);
+
+  /// Starts a browser sign-in flow for a subscription provider kind.
+  Future<AuthStartView> authStart({required String providerKind});
+
+  /// Polls a pending sign-in; throws `auth.pending` until it completes.
+  Future<AccountView> authComplete({required String authId});
+
+  /// Cancels a pending sign-in session.
+  Future<void> authCancel({required String authId});
+
+  /// Lists providers with account and model summaries.
+  Future<List<ProviderView>> providerList();
+
+  /// Lists accounts, optionally filtered by provider.
+  Future<List<AccountView>> accountList({String? providerId});
+
+  /// Fetches and persists the provider's remote model catalog.
+  Future<List<ModelView>> providerFetchModels({required String providerId});
+
+  /// Lists cached models for a provider.
+  Future<List<ModelView>> modelList({required String providerId});
 
   /// Development echo stream used by the M1 diagnostics page.
   Stream<EchoEventView> echoStream({

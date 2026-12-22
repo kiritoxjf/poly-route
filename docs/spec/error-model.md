@@ -192,6 +192,26 @@ DetailKeyDto =
 | `core.contract_incompatible` | core | false | `update_app` | 契约 major 不匹配或客户端 minor 高于 Core；`context` 带期望/实际版本 |
 | `core.storage_migration_failed` | storage | false | `open_settings(backup)` | SQLite 迁移失败；不自动删库，引导恢复/诊断 |
 | `storage.busy` | storage | true | `retry` | SQLite busy/locked；可带 `retry_after_ms` |
+
+### 6.2 M2 订阅与模型获取（Cursor 实验性适配器）
+
+| code | category | retryable | suggested_actions | 说明 |
+| --- | --- | --- | --- | --- |
+| `auth.pending` | auth | true | `wait` | 浏览器授权尚未完成；`auth_complete` 轮询时返回 |
+| `auth.failed` | auth | false | `reauth` | 授权会话过期或被拒绝；需重新发起登录 |
+| `auth.reauth_required` | auth | false | `reauth` | 上游返回 401，订阅登录失效；不自动删除账号 |
+| `auth.session_not_found` | auth | false | `reauth` | 临时授权会话不存在或已取消 |
+| `quota.exceeded` | quota | true | `wait` | 上游 429/订阅用量限制；`retry_after_ms` 可选 |
+| `permission.upstream_denied` | permission | false | — | 上游 403（区域/套餐/模型限制）；不暴露原始响应 |
+| `network.unreachable` | network | true | `retry` | 无法连接上游或本地网络失败 |
+| `timeout.deadline_exceeded` | timeout | true | `retry` | 请求超时 |
+| `upstream.unavailable` | upstream | true | `retry` | 上游 5xx/临时不可用 |
+| `upstream.protocol_error` | upstream | false | `retry` | 响应格式无法解析或协议不匹配（不回显响应体） |
+| `provider.not_found` | not_found | false | — | 供应商不存在 |
+| `account.not_found` | not_found | false | — | 账号不存在 |
+| `storage.failed` | storage | false | — | 本地 SQLite 操作失败 |
+| `core.storage_migration_failed` | core | false | — | 本地数据库迁移失败；不自动删库 |
+| `crypto.vault_unavailable` | crypto | false | — | 保险库无法解密/密钥材料不足 |
 | `storage.io_error` | storage | false | — | 本地存储 I/O 失败（如磁盘满） |
 | `storage.corrupt` | storage | false | `open_settings(backup)` | 数据库/文件损坏 |
 | `storage.not_found` | not_found | false | — | 存储记录不存在 |

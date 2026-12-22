@@ -296,4 +296,121 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorUnknown => 'Something went wrong. Try again.';
+
+  @override
+  String get errorAuthPending => 'Waiting for browser authorization.';
+
+  @override
+  String get errorAuthFailed => 'Authorization failed. Start sign-in again.';
+
+  @override
+  String get errorAuthReauthRequired =>
+      'The subscription sign-in expired. Sign in again.';
+
+  @override
+  String get errorAuthSessionNotFound =>
+      'The authorization session is no longer available.';
+
+  @override
+  String get errorQuotaExceeded => 'The subscription usage limit was reached.';
+
+  @override
+  String get errorPermissionUpstreamDenied =>
+      'The upstream service denied this request.';
+
+  @override
+  String get errorNetworkUnreachable => 'Could not reach the service.';
+
+  @override
+  String get errorTimeoutDeadlineExceeded => 'The request timed out.';
+
+  @override
+  String get errorUpstreamUnavailable =>
+      'The upstream service is temporarily unavailable.';
+
+  @override
+  String get errorUpstreamProtocolError =>
+      'The upstream response could not be understood.';
+
+  @override
+  String get errorProviderNotFound => 'The provider was not found.';
+
+  @override
+  String get errorAccountNotFound => 'The account was not found.';
+
+  @override
+  String get errorStorageFailed => 'Local storage failed.';
+
+  @override
+  String get errorCoreStorageMigrationFailed =>
+      'The local database could not be migrated.';
+
+  @override
+  String get errorCryptoVaultUnavailable =>
+      'The credential vault is unavailable.';
+
+  @override
+  String get providersCursorName => 'Cursor';
+
+  @override
+  String get providersCursorSubtitle =>
+      'Experimental subscription adapter (unofficial)';
+
+  @override
+  String get providersExperimentalTitle => 'Experimental adapter';
+
+  @override
+  String get providersExperimentalBody =>
+      'Cursor support uses unofficial sign-in and API behavior. It may stop working or conflict with Cursor terms. Continue only if you understand the risk.';
+
+  @override
+  String get providersExperimentalContinue => 'Continue';
+
+  @override
+  String get providersCancel => 'Cancel';
+
+  @override
+  String get providersAuthWaitingTitle => 'Waiting for browser sign-in';
+
+  @override
+  String get providersAuthWaitingBody =>
+      'Finish signing in to Cursor in your browser. Keep this screen open.';
+
+  @override
+  String get providersAuthOpenAgain => 'Open browser again';
+
+  @override
+  String get providersAuthPolling => 'Waiting for authorization…';
+
+  @override
+  String get providersAddCursor => 'Connect Cursor subscription';
+
+  @override
+  String get providersConnected => 'Connected';
+
+  @override
+  String get providersFetchModels => 'Fetch models';
+
+  @override
+  String get providersRefreshModels => 'Refresh models';
+
+  @override
+  String get providersFetchingModels => 'Fetching models…';
+
+  @override
+  String providersModelsTitle(Object count) {
+    return 'Models ($count)';
+  }
+
+  @override
+  String get providersModelsEmpty => 'No models cached yet';
+
+  @override
+  String get providersModelsError => 'Could not fetch models';
+
+  @override
+  String get providersRetry => 'Retry';
+
+  @override
+  String get providersCursorAccountLabel => 'Cursor subscription';
 }

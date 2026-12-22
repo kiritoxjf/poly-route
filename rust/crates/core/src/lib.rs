@@ -20,8 +20,8 @@ pub use error::{
 /// Core package version.
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// SQLite schema version. M1 has no persistent schema yet.
-pub const SCHEMA_VERSION: u32 = 0;
+/// SQLite schema version owned by the storage crate.
+pub const SCHEMA_VERSION: u32 = 1;
 
 /// Handshake information returned to the Flutter shell.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,7 +38,10 @@ pub fn handshake_info() -> HandshakeInfo {
         contract_version: CONTRACT_VERSION.to_string(),
         core_version: CORE_VERSION.to_string(),
         schema_version: SCHEMA_VERSION,
-        capabilities: vec!["dev.echo".to_string()],
+        capabilities: vec![
+            "dev.echo".to_string(),
+            "provider.subscription.cursor".to_string(),
+        ],
     }
 }
 
@@ -82,8 +85,14 @@ mod tests {
 
         assert_eq!(info.contract_version, CONTRACT_VERSION);
         assert_eq!(info.core_version, env!("CARGO_PKG_VERSION"));
-        assert_eq!(info.schema_version, 0);
-        assert_eq!(info.capabilities, vec!["dev.echo".to_string()]);
+        assert_eq!(info.schema_version, 1);
+        assert_eq!(
+            info.capabilities,
+            vec![
+                "dev.echo".to_string(),
+                "provider.subscription.cursor".to_string()
+            ]
+        );
     }
 
     #[test]

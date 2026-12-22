@@ -6,7 +6,10 @@
 //! and the full M0 contract in `docs/spec/ffi-contract.md` replace these
 //! development endpoints milestone by milestone.
 
+use std::collections::HashMap;
+use std::fmt;
 use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -14,26 +17,71 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use crate::frb_generated::StreamSink;
 use flutter_rust_bridge::frb;
 use polyroute_core::{
-    handshake_info, is_client_contract_compatible, ActionTarget, CoreError, DetailEntry, DetailKey,
-    ErrorActionKind, ErrorCategory, FieldError, SettingsSection, SuggestedAction, CONTRACT_VERSION,
+    codes, handshake_info, is_client_contract_compatible, ActionTarget, CoreError, DetailEntry,
+    DetailKey, ErrorActionKind, ErrorCategory, FieldError, SettingsSection, SuggestedAction,
+    CONTRACT_VERSION,
 };
+use polyroute_provider::{generate_pkce, generate_uuid, CursorClient, PollOutcome};
+use polyroute_storage::{ModelRecord, Storage};
+use sha2::{Digest, Sha256};
+use zeroize::{Zeroize, Zeroizing};
 
 // ---------------------------------------------------------------------------
 // Handshake, initialization and lifecycle DTOs
 // ---------------------------------------------------------------------------
 
-/// Initialization payload for the M1 skeleton.
+/// Initialization payload matching `docs/spec/ffi-contract.md` §3.2.
 ///
-/// M1 has no SQLite or vault yet, so `data_dir` / `master_key` from the M0
-/// contract are intentionally not part of this DTO. They arrive together with
-/// the storage and vault work in M2; see docs/spec/ffi-contract.md §3.1.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// `master_key` is write-only and redacted from `Debug`; it is zeroized after
+/// the encrypted vault is keyed.
 pub struct CoreInitDto {
     pub client_contract_version: String,
     pub app_version: String,
     pub platform: String,
     pub locale: String,
+    pub data_dir: String,
+    pub master_key: Vec<u8>,
 }
+
+impl Clone for CoreInitDto {
+    fn clone(&self) -> Self {
+        Self {
+            client_contract_version: self.client_contract_version.clone(),
+            app_version: self.app_version.clone(),
+            platform: self.platform.clone(),
+            locale: self.locale.clone(),
+            data_dir: self.data_dir.clone(),
+            master_key: Vec::new(),
+        }
+    }
+}
+
+impl fmt::Debug for CoreInitDto {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("CoreInitDto")
+            .field("client_contract_version", &self.client_contract_version)
+            .field("app_version", &self.app_version)
+            .field("platform", &self.platform)
+            .field("locale", &self.locale)
+            .field("data_dir", &self.data_dir)
+            .field("master_key", &"<redacted>")
+            .finish()
+    }
+}
+
+impl PartialEq for CoreInitDto {
+    fn eq(&self, other: &Self) -> bool {
+        self.client_contract_version == other.client_contract_version
+            && self.app_version == other.app_version
+            && self.platform == other.platform
+            && self.locale == other.locale
+            && self.data_dir == other.data_dir
+            && self.master_key == other.master_key
+    }
+}
+
+impl Eq for CoreInitDto {}
 
 /// Handshake payload matching the M0 contract subset available in M1.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -306,15 +354,32 @@ impl From<CoreError> for CoreErrorDto {
 // ---------------------------------------------------------------------------
 
 #[frb(ignore)]
-#[derive(Debug, Clone)]
-struct InitializedCore {
-    init: CoreInitDto,
-    handshake: HandshakeDto,
-    lifecycle: CoreLifecycleStateDto,
+#[derive(Debug)]
+struct PendingAuth {
+    uuid: String,
+    verifier: Zeroizing<String>,
+    provider_id: String,
+    expires_at_ms: i64,
 }
 
 #[frb(ignore)]
-#[derive(Debug, Default)]
+struct CoreEngine {
+    storage: Storage,
+    client: CursorClient,
+    pending_auth: HashMap<String, PendingAuth>,
+}
+
+#[frb(ignore)]
+struct InitializedCore {
+    init: CoreInitDto,
+    key_digest: [u8; 32],
+    handshake: HandshakeDto,
+    lifecycle: CoreLifecycleStateDto,
+    engine: CoreEngine,
+}
+
+#[frb(ignore)]
+#[derive(Default)]
 struct CoreRuntime {
     state: Option<InitializedCore>,
 }
@@ -333,10 +398,17 @@ impl CoreRuntime {
             ("app_version", &init.app_version),
             ("platform", &init.platform),
             ("locale", &init.locale),
+            ("data_dir", &init.data_dir),
         ] {
             if value.trim().is_empty() {
                 return Err(CoreError::invalid_argument(field, "must not be empty"));
             }
+        }
+        if init.master_key.len() < 32 {
+            return Err(CoreError::invalid_argument(
+                "master_key",
+                "must provide at least 32 bytes",
+            ));
         }
 
         if !is_client_contract_compatible(&init.client_contract_version, CONTRACT_VERSION) {
@@ -346,12 +418,34 @@ impl CoreRuntime {
             ));
         }
 
+        let key_digest: [u8; 32] = Sha256::digest(&init.master_key).into();
         if let Some(existing) = &self.state {
-            if existing.init == init {
+            let same_input = existing.init.client_contract_version == init.client_contract_version
+                && existing.init.app_version == init.app_version
+                && existing.init.platform == init.platform
+                && existing.init.locale == init.locale
+                && existing.init.data_dir == init.data_dir
+                && existing.key_digest == key_digest;
+            if same_input {
                 return Ok(existing.handshake.clone());
             }
             return Err(CoreError::already_initialized());
         }
+
+        let mut init = init;
+        let storage = Storage::open(&PathBuf::from(&init.data_dir), &init.master_key)
+            .map_err(CoreError::from)?;
+        init.master_key.zeroize();
+        let api_base = std::env::var("POLYROUTE_CURSOR_API_BASE_URL")
+            .unwrap_or_else(|_| polyroute_provider::DEFAULT_API_BASE.to_string());
+        let login_base = std::env::var("POLYROUTE_CURSOR_LOGIN_BASE_URL")
+            .unwrap_or_else(|_| polyroute_provider::DEFAULT_LOGIN_BASE.to_string());
+        let mut engine = CoreEngine {
+            storage,
+            client: CursorClient::new(&api_base, &login_base),
+            pending_auth: HashMap::new(),
+        };
+        let _ = &mut engine;
 
         let info = handshake_info();
         let handshake = HandshakeDto {
@@ -363,10 +457,19 @@ impl CoreRuntime {
         };
         self.state = Some(InitializedCore {
             init,
+            key_digest,
             handshake: handshake.clone(),
             lifecycle: CoreLifecycleStateDto::Foreground,
+            engine,
         });
         Ok(handshake)
+    }
+
+    fn engine_mut(&mut self) -> Result<&mut CoreEngine, CoreError> {
+        self.state
+            .as_mut()
+            .map(|state| &mut state.engine)
+            .ok_or_else(CoreError::not_initialized)
     }
 
     fn handshake(&self) -> Result<HandshakeDto, CoreError> {
@@ -439,6 +542,310 @@ pub fn core_set_lifecycle(state: CoreLifecycleStateDto) -> Result<LifecycleAckDt
 }
 
 // ---------------------------------------------------------------------------
+// M2 provider / subscription / model DTOs and commands
+// ---------------------------------------------------------------------------
+
+const AUTH_SESSION_TTL_MS: i64 = 10 * 60 * 1000;
+const AUTH_POLL_INTERVAL_MS: u32 = 2000;
+
+/// Result of `auth_start`; the browser is opened outside the app.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AuthStartDto {
+    pub auth_id: String,
+    pub authorize_url: String,
+    pub expires_at_ms: i64,
+    pub poll_interval_ms: u32,
+}
+
+/// Acknowledgement for `auth_cancel`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AuthCancelAckDto {
+    pub auth_id: String,
+    pub cancelled: bool,
+}
+
+/// Provider summary exposed to Flutter. Never includes secret references.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProviderDto {
+    pub id: String,
+    pub kind: String,
+    pub name: String,
+    pub has_account: bool,
+    pub account_status: Option<String>,
+    pub model_count: u32,
+    pub created_at_ms: i64,
+    pub updated_at_ms: i64,
+}
+
+/// Account summary exposed to Flutter. `has_secret` is always true for
+/// connected accounts; plaintext tokens and `secret_ref` never cross FFI.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AccountDto {
+    pub id: String,
+    pub provider_id: String,
+    pub label: String,
+    pub status: String,
+    pub has_secret: bool,
+    pub created_at_ms: i64,
+    pub updated_at_ms: i64,
+}
+
+/// Model catalog entry exposed to Flutter.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModelDto {
+    pub provider_id: String,
+    pub model_id: String,
+    pub display_name: String,
+    pub supports_thinking: bool,
+    pub supports_images: bool,
+    pub updated_at_ms: i64,
+}
+
+impl CoreEngine {
+    fn start_cursor_auth(&mut self) -> Result<AuthStartDto, CoreError> {
+        let now = now_ms();
+        self.pending_auth
+            .retain(|_, pending| pending.expires_at_ms > now);
+        let provider = self
+            .storage
+            .ensure_cursor_provider(now)
+            .map_err(CoreError::from)?;
+        let pair = generate_pkce();
+        let uuid = generate_uuid();
+        let auth_id = generate_uuid();
+        let expires_at_ms = now.saturating_add(AUTH_SESSION_TTL_MS);
+        let authorize_url = self.client.login_url(&pair.challenge, &uuid);
+        self.pending_auth.insert(
+            auth_id.clone(),
+            PendingAuth {
+                uuid,
+                verifier: Zeroizing::new(pair.verifier),
+                provider_id: provider.id,
+                expires_at_ms,
+            },
+        );
+        Ok(AuthStartDto {
+            auth_id,
+            authorize_url,
+            expires_at_ms,
+            poll_interval_ms: AUTH_POLL_INTERVAL_MS,
+        })
+    }
+
+    fn complete_cursor_auth(&mut self, auth_id: &str) -> Result<AccountDto, CoreError> {
+        let now = now_ms();
+        let (uuid, verifier, provider_id, expires_at_ms) = {
+            let pending = self
+                .pending_auth
+                .get(auth_id)
+                .ok_or_else(|| CoreError::from_code(codes::AUTH_SESSION_NOT_FOUND))?;
+            (
+                pending.uuid.clone(),
+                pending.verifier.clone(),
+                pending.provider_id.clone(),
+                pending.expires_at_ms,
+            )
+        };
+        if expires_at_ms <= now {
+            self.pending_auth.remove(auth_id);
+            return Err(CoreError::from_code(codes::AUTH_FAILED));
+        }
+        match self
+            .client
+            .poll_login(&uuid, &verifier)
+            .map_err(sanitize_provider_error)?
+        {
+            PollOutcome::Pending => Err(CoreError::from_code(codes::AUTH_PENDING)),
+            PollOutcome::Authenticated(tokens) => {
+                let row = self
+                    .storage
+                    .upsert_account(
+                        &provider_id,
+                        "Cursor",
+                        &tokens.access_token,
+                        &tokens.refresh_token,
+                        now,
+                    )
+                    .map_err(CoreError::from)?;
+                self.pending_auth.remove(auth_id);
+                Ok(account_dto(&row))
+            }
+        }
+    }
+
+    fn cancel_auth(&mut self, auth_id: &str) -> AuthCancelAckDto {
+        let cancelled = self.pending_auth.remove(auth_id).is_some();
+        AuthCancelAckDto {
+            auth_id: auth_id.to_string(),
+            cancelled,
+        }
+    }
+
+    fn list_providers(&self) -> Result<Vec<ProviderDto>, CoreError> {
+        let providers = self.storage.list_providers().map_err(CoreError::from)?;
+        let accounts = self.storage.list_accounts(None).map_err(CoreError::from)?;
+        let mut result = Vec::with_capacity(providers.len());
+        for provider in providers {
+            let account = accounts
+                .iter()
+                .find(|account| account.provider_id == provider.id);
+            let model_count = self
+                .storage
+                .list_models(&provider.id)
+                .map_err(CoreError::from)?
+                .len() as u32;
+            result.push(ProviderDto {
+                id: provider.id,
+                kind: provider.kind,
+                name: provider.name,
+                has_account: account.is_some(),
+                account_status: account.map(|account| account.status.clone()),
+                model_count,
+                created_at_ms: provider.created_at_ms,
+                updated_at_ms: provider.updated_at_ms,
+            });
+        }
+        Ok(result)
+    }
+
+    fn list_accounts(&self, provider_id: Option<&str>) -> Result<Vec<AccountDto>, CoreError> {
+        let rows = self
+            .storage
+            .list_accounts(provider_id)
+            .map_err(CoreError::from)?;
+        Ok(rows.iter().map(account_dto).collect())
+    }
+
+    fn fetch_cursor_models(&mut self, provider_id: &str) -> Result<Vec<ModelDto>, CoreError> {
+        let provider = self
+            .storage
+            .find_provider(provider_id)
+            .map_err(CoreError::from)?
+            .ok_or_else(|| CoreError::from_code(codes::PROVIDER_NOT_FOUND))?;
+        if provider.kind != "cursor" {
+            return Err(CoreError::invalid_argument(
+                "provider_id",
+                "unsupported provider kind",
+            ));
+        }
+        let account = self
+            .storage
+            .list_accounts(Some(provider_id))
+            .map_err(CoreError::from)?
+            .into_iter()
+            .next()
+            .ok_or_else(|| CoreError::from_code(codes::AUTH_REAUTH_REQUIRED))?;
+        let (access_token, _refresh_token) = self
+            .storage
+            .read_secret(&account.secret_ref)
+            .map_err(CoreError::from)?;
+        let access_token = Zeroizing::new(access_token);
+        let models = self
+            .client
+            .fetch_models(&access_token)
+            .map_err(sanitize_provider_error)?;
+        let now = now_ms();
+        let records: Vec<ModelRecord> = models
+            .into_iter()
+            .map(|model| ModelRecord {
+                provider_id: provider.id.clone(),
+                model_id: model.id,
+                display_name: model.display_name,
+                supports_thinking: model.supports_thinking,
+                supports_images: model.supports_images,
+                updated_at_ms: now,
+            })
+            .collect();
+        self.storage
+            .replace_models(provider_id, &records, now)
+            .map_err(CoreError::from)?;
+        Ok(records.iter().map(model_dto).collect())
+    }
+
+    fn list_models(&self, provider_id: &str) -> Result<Vec<ModelDto>, CoreError> {
+        let rows = self
+            .storage
+            .list_models(provider_id)
+            .map_err(CoreError::from)?;
+        Ok(rows.iter().map(model_dto).collect())
+    }
+}
+
+fn account_dto(row: &polyroute_storage::AccountRow) -> AccountDto {
+    AccountDto {
+        id: row.id.clone(),
+        provider_id: row.provider_id.clone(),
+        label: row.label.clone(),
+        status: row.status.clone(),
+        has_secret: true,
+        created_at_ms: row.created_at_ms,
+        updated_at_ms: row.updated_at_ms,
+    }
+}
+
+fn model_dto(row: &ModelRecord) -> ModelDto {
+    ModelDto {
+        provider_id: row.provider_id.clone(),
+        model_id: row.model_id.clone(),
+        display_name: row.display_name.clone(),
+        supports_thinking: row.supports_thinking,
+        supports_images: row.supports_images,
+        updated_at_ms: row.updated_at_ms,
+    }
+}
+
+fn sanitize_provider_error(error: CoreError) -> CoreError {
+    CoreError {
+        message: String::new(),
+        ..error
+    }
+}
+
+/// Starts a browser sign-in flow for an experimental subscription provider.
+pub fn auth_start(provider_kind: String) -> Result<AuthStartDto, CoreErrorDto> {
+    with_runtime(|runtime| {
+        if provider_kind != "cursor" {
+            return Err(CoreError::invalid_argument(
+                "provider_kind",
+                "unsupported provider kind",
+            ));
+        }
+        runtime.engine_mut()?.start_cursor_auth()
+    })
+}
+
+/// Polls a pending sign-in. Returns `auth.pending` (retryable) until the
+/// browser flow completes, then stores tokens in the encrypted vault.
+pub fn auth_complete(auth_id: String) -> Result<AccountDto, CoreErrorDto> {
+    with_runtime(|runtime| runtime.engine_mut()?.complete_cursor_auth(&auth_id))
+}
+
+/// Cancels and clears a pending sign-in session (idempotent).
+pub fn auth_cancel(auth_id: String) -> Result<AuthCancelAckDto, CoreErrorDto> {
+    with_runtime(|runtime| Ok(runtime.engine_mut()?.cancel_auth(&auth_id)))
+}
+
+/// Lists configured providers with account and catalog summaries.
+pub fn provider_list() -> Result<Vec<ProviderDto>, CoreErrorDto> {
+    with_runtime(|runtime| runtime.engine_mut()?.list_providers())
+}
+
+/// Lists accounts, optionally filtered to one provider.
+pub fn account_list(provider_id: Option<String>) -> Result<Vec<AccountDto>, CoreErrorDto> {
+    with_runtime(|runtime| runtime.engine_mut()?.list_accounts(provider_id.as_deref()))
+}
+
+/// Fetches the remote model catalog and persists it atomically.
+pub fn provider_fetch_models(provider_id: String) -> Result<Vec<ModelDto>, CoreErrorDto> {
+    with_runtime(|runtime| runtime.engine_mut()?.fetch_cursor_models(&provider_id))
+}
+
+/// Lists the cached model catalog for a provider.
+pub fn model_list(provider_id: String) -> Result<Vec<ModelDto>, CoreErrorDto> {
+    with_runtime(|runtime| runtime.engine_mut()?.list_models(&provider_id))
+}
+
+// ---------------------------------------------------------------------------
 // M1 development echo stream
 // ---------------------------------------------------------------------------
 
@@ -501,6 +908,15 @@ mod tests {
             app_version: "0.1.0".to_string(),
             platform: "windows".to_string(),
             locale: "zh-CN".to_string(),
+            data_dir: std::env::temp_dir()
+                .join(format!(
+                    "polyroute-ffi-tests-{}-{:?}",
+                    std::process::id(),
+                    std::thread::current().id()
+                ))
+                .to_string_lossy()
+                .into_owned(),
+            master_key: vec![5u8; 32],
         }
     }
 

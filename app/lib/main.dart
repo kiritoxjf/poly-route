@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:polyroute/core/platform/secure_key_store.dart';
 import 'package:polyroute/app.dart';
 import 'package:polyroute/core/ffi/core_bridge.dart';
 import 'package:polyroute/core/ffi/core_providers.dart';
@@ -20,6 +22,9 @@ Future<void> main() async {
   );
   await RustLib.init();
 
+  final dataDir = (await getApplicationSupportDirectory()).path;
+  final masterKey = await loadOrCreateMasterKey(dataDir);
+
   const bridge = FrbCoreBridge();
   try {
     await bridge.initialize(
@@ -29,6 +34,8 @@ Future<void> main() async {
         platform: _platformName(),
         locale: WidgetsBinding.instance.platformDispatcher.locale
             .toLanguageTag(),
+        dataDir: dataDir,
+        masterKey: masterKey,
       ),
     );
   } on CoreErrorView catch (error) {

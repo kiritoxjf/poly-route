@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:polyroute/core/ffi/core_bridge.dart';
 import 'package:polyroute/core/ffi/generated/api.dart' as rust;
 
@@ -16,6 +18,8 @@ class FrbCoreBridge implements CoreBridge {
           appVersion: request.appVersion,
           platform: request.platform,
           locale: request.locale,
+          dataDir: request.dataDir,
+          masterKey: Uint8List.fromList(request.masterKey),
         ),
       );
       final handshake = _mapHandshake(dto);
@@ -71,6 +75,96 @@ class FrbCoreBridge implements CoreBridge {
   }
 
   @override
+  Future<AuthStartView> authStart({required String providerKind}) async {
+    try {
+      final dto = await rust.authStart(providerKind: providerKind);
+      return AuthStartView(
+        authId: dto.authId,
+        authorizeUrl: dto.authorizeUrl,
+        expiresAtMs: dto.expiresAtMs.toInt(),
+        pollIntervalMs: dto.pollIntervalMs,
+      );
+    } on rust.CoreErrorDto catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  @override
+  Future<AccountView> authComplete({required String authId}) async {
+    try {
+      return _mapAccount(await rust.authComplete(authId: authId));
+    } on rust.CoreErrorDto catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  @override
+  Future<void> authCancel({required String authId}) async {
+    try {
+      await rust.authCancel(authId: authId);
+    } on rust.CoreErrorDto catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  @override
+  Future<List<ProviderView>> providerList() async {
+    try {
+      return List<ProviderView>.unmodifiable(
+        (await rust.providerList()).map(
+          (dto) => ProviderView(
+            id: dto.id,
+            kind: dto.kind,
+            name: dto.name,
+            hasAccount: dto.hasAccount,
+            accountStatus: dto.accountStatus,
+            modelCount: dto.modelCount,
+            createdAtMs: dto.createdAtMs.toInt(),
+            updatedAtMs: dto.updatedAtMs.toInt(),
+          ),
+        ),
+      );
+    } on rust.CoreErrorDto catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  @override
+  Future<List<AccountView>> accountList({String? providerId}) async {
+    try {
+      return List<AccountView>.unmodifiable(
+        (await rust.accountList(providerId: providerId)).map(_mapAccount),
+      );
+    } on rust.CoreErrorDto catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  @override
+  Future<List<ModelView>> providerFetchModels({
+    required String providerId,
+  }) async {
+    try {
+      return List<ModelView>.unmodifiable(
+        (await rust.providerFetchModels(providerId: providerId)).map(_mapModel),
+      );
+    } on rust.CoreErrorDto catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  @override
+  Future<List<ModelView>> modelList({required String providerId}) async {
+    try {
+      return List<ModelView>.unmodifiable(
+        (await rust.modelList(providerId: providerId)).map(_mapModel),
+      );
+    } on rust.CoreErrorDto catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  @override
   Stream<EchoEventView> echoStream({
     required String text,
     required int chunkSize,
@@ -91,6 +185,29 @@ class FrbCoreBridge implements CoreBridge {
           ),
         );
   }
+}
+
+AccountView _mapAccount(rust.AccountDto dto) {
+  return AccountView(
+    id: dto.id,
+    providerId: dto.providerId,
+    label: dto.label,
+    status: dto.status,
+    hasSecret: dto.hasSecret,
+    createdAtMs: dto.createdAtMs.toInt(),
+    updatedAtMs: dto.updatedAtMs.toInt(),
+  );
+}
+
+ModelView _mapModel(rust.ModelDto dto) {
+  return ModelView(
+    providerId: dto.providerId,
+    modelId: dto.modelId,
+    displayName: dto.displayName,
+    supportsThinking: dto.supportsThinking,
+    supportsImages: dto.supportsImages,
+    updatedAtMs: dto.updatedAtMs.toInt(),
+  );
 }
 
 HandshakeView _mapHandshake(rust.HandshakeDto dto) {

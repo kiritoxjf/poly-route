@@ -321,5 +321,145 @@
   "errorUnknown": "Something went wrong. Try again.",
   "@errorUnknown": {
     "description": "Fallback user-facing message for an unrecognized error code."
+  },
+  "errorAuthPending": "Waiting for browser authorization.",
+  "@errorAuthPending": {
+    "description": "Waiting for browser authorization."
+  },
+  "errorAuthFailed": "Authorization failed. Start sign-in again.",
+  "@errorAuthFailed": {
+    "description": "Authorization failed. Start sign-in again."
+  },
+  "errorAuthReauthRequired": "The subscription sign-in expired. Sign in again.",
+  "@errorAuthReauthRequired": {
+    "description": "The subscription sign-in expired. Sign in again."
+  },
+  "errorAuthSessionNotFound": "The authorization session is no longer available.",
+  "@errorAuthSessionNotFound": {
+    "description": "The authorization session is no longer available."
+  },
+  "errorQuotaExceeded": "The subscription usage limit was reached.",
+  "@errorQuotaExceeded": {
+    "description": "The subscription usage limit was reached."
+  },
+  "errorPermissionUpstreamDenied": "The upstream service denied this request.",
+  "@errorPermissionUpstreamDenied": {
+    "description": "The upstream service denied this request."
+  },
+  "errorNetworkUnreachable": "Could not reach the service.",
+  "@errorNetworkUnreachable": {
+    "description": "Could not reach the service."
+  },
+  "errorTimeoutDeadlineExceeded": "The request timed out.",
+  "@errorTimeoutDeadlineExceeded": {
+    "description": "The request timed out."
+  },
+  "errorUpstreamUnavailable": "The upstream service is temporarily unavailable.",
+  "@errorUpstreamUnavailable": {
+    "description": "The upstream service is temporarily unavailable."
+  },
+  "errorUpstreamProtocolError": "The upstream response could not be understood.",
+  "@errorUpstreamProtocolError": {
+    "description": "The upstream response could not be understood."
+  },
+  "errorProviderNotFound": "The provider was not found.",
+  "@errorProviderNotFound": {
+    "description": "The provider was not found."
+  },
+  "errorAccountNotFound": "The account was not found.",
+  "@errorAccountNotFound": {
+    "description": "The account was not found."
+  },
+  "errorStorageFailed": "Local storage failed.",
+  "@errorStorageFailed": {
+    "description": "Local storage failed."
+  },
+  "errorCoreStorageMigrationFailed": "The local database could not be migrated.",
+  "@errorCoreStorageMigrationFailed": {
+    "description": "The local database could not be migrated."
+  },
+  "errorCryptoVaultUnavailable": "The credential vault is unavailable.",
+  "@errorCryptoVaultUnavailable": {
+    "description": "The credential vault is unavailable."
+  },
+  "providersCursorName": "Cursor",
+  "@providersCursorName": {
+    "description": "Cursor"
+  },
+  "providersCursorSubtitle": "Experimental subscription adapter (unofficial)",
+  "@providersCursorSubtitle": {
+    "description": "Experimental subscription adapter (unofficial)"
+  },
+  "providersExperimentalTitle": "Experimental adapter",
+  "@providersExperimentalTitle": {
+    "description": "Experimental adapter"
+  },
+  "providersExperimentalBody": "Cursor support uses unofficial sign-in and API behavior. It may stop working or conflict with Cursor terms. Continue only if you understand the risk.",
+  "@providersExperimentalBody": {
+    "description": "Cursor support uses unofficial sign-in and API behavior. It may stop working or conflict with Cursor terms. Continue only if you understand the risk."
+  },
+  "providersExperimentalContinue": "Continue",
+  "@providersExperimentalContinue": {
+    "description": "Continue"
+  },
+  "providersCancel": "Cancel",
+  "@providersCancel": {
+    "description": "Cancel"
+  },
+  "providersAuthWaitingTitle": "Waiting for browser sign-in",
+  "@providersAuthWaitingTitle": {
+    "description": "Waiting for browser sign-in"
+  },
+  "providersAuthWaitingBody": "Finish signing in to Cursor in your browser. Keep this screen open.",
+  "@providersAuthWaitingBody": {
+    "description": "Finish signing in to Cursor in your browser. Keep this screen open."
+  },
+  "providersAuthOpenAgain": "Open browser again",
+  "@providersAuthOpenAgain": {
+    "description": "Open browser again"
+  },
+  "providersAuthPolling": "Waiting for authorization…",
+  "@providersAuthPolling": {
+    "description": "Waiting for authorization…"
+  },
+  "providersAddCursor": "Connect Cursor subscription",
+  "@providersAddCursor": {
+    "description": "Connect Cursor subscription"
+  },
+  "providersConnected": "Connected",
+  "@providersConnected": {
+    "description": "Connected"
+  },
+  "providersFetchModels": "Fetch models",
+  "@providersFetchModels": {
+    "description": "Fetch models"
+  },
+  "providersRefreshModels": "Refresh models",
+  "@providersRefreshModels": {
+    "description": "Refresh models"
+  },
+  "providersFetchingModels": "Fetching models…",
+  "@providersFetchingModels": {
+    "description": "Fetching models…"
+  },
+  "providersModelsTitle": "Models ({count})",
+  "@providersModelsTitle": {
+    "description": "Models ({count})"
+  },
+  "providersModelsEmpty": "No models cached yet",
+  "@providersModelsEmpty": {
+    "description": "No models cached yet"
+  },
+  "providersModelsError": "Could not fetch models",
+  "@providersModelsError": {
+    "description": "Could not fetch models"
+  },
+  "providersRetry": "Retry",
+  "@providersRetry": {
+    "description": "Retry"
+  },
+  "providersCursorAccountLabel": "Cursor subscription",
+  "@providersCursorAccountLabel": {
+    "description": "Cursor subscription"
   }
 }

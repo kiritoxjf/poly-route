@@ -7,9 +7,9 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `handshake`, `initialize`, `map_action`, `map_detail`, `map_field_error`, `now_ms`, `run_guarded`, `runtime`, `set_lifecycle`, `with_runtime`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `CoreRuntime`, `InitializedCore`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`
+// These functions are ignored because they are not marked as `pub`: `account_dto`, `cancel_auth`, `complete_cursor_auth`, `engine_mut`, `fetch_cursor_models`, `handshake`, `initialize`, `list_accounts`, `list_models`, `list_providers`, `map_action`, `map_detail`, `map_field_error`, `model_dto`, `now_ms`, `run_guarded`, `runtime`, `sanitize_provider_error`, `set_lifecycle`, `start_cursor_auth`, `with_runtime`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `CoreEngine`, `CoreRuntime`, `InitializedCore`, `PendingAuth`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`
 // These functions are ignored (category: IgnoreBecauseOwnerTyShouldIgnore): `default`
 
 /// Initializes the M1 Core runtime. Must be the first successful command.
@@ -23,6 +23,35 @@ HandshakeDto coreHandshake() => RustLib.instance.api.crateApiCoreHandshake();
 LifecycleAckDto coreSetLifecycle({required CoreLifecycleStateDto state}) =>
     RustLib.instance.api.crateApiCoreSetLifecycle(state: state);
 
+/// Starts a browser sign-in flow for an experimental subscription provider.
+Future<AuthStartDto> authStart({required String providerKind}) =>
+    RustLib.instance.api.crateApiAuthStart(providerKind: providerKind);
+
+/// Polls a pending sign-in. Returns `auth.pending` (retryable) until the
+/// browser flow completes, then stores tokens in the encrypted vault.
+Future<AccountDto> authComplete({required String authId}) =>
+    RustLib.instance.api.crateApiAuthComplete(authId: authId);
+
+/// Cancels and clears a pending sign-in session (idempotent).
+Future<AuthCancelAckDto> authCancel({required String authId}) =>
+    RustLib.instance.api.crateApiAuthCancel(authId: authId);
+
+/// Lists configured providers with account and catalog summaries.
+Future<List<ProviderDto>> providerList() =>
+    RustLib.instance.api.crateApiProviderList();
+
+/// Lists accounts, optionally filtered to one provider.
+Future<List<AccountDto>> accountList({String? providerId}) =>
+    RustLib.instance.api.crateApiAccountList(providerId: providerId);
+
+/// Fetches the remote model catalog and persists it atomically.
+Future<List<ModelDto>> providerFetchModels({required String providerId}) =>
+    RustLib.instance.api.crateApiProviderFetchModels(providerId: providerId);
+
+/// Lists the cached model catalog for a provider.
+Future<List<ModelDto>> modelList({required String providerId}) =>
+    RustLib.instance.api.crateApiModelList(providerId: providerId);
+
 /// Streams `request.text` back in UTF-8 safe chunks, followed by a final
 /// `done = true` event with an empty delta.
 ///
@@ -30,6 +59,51 @@ LifecycleAckDto coreSetLifecycle({required CoreLifecycleStateDto state}) =>
 /// storage access and is replaced by the real run stream in M2/M3.
 Stream<EchoEventDto> echoStream({required EchoRequestDto request}) =>
     RustLib.instance.api.crateApiEchoStream(request: request);
+
+/// Account summary exposed to Flutter. `has_secret` is always true for
+/// connected accounts; plaintext tokens and `secret_ref` never cross FFI.
+class AccountDto {
+  final String id;
+  final String providerId;
+  final String label;
+  final String status;
+  final bool hasSecret;
+  final PlatformInt64 createdAtMs;
+  final PlatformInt64 updatedAtMs;
+
+  const AccountDto({
+    required this.id,
+    required this.providerId,
+    required this.label,
+    required this.status,
+    required this.hasSecret,
+    required this.createdAtMs,
+    required this.updatedAtMs,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      providerId.hashCode ^
+      label.hashCode ^
+      status.hashCode ^
+      hasSecret.hashCode ^
+      createdAtMs.hashCode ^
+      updatedAtMs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AccountDto &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          providerId == other.providerId &&
+          label == other.label &&
+          status == other.status &&
+          hasSecret == other.hasSecret &&
+          createdAtMs == other.createdAtMs &&
+          updatedAtMs == other.updatedAtMs;
+}
 
 class ActionTargetDto {
   final SettingsSectionDto? settingsSection;
@@ -45,6 +119,57 @@ class ActionTargetDto {
       other is ActionTargetDto &&
           runtimeType == other.runtimeType &&
           settingsSection == other.settingsSection;
+}
+
+/// Acknowledgement for `auth_cancel`.
+class AuthCancelAckDto {
+  final String authId;
+  final bool cancelled;
+
+  const AuthCancelAckDto({required this.authId, required this.cancelled});
+
+  @override
+  int get hashCode => authId.hashCode ^ cancelled.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AuthCancelAckDto &&
+          runtimeType == other.runtimeType &&
+          authId == other.authId &&
+          cancelled == other.cancelled;
+}
+
+/// Result of `auth_start`; the browser is opened outside the app.
+class AuthStartDto {
+  final String authId;
+  final String authorizeUrl;
+  final PlatformInt64 expiresAtMs;
+  final int pollIntervalMs;
+
+  const AuthStartDto({
+    required this.authId,
+    required this.authorizeUrl,
+    required this.expiresAtMs,
+    required this.pollIntervalMs,
+  });
+
+  @override
+  int get hashCode =>
+      authId.hashCode ^
+      authorizeUrl.hashCode ^
+      expiresAtMs.hashCode ^
+      pollIntervalMs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AuthStartDto &&
+          runtimeType == other.runtimeType &&
+          authId == other.authId &&
+          authorizeUrl == other.authorizeUrl &&
+          expiresAtMs == other.expiresAtMs &&
+          pollIntervalMs == other.pollIntervalMs;
 }
 
 /// Canonical error DTO crossing the FFI boundary (error-model.md §2).
@@ -95,22 +220,25 @@ class CoreErrorDto implements FrbException {
           diagnosticId == other.diagnosticId;
 }
 
-/// Initialization payload for the M1 skeleton.
+/// Initialization payload matching `docs/spec/ffi-contract.md` §3.2.
 ///
-/// M1 has no SQLite or vault yet, so `data_dir` / `master_key` from the M0
-/// contract are intentionally not part of this DTO. They arrive together with
-/// the storage and vault work in M2; see docs/spec/ffi-contract.md §3.1.
+/// `master_key` is write-only and redacted from `Debug`; it is zeroized after
+/// the encrypted vault is keyed.
 class CoreInitDto {
   final String clientContractVersion;
   final String appVersion;
   final String platform;
   final String locale;
+  final String dataDir;
+  final Uint8List masterKey;
 
   const CoreInitDto({
     required this.clientContractVersion,
     required this.appVersion,
     required this.platform,
     required this.locale,
+    required this.dataDir,
+    required this.masterKey,
   });
 
   @override
@@ -118,7 +246,9 @@ class CoreInitDto {
       clientContractVersion.hashCode ^
       appVersion.hashCode ^
       platform.hashCode ^
-      locale.hashCode;
+      locale.hashCode ^
+      dataDir.hashCode ^
+      masterKey.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -128,7 +258,9 @@ class CoreInitDto {
           clientContractVersion == other.clientContractVersion &&
           appVersion == other.appVersion &&
           platform == other.platform &&
-          locale == other.locale;
+          locale == other.locale &&
+          dataDir == other.dataDir &&
+          masterKey == other.masterKey;
 }
 
 /// Foreground/background lifecycle signal forwarded by Flutter.
@@ -346,6 +478,94 @@ class LifecycleAckDto {
           runtimeType == other.runtimeType &&
           state == other.state &&
           accepted == other.accepted;
+}
+
+/// Model catalog entry exposed to Flutter.
+class ModelDto {
+  final String providerId;
+  final String modelId;
+  final String displayName;
+  final bool supportsThinking;
+  final bool supportsImages;
+  final PlatformInt64 updatedAtMs;
+
+  const ModelDto({
+    required this.providerId,
+    required this.modelId,
+    required this.displayName,
+    required this.supportsThinking,
+    required this.supportsImages,
+    required this.updatedAtMs,
+  });
+
+  @override
+  int get hashCode =>
+      providerId.hashCode ^
+      modelId.hashCode ^
+      displayName.hashCode ^
+      supportsThinking.hashCode ^
+      supportsImages.hashCode ^
+      updatedAtMs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ModelDto &&
+          runtimeType == other.runtimeType &&
+          providerId == other.providerId &&
+          modelId == other.modelId &&
+          displayName == other.displayName &&
+          supportsThinking == other.supportsThinking &&
+          supportsImages == other.supportsImages &&
+          updatedAtMs == other.updatedAtMs;
+}
+
+/// Provider summary exposed to Flutter. Never includes secret references.
+class ProviderDto {
+  final String id;
+  final String kind;
+  final String name;
+  final bool hasAccount;
+  final String? accountStatus;
+  final int modelCount;
+  final PlatformInt64 createdAtMs;
+  final PlatformInt64 updatedAtMs;
+
+  const ProviderDto({
+    required this.id,
+    required this.kind,
+    required this.name,
+    required this.hasAccount,
+    this.accountStatus,
+    required this.modelCount,
+    required this.createdAtMs,
+    required this.updatedAtMs,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      kind.hashCode ^
+      name.hashCode ^
+      hasAccount.hashCode ^
+      accountStatus.hashCode ^
+      modelCount.hashCode ^
+      createdAtMs.hashCode ^
+      updatedAtMs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ProviderDto &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          kind == other.kind &&
+          name == other.name &&
+          hasAccount == other.hasAccount &&
+          accountStatus == other.accountStatus &&
+          modelCount == other.modelCount &&
+          createdAtMs == other.createdAtMs &&
+          updatedAtMs == other.updatedAtMs;
 }
 
 enum SettingsSectionDto {

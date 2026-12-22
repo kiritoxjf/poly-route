@@ -53,6 +53,13 @@ fn core_set_lifecycle(state: CoreLifecycleStateDto) -> Result<LifecycleAckDto, C
 - M1 启动流程：`main()` 先 `RustLib.init()`，再调用 `core_initialize`；失败（含 `core.contract_incompatible`）或握手版本不匹配时显示阻塞式启动错误页，不进入业务界面。前台/后台切换通过 `WidgetsBindingObserver` 转发 `core_set_lifecycle`。
 - `echo_stream` 是 M1 开发/诊断用回显通道（Settings → Core diagnostics），不承载业务事件；正式流式 run 语义（取消、背压、重放、`stream.lagged`）随 M2/M3 按 §6 实现。
 
+#### M2 实现子集（当前）
+
+- `core_initialize` 已接收 `data_dir` 与只写 `master_key`（32 字节，Flutter 从系统安全存储读取/生成）；Core 打开 `polyroute.sqlite3`、执行前向迁移（schema v1）并初始化 AES-256-GCM 保险库，密钥缓冲用后 zeroize。
+- 握手 `capabilities` 增加 `provider.subscription.cursor`；`schema_version` 为 1。
+- 新增命令：`auth_start(provider_kind)`、`auth_complete(auth_id)`（轮询，未完成返回 `auth.pending`）、`auth_cancel(auth_id)`、`provider_list`、`account_list(provider_id?)`、`provider_fetch_models(provider_id)`、`model_list(provider_id)`。对应 DTO 只返回 `has_secret`/状态，不返回明文令牌或 `secret_ref`。
+- 已落地的适配器仅 `cursor`（实验性、非官方，详见 `docs/compat/cursor.md`）；API Key 供应商、聊天流与会话尚未实现。
+
 ### 3.2 握手 DTO
 
 ```text

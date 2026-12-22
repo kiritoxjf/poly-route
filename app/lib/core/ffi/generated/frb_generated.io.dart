@@ -33,7 +33,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String dco_decode_String(dynamic raw);
 
   @protected
+  AccountDto dco_decode_account_dto(dynamic raw);
+
+  @protected
   ActionTargetDto dco_decode_action_target_dto(dynamic raw);
+
+  @protected
+  AuthCancelAckDto dco_decode_auth_cancel_ack_dto(dynamic raw);
+
+  @protected
+  AuthStartDto dco_decode_auth_start_dto(dynamic raw);
 
   @protected
   bool dco_decode_bool(dynamic raw);
@@ -102,16 +111,31 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
+  List<AccountDto> dco_decode_list_account_dto(dynamic raw);
+
+  @protected
   List<DetailEntryDto> dco_decode_list_detail_entry_dto(dynamic raw);
 
   @protected
   List<FieldErrorDto> dco_decode_list_field_error_dto(dynamic raw);
 
   @protected
+  List<ModelDto> dco_decode_list_model_dto(dynamic raw);
+
+  @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
+  List<ProviderDto> dco_decode_list_provider_dto(dynamic raw);
+
+  @protected
   List<SuggestedActionDto> dco_decode_list_suggested_action_dto(dynamic raw);
+
+  @protected
+  ModelDto dco_decode_model_dto(dynamic raw);
+
+  @protected
+  String? dco_decode_opt_String(dynamic raw);
 
   @protected
   ActionTargetDto? dco_decode_opt_box_autoadd_action_target_dto(dynamic raw);
@@ -123,6 +147,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw);
+
+  @protected
+  ProviderDto dco_decode_provider_dto(dynamic raw);
 
   @protected
   SettingsSectionDto dco_decode_settings_section_dto(dynamic raw);
@@ -154,7 +181,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
+  AccountDto sse_decode_account_dto(SseDeserializer deserializer);
+
+  @protected
   ActionTargetDto sse_decode_action_target_dto(SseDeserializer deserializer);
+
+  @protected
+  AuthCancelAckDto sse_decode_auth_cancel_ack_dto(SseDeserializer deserializer);
+
+  @protected
+  AuthStartDto sse_decode_auth_start_dto(SseDeserializer deserializer);
 
   @protected
   bool sse_decode_bool(SseDeserializer deserializer);
@@ -235,6 +271,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
+  List<AccountDto> sse_decode_list_account_dto(SseDeserializer deserializer);
+
+  @protected
   List<DetailEntryDto> sse_decode_list_detail_entry_dto(
     SseDeserializer deserializer,
   );
@@ -245,12 +284,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<ModelDto> sse_decode_list_model_dto(SseDeserializer deserializer);
+
+  @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  List<ProviderDto> sse_decode_list_provider_dto(SseDeserializer deserializer);
 
   @protected
   List<SuggestedActionDto> sse_decode_list_suggested_action_dto(
     SseDeserializer deserializer,
   );
+
+  @protected
+  ModelDto sse_decode_model_dto(SseDeserializer deserializer);
+
+  @protected
+  String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
   ActionTargetDto? sse_decode_opt_box_autoadd_action_target_dto(
@@ -264,6 +315,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer);
+
+  @protected
+  ProviderDto sse_decode_provider_dto(SseDeserializer deserializer);
 
   @protected
   SettingsSectionDto sse_decode_settings_section_dto(
@@ -303,10 +357,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
+  void sse_encode_account_dto(AccountDto self, SseSerializer serializer);
+
+  @protected
   void sse_encode_action_target_dto(
     ActionTargetDto self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_auth_cancel_ack_dto(
+    AuthCancelAckDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_auth_start_dto(AuthStartDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
@@ -408,6 +474,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_account_dto(
+    List<AccountDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_detail_entry_dto(
     List<DetailEntryDto> self,
     SseSerializer serializer,
@@ -420,8 +492,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_model_dto(List<ModelDto> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_prim_u_8_strict(
     Uint8List self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_provider_dto(
+    List<ProviderDto> self,
     SseSerializer serializer,
   );
 
@@ -430,6 +511,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     List<SuggestedActionDto> self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_model_dto(ModelDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_action_target_dto(
@@ -445,6 +532,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_provider_dto(ProviderDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_settings_section_dto(
