@@ -157,7 +157,7 @@ abstract final class PolyRouteTheme {
           statusBarColor: Colors.transparent,
           statusBarIconBrightness: Brightness.light,
           statusBarBrightness: Brightness.dark,
-          systemNavigationBarColor: colors.surface1,
+          systemNavigationBarColor: colors.canvas,
           systemNavigationBarIconBrightness: Brightness.light,
         ),
       ),
@@ -318,8 +318,8 @@ abstract final class PolyRouteTheme {
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: Brightness.light,
       statusBarBrightness: Brightness.dark,
-      systemNavigationBarColor: colors.surface1,
-      systemNavigationBarDividerColor: colors.hairline,
+      systemNavigationBarColor: colors.canvas,
+      systemNavigationBarDividerColor: colors.canvas,
       systemNavigationBarIconBrightness: Brightness.light,
     );
   }

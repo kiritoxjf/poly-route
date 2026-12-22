@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:polyroute/app.dart';
 import 'package:polyroute/core/shell/polyroute_navigation.dart';
+import 'package:polyroute/core/theme/polyroute_tokens.dart';
 import 'package:polyroute/l10n/generated/app_localizations.dart';
 
 Future<void> _pumpAppAt(WidgetTester tester, Size size) async {
@@ -91,6 +92,55 @@ void main() {
       );
     }
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('bottom navigation is a floating translucent pill with bubble', (
+    tester,
+  ) async {
+    await _pumpAppAt(tester, const Size(400, 800));
+
+    final nav = find.byType(PolyRouteBottomNavBar);
+    final pill = find.byKey(PolyRouteBottomNavBar.pillKey);
+    expect(pill, findsOneWidget);
+    expect(
+      find.descendant(of: nav, matching: find.byType(BackdropFilter)),
+      findsOneWidget,
+    );
+
+    final clip = tester.widget<ClipRRect>(pill);
+    expect(clip.borderRadius, isNot(BorderRadius.zero));
+
+    final context = tester.element(nav);
+    final tokens = Theme.of(context).extension<PolyRouteTokens>()!;
+    BoxDecoration bubble(String tab) {
+      final container = tester.widget<AnimatedContainer>(
+        find.byKey(ValueKey('polyroute_nav_bubble_$tab')),
+      );
+      return container.decoration! as BoxDecoration;
+    }
+
+    expect(bubble('chat').shape, BoxShape.circle);
+    expect(bubble('chat').color, tokens.colors.primary);
+    expect(bubble('providers').color, Colors.transparent);
+
+    // The pill floats with side margins instead of filling the full width.
+    final size = tester.getSize(nav);
+    final pillSize = tester.getSize(pill);
+    expect(pillSize.width, lessThan(size.width));
+    expect(pillSize.width, lessThanOrEqualTo(tokens.navigation.maxWidth));
+    // The capsule hugs its content instead of stretching to the screen height.
+    expect(pillSize.height, lessThan(80));
+    expect(pillSize.height, greaterThan(44));
+
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+
+    await tester.tap(
+      find.descendant(of: nav, matching: find.text(l10n.tabProviders)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(bubble('chat').color, Colors.transparent);
+    expect(bubble('providers').color, tokens.colors.primary);
   });
 
   testWidgets('bottom navigation labels survive 200% text scaling', (

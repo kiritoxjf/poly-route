@@ -1,5 +1,6 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:polyroute/core/shell/polyroute_navigation.dart';
 import 'package:polyroute/core/theme/polyroute_theme.dart';
 
 /// Shared page frame: safe area, compact top bar (44–56dp, title left,
@@ -24,6 +25,8 @@ class PolyRoutePage extends StatelessWidget {
     final tokens = context.tokens;
     final colors = tokens.colors;
     final layout = context.layoutTokens;
+    final hasBottomNav =
+        MediaQuery.sizeOf(context).width < kPolyRouteWideBreakpoint;
 
     return ColoredBox(
       color: colors.canvas,
@@ -72,7 +75,11 @@ class PolyRoutePage extends StatelessWidget {
                   layout.pagePadding,
                   tokens.spacing.s12,
                   layout.pagePadding,
-                  layout.pageBottomPadding,
+                  layout.pageBottomPadding +
+                      (hasBottomNav
+                          ? tokens.navigation.contentClearance +
+                                MediaQuery.paddingOf(context).bottom
+                          : 0),
                 ),
                 child: Center(
                   child: ConstrainedBox(

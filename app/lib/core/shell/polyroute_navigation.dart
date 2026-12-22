@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:polyroute/core/shell/app_tab.dart';
@@ -8,8 +10,9 @@ import 'package:polyroute/l10n/generated/app_localizations.dart';
 /// (DESIGN.md §8: Medium breakpoint 600dp).
 const double kPolyRouteWideBreakpoint = 600;
 
-/// Compact-width bottom navigation: 5 fixed entries, labels always visible,
-/// selected state uses `primary-text` plus the heavier icon weight.
+/// Compact-width bottom navigation: a floating translucent pill with 5 fixed
+/// entries, labels always visible, and the selected icon wrapped in a
+/// circular `primary` bubble (DESIGN.md §4).
 class PolyRouteBottomNavBar extends StatelessWidget {
   const PolyRouteBottomNavBar({
     super.key,
@@ -17,36 +20,73 @@ class PolyRouteBottomNavBar extends StatelessWidget {
     required this.onSelected,
   });
 
+  static const pillKey = ValueKey('polyroute_nav_pill');
+
   final int currentIndex;
   final ValueChanged<int> onSelected;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final colors = context.tokens.colors;
+    final tokens = context.tokens;
+    final colors = tokens.colors;
+    final nav = tokens.navigation;
+    final radius = BorderRadius.circular(tokens.radii.pill);
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surface1,
-        border: Border(top: BorderSide(color: colors.hairline)),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        nav.horizontalInset,
+        0,
+        nav.horizontalInset,
+        nav.bottomInset,
       ),
       child: SafeArea(
         top: false,
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var index = 0; index < AppTab.values.length; index++)
-                Expanded(
-                  child: _NavItem(
-                    destination: AppTab.values[index],
-                    label: AppTab.values[index].label(l10n),
-                    selected: index == currentIndex,
-                    layout: _NavItemLayout.bottom,
-                    onTap: () => onSelected(index),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: nav.maxWidth),
+            child: ClipRRect(
+              key: pillKey,
+              borderRadius: radius,
+              child: BackdropFilter(
+                filter: ImageFilter.blur(
+                  sigmaX: nav.blurSigma,
+                  sigmaY: nav.blurSigma,
+                ),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.navSurface,
+                    borderRadius: radius,
+                    border: Border.all(color: colors.navBorder),
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: tokens.spacing.s4,
+                      vertical: tokens.spacing.s4 / 2,
+                    ),
+                    child: Row(
+                      children: [
+                        for (
+                          var index = 0;
+                          index < AppTab.values.length;
+                          index++
+                        )
+                          Expanded(
+                            child: _NavItem(
+                              destination: AppTab.values[index],
+                              label: AppTab.values[index].label(l10n),
+                              selected: index == currentIndex,
+                              layout: _NavItemLayout.bottom,
+                              onTap: () => onSelected(index),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
-            ],
+              ),
+            ),
           ),
         ),
       ),
@@ -178,44 +218,92 @@ class _NavItemState extends State<_NavItem> {
     final motion = context.motion;
     final reduceMotion = context.reduceMotion;
 
-    final foreground = widget.selected ? colors.primaryText : colors.inkSubtle;
-    final iconData = widget.selected
+    final isRail = widget.layout == _NavItemLayout.rail;
+    final selected = widget.selected;
+    final foreground = selected ? colors.primaryText : colors.inkSubtle;
+    final iconData = selected
         ? widget.destination.selectedIcon
         : widget.destination.icon;
+    final stateMotion = reduceMotion ? motion.instant : motion.fast;
 
-    final content = Column(
-      mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        AnimatedScale(
-          scale: widget.selected && !reduceMotion ? 1.06 : 1.0,
-          duration: reduceMotion ? motion.instant : motion.fast,
-          curve: motion.standard,
-          child: Icon(iconData, size: 24, color: foreground),
-        ),
-        SizedBox(height: tokens.spacing.s4),
-        Text(
-          widget.label,
-          textAlign: TextAlign.center,
-          softWrap: true,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: foreground,
-            fontWeight: widget.selected ? FontWeight.w600 : FontWeight.w400,
+    final Widget itemContent;
+    if (isRail) {
+      itemContent = Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          AnimatedScale(
+            scale: selected && !reduceMotion ? 1.06 : 1.0,
+            duration: stateMotion,
+            curve: motion.standard,
+            child: Icon(iconData, size: 24, color: foreground),
           ),
-        ),
-      ],
-    );
+          SizedBox(height: tokens.spacing.s4),
+          Text(
+            widget.label,
+            textAlign: TextAlign.center,
+            softWrap: true,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: foreground,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+            ),
+          ),
+        ],
+      );
+    } else {
+      final bubbleSize = tokens.navigation.bubbleSize;
+      itemContent = Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          AnimatedScale(
+            scale: selected && !reduceMotion ? 1.0 : 0.9,
+            duration: stateMotion,
+            curve: motion.standard,
+            child: AnimatedContainer(
+              key: ValueKey('polyroute_nav_bubble_${widget.destination.name}'),
+              duration: stateMotion,
+              curve: motion.standard,
+              width: bubbleSize,
+              height: bubbleSize,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: selected ? colors.primary : Colors.transparent,
+              ),
+              child: Icon(
+                iconData,
+                size: 20,
+                color: selected ? colors.onPrimary : colors.inkSubtle,
+              ),
+            ),
+          ),
+          SizedBox(height: tokens.spacing.s4 / 2),
+          Text(
+            widget.label,
+            textAlign: TextAlign.center,
+            softWrap: true,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: foreground,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+            ),
+          ),
+        ],
+      );
+    }
 
-    final isRail = widget.layout == _NavItemLayout.rail;
     final horizontalPadding = isRail
         ? tokens.spacing.s4
         : tokens.spacing.s4 / 2;
-    final radius = BorderRadius.circular(tokens.radii.control);
+    final radius = BorderRadius.circular(
+      isRail ? tokens.radii.control : tokens.radii.pill,
+    );
 
     final item = Material(
-      color: widget.selected && isRail ? colors.surface2 : Colors.transparent,
+      color: selected && isRail ? colors.surface2 : Colors.transparent,
       borderRadius: radius,
       child: InkWell(
         onTap: widget.onTap,
@@ -227,15 +315,15 @@ class _NavItemState extends State<_NavItem> {
         splashFactory: NoSplash.splashFactory,
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            minHeight: isRail ? 60 : 56,
+            minHeight: isRail ? 60 : tokens.spacing.touchTarget,
             minWidth: tokens.spacing.touchTarget,
           ),
           child: Padding(
             padding: EdgeInsets.symmetric(
               horizontal: horizontalPadding,
-              vertical: tokens.spacing.s8,
+              vertical: isRail ? tokens.spacing.s8 : tokens.spacing.s4 / 2,
             ),
-            child: Center(child: content),
+            child: Center(heightFactor: 1, child: itemContent),
           ),
         ),
       ),
@@ -264,7 +352,6 @@ class _NavItemState extends State<_NavItem> {
             : Padding(
                 padding: EdgeInsets.symmetric(
                   horizontal: tokens.spacing.s4 / 2,
-                  vertical: tokens.spacing.s4,
                 ),
                 child: item,
               ),

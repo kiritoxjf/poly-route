@@ -10,6 +10,8 @@ class PolyRouteColors {
     required this.surface2,
     required this.surface3,
     required this.surface4,
+    required this.navSurface,
+    required this.navBorder,
     required this.hairline,
     required this.hairlineStrong,
     required this.hairlineTertiary,
@@ -35,6 +37,8 @@ class PolyRouteColors {
   final Color surface2;
   final Color surface3;
   final Color surface4;
+  final Color navSurface;
+  final Color navBorder;
   final Color hairline;
   final Color hairlineStrong;
   final Color hairlineTertiary;
@@ -60,6 +64,8 @@ class PolyRouteColors {
     surface2: Color(0xFF141516),
     surface3: Color(0xFF18191A),
     surface4: Color(0xFF191A1B),
+    navSurface: Color(0xCC141516),
+    navBorder: Color(0x2EF7F8F8),
     hairline: Color(0xFF23252A),
     hairlineStrong: Color(0xFF34343A),
     hairlineTertiary: Color(0xFF3E3E44),
@@ -89,6 +95,8 @@ class PolyRouteColors {
     Color? surface2,
     Color? surface3,
     Color? surface4,
+    Color? navSurface,
+    Color? navBorder,
     Color? hairline,
     Color? hairlineStrong,
     Color? hairlineTertiary,
@@ -114,6 +122,8 @@ class PolyRouteColors {
       surface2: surface2 ?? this.surface2,
       surface3: surface3 ?? this.surface3,
       surface4: surface4 ?? this.surface4,
+      navSurface: navSurface ?? this.navSurface,
+      navBorder: navBorder ?? this.navBorder,
       hairline: hairline ?? this.hairline,
       hairlineStrong: hairlineStrong ?? this.hairlineStrong,
       hairlineTertiary: hairlineTertiary ?? this.hairlineTertiary,
@@ -142,6 +152,8 @@ class PolyRouteColors {
       surface2: Color.lerp(a.surface2, b.surface2, t)!,
       surface3: Color.lerp(a.surface3, b.surface3, t)!,
       surface4: Color.lerp(a.surface4, b.surface4, t)!,
+      navSurface: Color.lerp(a.navSurface, b.navSurface, t)!,
+      navBorder: Color.lerp(a.navBorder, b.navBorder, t)!,
       hairline: Color.lerp(a.hairline, b.hairline, t)!,
       hairlineStrong: Color.lerp(a.hairlineStrong, b.hairlineStrong, t)!,
       hairlineTertiary: Color.lerp(a.hairlineTertiary, b.hairlineTertiary, t)!,
@@ -293,6 +305,45 @@ class PolyRouteDensityTokens {
   }
 }
 
+/// Floating bottom navigation geometry from DESIGN.md §4.
+@immutable
+class PolyRouteNavigationTokens {
+  const PolyRouteNavigationTokens({
+    this.horizontalInset = 16,
+    this.bottomInset = 12,
+    this.maxWidth = 440,
+    this.blurSigma = 18,
+    this.bubbleSize = 32,
+    this.contentClearance = 80,
+  });
+
+  final double horizontalInset;
+  final double bottomInset;
+  final double maxWidth;
+  final double blurSigma;
+  final double bubbleSize;
+
+  /// Bottom padding pages must reserve for the floating capsule, excluding the
+  /// platform safe-area inset.
+  final double contentClearance;
+
+  static PolyRouteNavigationTokens lerp(
+    PolyRouteNavigationTokens a,
+    PolyRouteNavigationTokens b,
+    double t,
+  ) {
+    double mix(double x, double y) => x + (y - x) * t;
+    return PolyRouteNavigationTokens(
+      horizontalInset: mix(a.horizontalInset, b.horizontalInset),
+      bottomInset: mix(a.bottomInset, b.bottomInset),
+      maxWidth: mix(a.maxWidth, b.maxWidth),
+      blurSigma: mix(a.blurSigma, b.blurSigma),
+      bubbleSize: mix(a.bubbleSize, b.bubbleSize),
+      contentClearance: mix(a.contentClearance, b.contentClearance),
+    );
+  }
+}
+
 /// Theme extension carrying all PolyRoute design tokens.
 @immutable
 class PolyRouteTokens extends ThemeExtension<PolyRouteTokens> {
@@ -301,12 +352,14 @@ class PolyRouteTokens extends ThemeExtension<PolyRouteTokens> {
     this.spacing = const PolyRouteSpacing(),
     this.radii = const PolyRouteRadii(),
     this.density = PolyRouteDensityTokens.compact,
+    this.navigation = const PolyRouteNavigationTokens(),
   });
 
   final PolyRouteColors colors;
   final PolyRouteSpacing spacing;
   final PolyRouteRadii radii;
   final PolyRouteDensityTokens density;
+  final PolyRouteNavigationTokens navigation;
 
   @override
   PolyRouteTokens copyWith({
@@ -314,12 +367,14 @@ class PolyRouteTokens extends ThemeExtension<PolyRouteTokens> {
     PolyRouteSpacing? spacing,
     PolyRouteRadii? radii,
     PolyRouteDensityTokens? density,
+    PolyRouteNavigationTokens? navigation,
   }) {
     return PolyRouteTokens(
       colors: colors ?? this.colors,
       spacing: spacing ?? this.spacing,
       radii: radii ?? this.radii,
       density: density ?? this.density,
+      navigation: navigation ?? this.navigation,
     );
   }
 
@@ -331,6 +386,11 @@ class PolyRouteTokens extends ThemeExtension<PolyRouteTokens> {
       spacing: PolyRouteSpacing.lerp(spacing, other.spacing, t),
       radii: PolyRouteRadii.lerp(radii, other.radii, t),
       density: PolyRouteDensityTokens.lerp(density, other.density, t),
+      navigation: PolyRouteNavigationTokens.lerp(
+        navigation,
+        other.navigation,
+        t,
+      ),
     );
   }
 }

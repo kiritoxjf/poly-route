@@ -65,6 +65,32 @@ void main() {
     expect(ratio, greaterThanOrEqualTo(4.5));
   });
 
+  test(
+    'floating navigation text stays AA over composited translucent pill',
+    () {
+      for (final backdrop in [
+        colors.canvas,
+        colors.surface1,
+        colors.surface2,
+      ]) {
+        final composited = Color.alphaBlend(colors.navSurface, backdrop);
+        for (final token in {
+          'inkSubtle': colors.inkSubtle,
+          'primaryText': colors.primaryText,
+        }.entries) {
+          final ratio = _contrast(token.value, composited);
+          expect(
+            ratio,
+            greaterThanOrEqualTo(4.5),
+            reason:
+                '${token.key} on nav pill over $backdrop = '
+                '${ratio.toStringAsFixed(2)}',
+          );
+        }
+      }
+    },
+  );
+
   test('control borders and focus ring meet 3:1 non-text contrast', () {
     for (final surface in [colors.canvas, colors.surface1, colors.surface2]) {
       expect(
