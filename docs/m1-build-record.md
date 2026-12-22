@@ -52,6 +52,27 @@
 
 说明：release 构建仍使用 debug 签名（见上节），仅用于模拟器验收；模拟器为 x86_64 虚拟化环境，冷启动与内存数值不代表实体机表现。
 
+## Windows 运行验证
+
+| 项目 | 结果 |
+| --- | --- |
+| 环境 | Windows x64 主机（`10.0.26300.10251`），Intel Core i5-14400 / 31.7 GB，系统语言简体中文 |
+| 构建 | `flutter build windows --release` 成功；产物为 `app/build/windows/x64/runner/Release/polyroute.exe` |
+| Release 冒烟 | 启动成功并进入“对话”空状态，窗口约 1280×760；最小化后恢复仍存活，页面状态保留 |
+| 等价路径测试 | `flutter test integration_test/windows_m1_smoke_test.dart -d windows`：真实 Windows 桌面应用 + 真实 `RustLib`/Rust Core，1 个用例通过 |
+| 界面语言 | 系统语言为简体中文时显示中文界面；集成测试固定 `en` locale 校验英文文案与 Semantics 导航标签 |
+
+验证路径：
+
+- 首次启动直接进入 Chat 空状态；宽屏宽度下显示 Navigation Rail，5 个入口（Chat / Routing / Providers / Usage / Settings）标签完整显示；逐个切换后 Routing、Providers、Usage、Settings 的空状态与标题正确。
+- Settings → Core diagnostics：`Core handshake` 显示 Contract `1.0.0`、Core `0.1.0`、Schema `0`、Capabilities `dev.echo`；`Streaming echo` 显示 `Ready`。
+- 流式回显：输入 `hello polyroute windows` 返回 `8 chunks` 与 `Stream complete`，输出包含完整输入文本。
+- 生命周期：集成测试触发 `paused` → `resumed` 生命周期转发且无异常；release 进程最小化/恢复后保持存活、页面状态保留。
+- Settings → About 显示版本 `0.1.0`、`Apache License 2.0` 与字体声明；进入 Open-source licenses 成功打开 Flutter `LicensePage`。
+- 集成测试结束时 `tester.takeException()` 为空；release 启动与最小化/恢复过程中进程保持存活，无崩溃。
+
+说明：等价路径由真实 Windows 桌面应用的集成测试驱动（debug 构建 + 真实 Rust Core/FRB），release 可执行文件另行验证启动、界面显示与最小化/恢复；Windows 下未使用实体触摸或移动端后台限制场景，相关覆盖仍以 Android 模拟器/真机为准。
+
 ## 复现
 
 ```sh
@@ -63,4 +84,7 @@ flutter build apk --release
 
 # Windows release
 flutter build windows --release
+
+# Windows M1 smoke test (real Windows app + real Rust Core)
+flutter test integration_test/windows_m1_smoke_test.dart -d windows
 ```
