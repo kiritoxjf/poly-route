@@ -129,7 +129,7 @@ jobs:
           retention-days: 7
 
   windows-build:
-    name: Windows release build
+    name: Windows build and Core smoke test
     runs-on: windows-latest
     timeout-minutes: 30
     defaults:
@@ -177,6 +177,9 @@ jobs:
           path: app/build/windows/x64/runner/Release/
           if-no-files-found: error
           retention-days: 7
+
+      - name: Run Windows Core smoke test
+        run: flutter test integration_test/windows_m1_smoke_test.dart -d windows --no-pub
 
   codegen:
     name: FRB generated-code drift
