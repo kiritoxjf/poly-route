@@ -19,6 +19,11 @@ class _FakeCoreBridge implements CoreBridge {
   bool connected = false;
   int completeCalls = 0;
   int fetchCalls = 0;
+  ModelView? defaultModel;
+  final List<String> sentTexts = [];
+  final List<String> sentModelIds = [];
+  final List<ConversationView> conversations = [];
+  final Map<String, List<ChatMessageView>> storedMessages = {};
   static const providerId = 'prov-cursor';
 
   @override
@@ -31,8 +36,8 @@ class _FakeCoreBridge implements CoreBridge {
     return const HandshakeView(
       contractVersion: '1.0.0',
       coreVersion: '0.1.0',
-      schemaVersion: 1,
-      capabilities: ['dev.echo', 'provider.subscription.cursor'],
+      schemaVersion: 2,
+      capabilities: ['dev.echo', 'provider.subscription.cursor', 'chat.cursor'],
       initializedAtMs: 0,
     );
   }
@@ -115,24 +120,121 @@ class _FakeCoreBridge implements CoreBridge {
   }
 
   List<ModelView> _models(String providerId) {
-    return [
-      ModelView(
+    ModelView model(String id, String name, {bool thinking = false}) {
+      return ModelView(
         providerId: providerId,
-        modelId: 'claude-4-sonnet',
-        displayName: 'Claude 4 Sonnet',
-        supportsThinking: true,
+        modelId: id,
+        displayName: name,
+        supportsThinking: thinking,
         supportsImages: true,
         updatedAtMs: 2,
+      );
+    }
+
+    return [
+      model('claude-4-sonnet', 'Claude 4 Sonnet'),
+      model(
+        'claude-4-sonnet-thinking',
+        'Claude 4 Sonnet Thinking',
+        thinking: true,
       ),
-      ModelView(
-        providerId: providerId,
-        modelId: 'gpt-5',
-        displayName: 'gpt-5',
-        supportsThinking: false,
-        supportsImages: false,
-        updatedAtMs: 2,
+      model(
+        'claude-4-sonnet-low-thinking',
+        'Claude 4 Sonnet Low Thinking',
+        thinking: true,
       ),
+      model(
+        'claude-4-sonnet-high-thinking',
+        'Claude 4 Sonnet High Thinking',
+        thinking: true,
+      ),
+      model('gpt-5', 'gpt-5'),
+      model('gpt-5-low', 'gpt-5 Low'),
+      model('gpt-5-medium', 'gpt-5 Medium'),
+      model('gpt-5-high', 'gpt-5 High'),
+      model('gpt-5-high-fast', 'gpt-5 High Fast'),
+      model('gpt-5-high-thinking', 'gpt-5 High Thinking', thinking: true),
     ];
+  }
+
+  @override
+  Future<ModelView?> defaultModelGet() async => defaultModel;
+
+  @override
+  Future<ModelView> defaultModelSet({
+    required String providerId,
+    required String modelId,
+  }) async {
+    final selected = _models(providerId)
+        .firstWhere((model) => model.modelId == modelId);
+    defaultModel = selected;
+    return selected;
+  }
+
+  @override
+  Future<List<ConversationView>> chatConversationList() async {
+    return List<ConversationView>.unmodifiable(conversations);
+  }
+
+  @override
+  Future<List<ChatMessageView>> chatMessageList({
+    required String conversationId,
+  }) async {
+    return List<ChatMessageView>.unmodifiable(
+      storedMessages[conversationId] ?? const [],
+    );
+  }
+
+  @override
+  Stream<ChatEventView> chatStream({
+    String? conversationId,
+    required String providerId,
+    required String modelId,
+    required String text,
+  }) {
+    sentTexts.add(text);
+    sentModelIds.add(modelId);
+    final id = conversationId ?? 'conv-1';
+    if (!conversations.any((item) => item.id == id)) {
+      conversations.insert(
+        0,
+        ConversationView(
+          id: id,
+          title: text,
+          providerId: providerId,
+          modelId: modelId,
+          createdAtMs: 1,
+          updatedAtMs: 1,
+        ),
+      );
+    }
+    final reply = 'Hello from $modelId';
+    storedMessages.putIfAbsent(id, () => []).addAll([
+      ChatMessageView(
+        seq: 1,
+        conversationId: id,
+        role: 'user',
+        content: text,
+        createdAtMs: 1,
+      ),
+      ChatMessageView(
+        seq: 2,
+        conversationId: id,
+        role: 'assistant',
+        content: reply,
+        createdAtMs: 2,
+      ),
+    ]);
+    return Stream<ChatEventView>.fromIterable([
+      ChatEventView(
+        seq: 1,
+        conversationId: id,
+        delta: 'Hello from ',
+        done: false,
+      ),
+      ChatEventView(seq: 2, conversationId: id, delta: modelId, done: false),
+      ChatEventView(seq: 3, conversationId: id, delta: '', done: true),
+    ]);
   }
 
   @override
@@ -302,5 +404,93 @@ void main() {
     expect(find.textContaining('Claude 4 Sonnet'), findsOneWidget);
     expect(find.textContaining('gpt-5'), findsOneWidget);
     expect(find.text(l10n.providersModelsTitle(2)), findsOneWidget);
+
+    await tester.tap(
+      find.byKey(const ValueKey('model_chip_prov-cursor_gpt-5')),
+    );
+    await tester.pumpAndSettle();
+    expect(bridge.defaultModel?.modelId, 'gpt-5');
+    expect(find.text(l10n.providersDefaultBadge), findsOneWidget);
+  });
+
+  testWidgets('starts first conversation with the default model', (
+    tester,
+  ) async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    final bridge = _FakeCoreBridge()
+      ..connected = true
+      ..fetchCalls = 1
+      ..defaultModel = ModelView(
+        providerId: _FakeCoreBridge.providerId,
+        modelId: 'claude-4-sonnet',
+        displayName: 'Claude 4 Sonnet',
+        supportsThinking: true,
+        supportsImages: true,
+        updatedAtMs: 2,
+      );
+    await tester.pumpWidget(_buildApp(bridge));
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.chatEmptyTitle), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('chat_composer_input')),
+      'Hello',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('chat_send_button')));
+    await tester.pumpAndSettle();
+
+    expect(bridge.sentTexts, ['Hello']);
+    expect(bridge.sentModelIds, ['claude-4-sonnet']);
+    expect(find.textContaining('Hello from claude-4-sonnet'), findsOneWidget);
+    expect(find.text(l10n.chatAssistantRole), findsOneWidget);
+  });
+
+  testWidgets('groups model variants and adjusts thinking level in chat', (
+    tester,
+  ) async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    final bridge = _FakeCoreBridge()
+      ..connected = true
+      ..fetchCalls = 1
+      ..defaultModel = ModelView(
+        providerId: _FakeCoreBridge.providerId,
+        modelId: 'claude-4-sonnet',
+        displayName: 'Claude 4 Sonnet',
+        supportsThinking: true,
+        supportsImages: true,
+        updatedAtMs: 2,
+      );
+    await tester.pumpWidget(_buildApp(bridge));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('chat_thinking_selector')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.chatThinkingHigh).last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('chat_composer_input')),
+      'Think hard',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('chat_send_button')));
+    await tester.pumpAndSettle();
+
+    expect(bridge.sentModelIds, ['claude-4-sonnet-high-thinking']);
+  });
+
+  testWidgets('prompts to choose a default model before chatting', (
+    tester,
+  ) async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    final bridge = _FakeCoreBridge();
+    await tester.pumpWidget(_buildApp(bridge));
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.chatNoDefaultModelTitle), findsWidgets);
+    expect(find.text(l10n.chatGoProviders), findsOneWidget);
+    await tester.tap(find.text(l10n.chatGoProviders));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.providersEmptyTitle), findsOneWidget);
   });
 }

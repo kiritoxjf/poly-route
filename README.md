@@ -48,7 +48,7 @@ PolyRoute unifies every model source a user pays for — API keys, coding plans,
 
 - **Milestone:** M1 — Skeleton; M2 — Provider & Chat MVP in progress
 - **Repository contents:** `README.md`, `README.zh-CN.md`, `AGENTS.md`, `DESIGN.md`, `docs/` (design, specs, ADRs), Rust workspace (`rust/`), Flutter app (`app/`, with the 5-tab themed navigation shell, startup handshake and blocking error screen, diagnostics echo, and About/open-source licenses page), FRB bridge + dev CLI, CI workflow (`.github/workflows/`), Husky/commitlint (`package.json`, `.husky/`), tooling scripts (`tools/`)
-- **Landed M2 slice:** SQLite schema v1 + AES-256-GCM encrypted vault, Core init with data dir/master key from platform secure storage, experimental Cursor subscription sign-in (system-browser PKCE + polling), encrypted token storage, remote model catalog fetch/cache, and the Providers UI to connect Cursor and list models. Remaining M2 items (API-key providers, chat streaming UI, sessions, usage ledger) are still pending; see [docs/compat/cursor.md](./docs/compat/cursor.md).
+- **Landed M2 slice:** SQLite schema v2 + AES-256-GCM encrypted vault, Core init with data dir/master key from platform secure storage, experimental Cursor subscription sign-in (system-browser PKCE + polling), encrypted token storage, remote model catalog fetch/cache, default model selection, streaming Cursor chat with persisted conversations/messages, and the Providers/Chat UI to connect Cursor, list models, choose a default model, and start a conversation. Remaining M2 items (API-key providers, full multi-provider chat, usage ledger) are still pending; see [docs/compat/cursor.md](./docs/compat/cursor.md).
 - **Next milestone:** Complete M2 Provider & Chat MVP
 
 ## Overview

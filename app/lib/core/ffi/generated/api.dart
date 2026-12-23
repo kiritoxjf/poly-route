@@ -7,9 +7,9 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `account_dto`, `cancel_auth`, `complete_cursor_auth`, `engine_mut`, `fetch_cursor_models`, `handshake`, `initialize`, `list_accounts`, `list_models`, `list_providers`, `map_action`, `map_detail`, `map_field_error`, `model_dto`, `now_ms`, `run_guarded`, `runtime`, `sanitize_provider_error`, `set_lifecycle`, `start_cursor_auth`, `with_runtime`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `CoreEngine`, `CoreRuntime`, `InitializedCore`, `PendingAuth`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`
+// These functions are ignored because they are not marked as `pub`: `account_dto`, `append_assistant_message`, `cancel_auth`, `chat_message_dto`, `complete_cursor_auth`, `conversation_dto`, `engine_mut`, `fetch_cursor_models`, `get_default_model`, `handshake`, `initialize`, `list_accounts`, `list_chat_messages`, `list_conversations`, `list_models`, `list_providers`, `map_action`, `map_detail`, `map_field_error`, `model_dto`, `now_ms`, `run_guarded`, `runtime`, `sanitize_provider_error`, `set_default_model`, `set_lifecycle`, `start_chat`, `start_cursor_auth`, `with_runtime`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `ChatStart`, `CoreEngine`, `CoreRuntime`, `InitializedCore`, `PendingAuth`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`
 // These functions are ignored (category: IgnoreBecauseOwnerTyShouldIgnore): `default`
 
 /// Initializes the M1 Core runtime. Must be the first successful command.
@@ -51,6 +51,36 @@ Future<List<ModelDto>> providerFetchModels({required String providerId}) =>
 /// Lists the cached model catalog for a provider.
 Future<List<ModelDto>> modelList({required String providerId}) =>
     RustLib.instance.api.crateApiModelList(providerId: providerId);
+
+/// Returns the persisted default model, if any.
+Future<ModelDto?> defaultModelGet() =>
+    RustLib.instance.api.crateApiDefaultModelGet();
+
+/// Persists the default model used by new conversations.
+Future<ModelDto> defaultModelSet({
+  required String providerId,
+  required String modelId,
+}) => RustLib.instance.api.crateApiDefaultModelSet(
+  providerId: providerId,
+  modelId: modelId,
+);
+
+/// Lists conversations ordered by most recent activity.
+Future<List<ConversationDto>> chatConversationList() =>
+    RustLib.instance.api.crateApiChatConversationList();
+
+/// Lists persisted messages for a conversation.
+Future<List<ChatMessageDto>> chatMessageList({
+  required String conversationId,
+}) => RustLib.instance.api.crateApiChatMessageList(
+  conversationId: conversationId,
+);
+
+/// Streams one chat turn. Emits incremental text deltas followed by a final
+/// event with `done = true`. Validation or upstream failures are surfaced as a
+/// stable `error_code` on the terminal event.
+Stream<ChatEventDto> chatStream({required ChatSendDto request}) =>
+    RustLib.instance.api.crateApiChatStream(request: request);
 
 /// Streams `request.text` back in UTF-8 safe chunks, followed by a final
 /// `done = true` event with an empty delta.
@@ -170,6 +200,151 @@ class AuthStartDto {
           authorizeUrl == other.authorizeUrl &&
           expiresAtMs == other.expiresAtMs &&
           pollIntervalMs == other.pollIntervalMs;
+}
+
+/// Event from the chat stream. `error_code` carries a stable Core error code
+/// when the turn fails; `done` is always the final event.
+class ChatEventDto {
+  final int seq;
+  final String conversationId;
+  final String delta;
+  final bool done;
+  final String? errorCode;
+
+  const ChatEventDto({
+    required this.seq,
+    required this.conversationId,
+    required this.delta,
+    required this.done,
+    this.errorCode,
+  });
+
+  @override
+  int get hashCode =>
+      seq.hashCode ^
+      conversationId.hashCode ^
+      delta.hashCode ^
+      done.hashCode ^
+      errorCode.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ChatEventDto &&
+          runtimeType == other.runtimeType &&
+          seq == other.seq &&
+          conversationId == other.conversationId &&
+          delta == other.delta &&
+          done == other.done &&
+          errorCode == other.errorCode;
+}
+
+/// Persisted chat message.
+class ChatMessageDto {
+  final int seq;
+  final String conversationId;
+  final String role;
+  final String content;
+  final PlatformInt64 createdAtMs;
+
+  const ChatMessageDto({
+    required this.seq,
+    required this.conversationId,
+    required this.role,
+    required this.content,
+    required this.createdAtMs,
+  });
+
+  @override
+  int get hashCode =>
+      seq.hashCode ^
+      conversationId.hashCode ^
+      role.hashCode ^
+      content.hashCode ^
+      createdAtMs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ChatMessageDto &&
+          runtimeType == other.runtimeType &&
+          seq == other.seq &&
+          conversationId == other.conversationId &&
+          role == other.role &&
+          content == other.content &&
+          createdAtMs == other.createdAtMs;
+}
+
+/// Request for one streamed chat turn.
+class ChatSendDto {
+  final String? conversationId;
+  final String providerId;
+  final String modelId;
+  final String text;
+
+  const ChatSendDto({
+    this.conversationId,
+    required this.providerId,
+    required this.modelId,
+    required this.text,
+  });
+
+  @override
+  int get hashCode =>
+      conversationId.hashCode ^
+      providerId.hashCode ^
+      modelId.hashCode ^
+      text.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ChatSendDto &&
+          runtimeType == other.runtimeType &&
+          conversationId == other.conversationId &&
+          providerId == other.providerId &&
+          modelId == other.modelId &&
+          text == other.text;
+}
+
+/// Persisted conversation summary.
+class ConversationDto {
+  final String id;
+  final String title;
+  final String providerId;
+  final String modelId;
+  final PlatformInt64 createdAtMs;
+  final PlatformInt64 updatedAtMs;
+
+  const ConversationDto({
+    required this.id,
+    required this.title,
+    required this.providerId,
+    required this.modelId,
+    required this.createdAtMs,
+    required this.updatedAtMs,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      title.hashCode ^
+      providerId.hashCode ^
+      modelId.hashCode ^
+      createdAtMs.hashCode ^
+      updatedAtMs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ConversationDto &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          title == other.title &&
+          providerId == other.providerId &&
+          modelId == other.modelId &&
+          createdAtMs == other.createdAtMs &&
+          updatedAtMs == other.updatedAtMs;
 }
 
 /// Canonical error DTO crossing the FFI boundary (error-model.md §2).

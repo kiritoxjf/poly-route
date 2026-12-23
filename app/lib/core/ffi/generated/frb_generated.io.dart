@@ -25,6 +25,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnyhowException dco_decode_AnyhowException(dynamic raw);
 
   @protected
+  RustStreamSink<ChatEventDto> dco_decode_StreamSink_chat_event_dto_Sse(
+    dynamic raw,
+  );
+
+  @protected
   RustStreamSink<EchoEventDto> dco_decode_StreamSink_echo_event_dto_Sse(
     dynamic raw,
   );
@@ -51,16 +56,34 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ActionTargetDto dco_decode_box_autoadd_action_target_dto(dynamic raw);
 
   @protected
+  ChatSendDto dco_decode_box_autoadd_chat_send_dto(dynamic raw);
+
+  @protected
   CoreInitDto dco_decode_box_autoadd_core_init_dto(dynamic raw);
 
   @protected
   EchoRequestDto dco_decode_box_autoadd_echo_request_dto(dynamic raw);
 
   @protected
+  ModelDto dco_decode_box_autoadd_model_dto(dynamic raw);
+
+  @protected
   SettingsSectionDto dco_decode_box_autoadd_settings_section_dto(dynamic raw);
 
   @protected
   BigInt dco_decode_box_autoadd_u_64(dynamic raw);
+
+  @protected
+  ChatEventDto dco_decode_chat_event_dto(dynamic raw);
+
+  @protected
+  ChatMessageDto dco_decode_chat_message_dto(dynamic raw);
+
+  @protected
+  ChatSendDto dco_decode_chat_send_dto(dynamic raw);
+
+  @protected
+  ConversationDto dco_decode_conversation_dto(dynamic raw);
 
   @protected
   CoreErrorDto dco_decode_core_error_dto(dynamic raw);
@@ -114,6 +137,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<AccountDto> dco_decode_list_account_dto(dynamic raw);
 
   @protected
+  List<ChatMessageDto> dco_decode_list_chat_message_dto(dynamic raw);
+
+  @protected
+  List<ConversationDto> dco_decode_list_conversation_dto(dynamic raw);
+
+  @protected
   List<DetailEntryDto> dco_decode_list_detail_entry_dto(dynamic raw);
 
   @protected
@@ -139,6 +168,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ActionTargetDto? dco_decode_opt_box_autoadd_action_target_dto(dynamic raw);
+
+  @protected
+  ModelDto? dco_decode_opt_box_autoadd_model_dto(dynamic raw);
 
   @protected
   SettingsSectionDto? dco_decode_opt_box_autoadd_settings_section_dto(
@@ -173,6 +205,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
 
   @protected
+  RustStreamSink<ChatEventDto> sse_decode_StreamSink_chat_event_dto_Sse(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   RustStreamSink<EchoEventDto> sse_decode_StreamSink_echo_event_dto_Sse(
     SseDeserializer deserializer,
   );
@@ -201,6 +238,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ChatSendDto sse_decode_box_autoadd_chat_send_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   CoreInitDto sse_decode_box_autoadd_core_init_dto(
     SseDeserializer deserializer,
   );
@@ -211,12 +253,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ModelDto sse_decode_box_autoadd_model_dto(SseDeserializer deserializer);
+
+  @protected
   SettingsSectionDto sse_decode_box_autoadd_settings_section_dto(
     SseDeserializer deserializer,
   );
 
   @protected
   BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer);
+
+  @protected
+  ChatEventDto sse_decode_chat_event_dto(SseDeserializer deserializer);
+
+  @protected
+  ChatMessageDto sse_decode_chat_message_dto(SseDeserializer deserializer);
+
+  @protected
+  ChatSendDto sse_decode_chat_send_dto(SseDeserializer deserializer);
+
+  @protected
+  ConversationDto sse_decode_conversation_dto(SseDeserializer deserializer);
 
   @protected
   CoreErrorDto sse_decode_core_error_dto(SseDeserializer deserializer);
@@ -274,6 +331,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<AccountDto> sse_decode_list_account_dto(SseDeserializer deserializer);
 
   @protected
+  List<ChatMessageDto> sse_decode_list_chat_message_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ConversationDto> sse_decode_list_conversation_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<DetailEntryDto> sse_decode_list_detail_entry_dto(
     SseDeserializer deserializer,
   );
@@ -307,6 +374,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ActionTargetDto? sse_decode_opt_box_autoadd_action_target_dto(
     SseDeserializer deserializer,
   );
+
+  @protected
+  ModelDto? sse_decode_opt_box_autoadd_model_dto(SseDeserializer deserializer);
 
   @protected
   SettingsSectionDto? sse_decode_opt_box_autoadd_settings_section_dto(
@@ -348,6 +418,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_StreamSink_chat_event_dto_Sse(
+    RustStreamSink<ChatEventDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_StreamSink_echo_event_dto_Sse(
     RustStreamSink<EchoEventDto> self,
     SseSerializer serializer,
@@ -384,6 +460,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_chat_send_dto(
+    ChatSendDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_core_init_dto(
     CoreInitDto self,
     SseSerializer serializer,
@@ -396,6 +478,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_model_dto(
+    ModelDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_settings_section_dto(
     SettingsSectionDto self,
     SseSerializer serializer,
@@ -403,6 +491,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_chat_event_dto(ChatEventDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_chat_message_dto(
+    ChatMessageDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_chat_send_dto(ChatSendDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_conversation_dto(
+    ConversationDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_core_error_dto(CoreErrorDto self, SseSerializer serializer);
@@ -480,6 +586,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_chat_message_dto(
+    List<ChatMessageDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_conversation_dto(
+    List<ConversationDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_detail_entry_dto(
     List<DetailEntryDto> self,
     SseSerializer serializer,
@@ -521,6 +639,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_action_target_dto(
     ActionTargetDto? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_model_dto(
+    ModelDto? self,
     SseSerializer serializer,
   );
 

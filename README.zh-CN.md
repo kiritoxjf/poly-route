@@ -48,7 +48,7 @@ PolyRoute 把用户付费购买的各种模型来源 —— API Key、Coding Pla
 
 - **里程碑：** M1 — 骨架；M2 — 供应商与对话 MVP 进行中
 - **仓库内容：** `README.md`、`README.zh-CN.md`、`AGENTS.md`、`DESIGN.md`、`docs/`（设计、契约、ADR）、Rust workspace（`rust/`）、Flutter 应用（`app/`，含 5 tab 主题/导航壳、初始化握手与阻塞式错误页、诊断回显、关于/开源许可证页）、FRB 桥接与开发 CLI、CI 工作流（`.github/workflows/`）、Husky/commitlint（`package.json`、`.husky/`）、工具脚本（`tools/`）
-- **已落地的 M2 切片：** SQLite schema v1 + AES-256-GCM 加密保险库；Core 初始化接入应用数据目录与系统安全存储提供的主密钥；实验性 Cursor 订阅登录（系统浏览器 PKCE + 轮询）、令牌加密存储、远程模型目录拉取/缓存；供应商页可连接 Cursor 并展示模型。其余 M2 项（API Key 供应商、流式聊天 UI、会话持久化、用量账本）仍待完成，详见 [docs/compat/cursor.md](./docs/compat/cursor.md)。
+- **已落地的 M2 切片：** SQLite schema v2 + AES-256-GCM 加密保险库；Core 初始化接入应用数据目录与系统安全存储提供的主密钥；实验性 Cursor 订阅登录（系统浏览器 PKCE + 轮询）、令牌加密存储、远程模型目录拉取/缓存；默认模型选择；Cursor 流式聊天与会话/消息持久化；供应商页可连接 Cursor、展示模型并设为默认，对话页可选择模型并开启首个对话。其余 M2 项（API Key 供应商、多供应商聊天、用量账本）仍待完成，详见 [docs/compat/cursor.md](./docs/compat/cursor.md)。
 - **下一里程碑：** 完成 M2 供应商与对话 MVP
 
 ## 项目简介

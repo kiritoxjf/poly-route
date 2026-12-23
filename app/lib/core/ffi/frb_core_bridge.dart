@@ -165,6 +165,97 @@ class FrbCoreBridge implements CoreBridge {
   }
 
   @override
+  Future<ModelView?> defaultModelGet() async {
+    try {
+      final dto = await rust.defaultModelGet();
+      return dto == null ? null : _mapModel(dto);
+    } on rust.CoreErrorDto catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  @override
+  Future<ModelView> defaultModelSet({
+    required String providerId,
+    required String modelId,
+  }) async {
+    try {
+      return _mapModel(
+        await rust.defaultModelSet(providerId: providerId, modelId: modelId),
+      );
+    } on rust.CoreErrorDto catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  @override
+  Future<List<ConversationView>> chatConversationList() async {
+    try {
+      return List<ConversationView>.unmodifiable(
+        (await rust.chatConversationList()).map(
+          (dto) => ConversationView(
+            id: dto.id,
+            title: dto.title,
+            providerId: dto.providerId,
+            modelId: dto.modelId,
+            createdAtMs: dto.createdAtMs.toInt(),
+            updatedAtMs: dto.updatedAtMs.toInt(),
+          ),
+        ),
+      );
+    } on rust.CoreErrorDto catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  @override
+  Future<List<ChatMessageView>> chatMessageList({
+    required String conversationId,
+  }) async {
+    try {
+      return List<ChatMessageView>.unmodifiable(
+        (await rust.chatMessageList(conversationId: conversationId)).map(
+          (dto) => ChatMessageView(
+            seq: dto.seq,
+            conversationId: dto.conversationId,
+            role: dto.role,
+            content: dto.content,
+            createdAtMs: dto.createdAtMs.toInt(),
+          ),
+        ),
+      );
+    } on rust.CoreErrorDto catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  @override
+  Stream<ChatEventView> chatStream({
+    String? conversationId,
+    required String providerId,
+    required String modelId,
+    required String text,
+  }) {
+    final request = rust.ChatSendDto(
+      conversationId: conversationId,
+      providerId: providerId,
+      modelId: modelId,
+      text: text,
+    );
+    return rust
+        .chatStream(request: request)
+        .map(
+          (event) => ChatEventView(
+            seq: event.seq,
+            conversationId: event.conversationId,
+            delta: event.delta,
+            done: event.done,
+            errorCode: event.errorCode,
+          ),
+        );
+  }
+
+  @override
   Stream<EchoEventView> echoStream({
     required String text,
     required int chunkSize,

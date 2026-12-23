@@ -96,16 +96,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatTitle => '对话';
 
   @override
-  String get chatEmptyTitle => '还没有对话';
+  String get chatEmptyTitle => '开始第一个对话';
 
   @override
-  String get chatEmptyMessage => '添加供应商和路由后即可开始对话，历史会话会显示在这里。';
+  String get chatEmptyMessage => '选择默认模型后即可在这里对话，历史消息会自动保存。';
 
   @override
   String get chatNewAction => '新建对话';
 
   @override
-  String get chatComposerHint => '消息输入将在 M2 的对话功能中提供';
+  String get chatComposerHint => '输入消息…';
 
   @override
   String get chatSendButton => '发送消息';
@@ -384,4 +384,73 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get providersCursorAccountLabel => 'Cursor 订阅';
+
+  @override
+  String get providersDefaultBadge => '默认';
+
+  @override
+  String get providersSetDefaultHint => '点击模型设为默认';
+
+  @override
+  String get providersDefaultSet => '已设为默认模型';
+
+  @override
+  String get chatSelectDefaultModel => '选择默认模型';
+
+  @override
+  String get chatGoProviders => '前往供应商';
+
+  @override
+  String get chatNoDefaultModelTitle => '尚未选择默认模型';
+
+  @override
+  String get chatNoDefaultModelMessage => '请先在供应商页连接订阅并选择一个默认模型。';
+
+  @override
+  String get chatModelSelectorLabel => '模型';
+
+  @override
+  String get chatPlaceholderModel => '尚未选择模型';
+
+  @override
+  String get chatSending => '正在生成…';
+
+  @override
+  String get chatAssistantRole => '助手';
+
+  @override
+  String get chatYouRole => '你';
+
+  @override
+  String get chatDefaultBadge => '默认';
+
+  @override
+  String get chatModelSetDefault => '设为默认模型';
+
+  @override
+  String get chatThinkingSelectorLabel => '思考程度';
+
+  @override
+  String get chatThinkingDefault => '默认';
+
+  @override
+  String get chatThinkingNone => '无';
+
+  @override
+  String get chatThinkingMinimal => '最小';
+
+  @override
+  String get chatThinkingLow => '低';
+
+  @override
+  String get chatThinkingMedium => '中';
+
+  @override
+  String get chatThinkingHigh => '高';
+
+  @override
+  String get chatThinkingXhigh => '超高';
+
+  @override
+  String get chatThinkingMax => '最高';
 }

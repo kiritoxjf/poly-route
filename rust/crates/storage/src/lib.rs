@@ -20,7 +20,7 @@ use thiserror::Error;
 use zeroize::Zeroize;
 
 /// Current schema version. Bump only by appending a migration.
-pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION: u32 = 2;
 
 /// Storage failure mapped to a stable Core error at the FFI boundary.
 #[derive(Debug, Error)]
@@ -74,6 +74,27 @@ pub struct ModelRecord {
     pub supports_thinking: bool,
     pub supports_images: bool,
     pub updated_at_ms: i64,
+}
+
+/// Conversation row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConversationRecord {
+    pub id: String,
+    pub title: String,
+    pub provider_id: String,
+    pub model_id: String,
+    pub created_at_ms: i64,
+    pub updated_at_ms: i64,
+}
+
+/// Persisted chat message row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChatMessageRecord {
+    pub seq: u32,
+    pub conversation_id: String,
+    pub role: String,
+    pub content: String,
+    pub created_at_ms: i64,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -416,6 +437,167 @@ impl Storage {
         }
         Ok(models)
     }
+
+    /// Looks up one cached model.
+    pub fn find_model(
+        &self,
+        provider_id: &str,
+        model_id: &str,
+    ) -> Result<Option<ModelRecord>, StorageError> {
+        self.connection
+            .query_row(
+                "SELECT provider_id, model_id, display_name, supports_thinking, supports_images,
+                 updated_at_ms FROM models WHERE provider_id = ?1 AND model_id = ?2",
+                params![provider_id, model_id],
+                |row| {
+                    Ok(ModelRecord {
+                        provider_id: row.get(0)?,
+                        model_id: row.get(1)?,
+                        display_name: row.get(2)?,
+                        supports_thinking: row.get::<_, i64>(3)? != 0,
+                        supports_images: row.get::<_, i64>(4)? != 0,
+                        updated_at_ms: row.get(5)?,
+                    })
+                },
+            )
+            .optional()
+            .map_err(Into::into)
+    }
+
+    /// Reads the persisted default model selection, if any.
+    pub fn get_default_model(&self) -> Result<Option<(String, String)>, StorageError> {
+        let value: Option<String> = self
+            .connection
+            .query_row(
+                "SELECT value FROM settings WHERE key = 'default_model'",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+        let Some(value) = value else {
+            return Ok(None);
+        };
+        let parsed: Option<(String, String)> = value
+            .split_once('\n')
+            .map(|(provider, model)| (provider.to_string(), model.to_string()));
+        Ok(parsed)
+    }
+
+    /// Persists the default model selection.
+    pub fn set_default_model(
+        &mut self,
+        provider_id: &str,
+        model_id: &str,
+        now_ms: i64,
+    ) -> Result<(), StorageError> {
+        let value = format!("{provider_id}\n{model_id}");
+        self.connection.execute(
+            "INSERT INTO settings (key, value, updated_at_ms) VALUES ('default_model', ?1, ?2)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value,
+             updated_at_ms = excluded.updated_at_ms",
+            params![value, now_ms],
+        )?;
+        Ok(())
+    }
+
+    /// Creates a new conversation.
+    pub fn create_conversation(
+        &mut self,
+        provider_id: &str,
+        model_id: &str,
+        title: &str,
+        now_ms: i64,
+    ) -> Result<ConversationRecord, StorageError> {
+        let id = new_id();
+        self.connection.execute(
+            "INSERT INTO conversations (id, title, provider_id, model_id, created_at_ms,
+             updated_at_ms) VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
+            params![id, title, provider_id, model_id, now_ms],
+        )?;
+        Ok(ConversationRecord {
+            id,
+            title: title.to_string(),
+            provider_id: provider_id.to_string(),
+            model_id: model_id.to_string(),
+            created_at_ms: now_ms,
+            updated_at_ms: now_ms,
+        })
+    }
+
+    /// Appends a message and returns the stored row.
+    pub fn append_message(
+        &mut self,
+        conversation_id: &str,
+        role: &str,
+        content: &str,
+        now_ms: i64,
+    ) -> Result<ChatMessageRecord, StorageError> {
+        self.connection.execute(
+            "INSERT INTO messages (conversation_id, role, content, created_at_ms)
+             VALUES (?1, ?2, ?3, ?4)",
+            params![conversation_id, role, content, now_ms],
+        )?;
+        let seq = self.connection.last_insert_rowid() as u32;
+        self.connection.execute(
+            "UPDATE conversations SET updated_at_ms = ?1 WHERE id = ?2",
+            params![now_ms, conversation_id],
+        )?;
+        Ok(ChatMessageRecord {
+            seq,
+            conversation_id: conversation_id.to_string(),
+            role: role.to_string(),
+            content: content.to_string(),
+            created_at_ms: now_ms,
+        })
+    }
+
+    /// Lists conversations ordered by most recent activity.
+    pub fn list_conversations(&self) -> Result<Vec<ConversationRecord>, StorageError> {
+        let mut statement = self.connection.prepare(
+            "SELECT id, title, provider_id, model_id, created_at_ms, updated_at_ms
+             FROM conversations ORDER BY updated_at_ms DESC, created_at_ms DESC, id ASC",
+        )?;
+        let rows = statement.query_map([], |row| {
+            Ok(ConversationRecord {
+                id: row.get(0)?,
+                title: row.get(1)?,
+                provider_id: row.get(2)?,
+                model_id: row.get(3)?,
+                created_at_ms: row.get(4)?,
+                updated_at_ms: row.get(5)?,
+            })
+        })?;
+        let mut conversations = Vec::new();
+        for row in rows {
+            conversations.push(row?);
+        }
+        Ok(conversations)
+    }
+
+    /// Lists messages in a conversation in insertion order.
+    pub fn list_messages(
+        &self,
+        conversation_id: &str,
+    ) -> Result<Vec<ChatMessageRecord>, StorageError> {
+        let mut statement = self.connection.prepare(
+            "SELECT seq, conversation_id, role, content, created_at_ms
+             FROM messages WHERE conversation_id = ?1 ORDER BY seq ASC",
+        )?;
+        let rows = statement.query_map(params![conversation_id], |row| {
+            Ok(ChatMessageRecord {
+                seq: row.get::<_, i64>(0)? as u32,
+                conversation_id: row.get(1)?,
+                role: row.get(2)?,
+                content: row.get(3)?,
+                created_at_ms: row.get(4)?,
+            })
+        })?;
+        let mut messages = Vec::new();
+        for row in rows {
+            messages.push(row?);
+        }
+        Ok(messages)
+    }
 }
 
 fn migrate(connection: &Connection) -> Result<(), StorageError> {
@@ -461,6 +643,35 @@ fn migrate(connection: &Connection) -> Result<(), StorageError> {
              COMMIT;",
         )?;
     }
+    if current < 2 {
+        connection.execute_batch(
+            "BEGIN;
+             CREATE TABLE settings (
+               key TEXT PRIMARY KEY,
+               value TEXT NOT NULL,
+               updated_at_ms INTEGER NOT NULL
+             );
+             CREATE TABLE conversations (
+               id TEXT PRIMARY KEY,
+               title TEXT NOT NULL,
+               provider_id TEXT NOT NULL,
+               model_id TEXT NOT NULL,
+               created_at_ms INTEGER NOT NULL,
+               updated_at_ms INTEGER NOT NULL
+             );
+             CREATE INDEX idx_conversations_updated ON conversations(updated_at_ms);
+             CREATE TABLE messages (
+               seq INTEGER PRIMARY KEY AUTOINCREMENT,
+               conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+               role TEXT NOT NULL,
+               content TEXT NOT NULL,
+               created_at_ms INTEGER NOT NULL
+             );
+             CREATE INDEX idx_messages_conversation ON messages(conversation_id, seq);
+             PRAGMA user_version = 2;
+             COMMIT;",
+        )?;
+    }
     Ok(())
 }
 
@@ -492,7 +703,7 @@ mod tests {
     fn migration_opens_at_version_one_and_vault_round_trips() {
         let dir = temp_dir("vault");
         let mut storage = Storage::open(&dir, &[7u8; 32]).expect("open");
-        assert_eq!(storage.schema_version().unwrap(), 1);
+        assert_eq!(storage.schema_version().unwrap(), 2);
         let provider = storage.ensure_cursor_provider(10).expect("provider");
         assert_eq!(provider.kind, "cursor");
         let account = storage
@@ -546,6 +757,35 @@ mod tests {
         let text = String::from_utf8_lossy(&bytes);
         assert!(!text.contains("SECRET_ACCESS_TOKEN"));
         assert!(!text.contains("SECRET_REFRESH"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn default_model_and_conversation_history_round_trip() {
+        let dir = temp_dir("chat");
+        let mut storage = Storage::open(&dir, &[3u8; 32]).expect("open");
+        assert_eq!(storage.get_default_model().unwrap(), None);
+        storage
+            .set_default_model("provider-1", "claude-4-sonnet", 5)
+            .unwrap();
+        assert_eq!(
+            storage.get_default_model().unwrap(),
+            Some(("provider-1".to_string(), "claude-4-sonnet".to_string()))
+        );
+        let conversation = storage
+            .create_conversation("provider-1", "claude-4-sonnet", "Hello", 10)
+            .unwrap();
+        storage
+            .append_message(&conversation.id, "user", "Hello", 11)
+            .unwrap();
+        storage
+            .append_message(&conversation.id, "assistant", "Hi", 12)
+            .unwrap();
+        let messages = storage.list_messages(&conversation.id).unwrap();
+        assert_eq!(messages.len(), 2);
+        assert_eq!(messages[0].role, "user");
+        assert_eq!(messages[1].content, "Hi");
+        assert_eq!(storage.list_conversations().unwrap().len(), 1);
         let _ = std::fs::remove_dir_all(dir);
     }
 }

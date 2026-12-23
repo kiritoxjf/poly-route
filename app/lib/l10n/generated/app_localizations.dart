@@ -251,16 +251,16 @@ abstract class AppLocalizations {
   /// **'Chat'**
   String get chatTitle;
 
-  /// Empty state title on the Chat page.
+  /// Start your first conversation
   ///
   /// In en, this message translates to:
-  /// **'No conversations yet'**
+  /// **'Start your first conversation'**
   String get chatEmptyTitle;
 
-  /// Empty state body explaining how conversations appear on the Chat page.
+  /// Choose a default model to chat here. History is saved automatically.
   ///
   /// In en, this message translates to:
-  /// **'Start a chat after adding a provider and route. Your conversations will appear here.'**
+  /// **'Choose a default model to chat here. History is saved automatically.'**
   String get chatEmptyMessage;
 
   /// Button that starts a new chat.
@@ -269,10 +269,10 @@ abstract class AppLocalizations {
   /// **'New chat'**
   String get chatNewAction;
 
-  /// Placeholder hint in the chat composer preview.
+  /// Type a message…
   ///
   /// In en, this message translates to:
-  /// **'Message input will be available with Chat in M2'**
+  /// **'Type a message…'**
   String get chatComposerHint;
 
   /// Accessible label and tooltip for the chat send button.
@@ -644,7 +644,7 @@ abstract class AppLocalizations {
   /// The upstream service denied this request.
   ///
   /// In en, this message translates to:
-  /// **'The upstream service denied this request.'**
+  /// **'Your region, plan, or model permissions do not allow this request.'**
   String get errorPermissionUpstreamDenied;
 
   /// Could not reach the service.
@@ -820,6 +820,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cursor subscription'**
   String get providersCursorAccountLabel;
+
+  /// Default
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get providersDefaultBadge;
+
+  /// Tap a model to make it the default
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a model to make it the default'**
+  String get providersSetDefaultHint;
+
+  /// Default model updated
+  ///
+  /// In en, this message translates to:
+  /// **'Default model updated'**
+  String get providersDefaultSet;
+
+  /// Select default model
+  ///
+  /// In en, this message translates to:
+  /// **'Select default model'**
+  String get chatSelectDefaultModel;
+
+  /// Go to Providers
+  ///
+  /// In en, this message translates to:
+  /// **'Go to Providers'**
+  String get chatGoProviders;
+
+  /// No default model selected
+  ///
+  /// In en, this message translates to:
+  /// **'No default model selected'**
+  String get chatNoDefaultModelTitle;
+
+  /// Connect a subscription and choose a default model on the Providers page first.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect a subscription and choose a default model on the Providers page first.'**
+  String get chatNoDefaultModelMessage;
+
+  /// Model
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get chatModelSelectorLabel;
+
+  /// No model selected
+  ///
+  /// In en, this message translates to:
+  /// **'No model selected'**
+  String get chatPlaceholderModel;
+
+  /// Generating…
+  ///
+  /// In en, this message translates to:
+  /// **'Generating…'**
+  String get chatSending;
+
+  /// Assistant
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant'**
+  String get chatAssistantRole;
+
+  /// You
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get chatYouRole;
+
+  /// Default
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get chatDefaultBadge;
+
+  /// Set as default model
+  ///
+  /// In en, this message translates to:
+  /// **'Set as default model'**
+  String get chatModelSetDefault;
+
+  /// Thinking level selector label
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking'**
+  String get chatThinkingSelectorLabel;
+
+  /// Default thinking level
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get chatThinkingDefault;
+
+  /// No thinking level
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get chatThinkingNone;
+
+  /// Minimal thinking level
+  ///
+  /// In en, this message translates to:
+  /// **'Minimal'**
+  String get chatThinkingMinimal;
+
+  /// Low thinking level
+  ///
+  /// In en, this message translates to:
+  /// **'Low'**
+  String get chatThinkingLow;
+
+  /// Medium thinking level
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get chatThinkingMedium;
+
+  /// High thinking level
+  ///
+  /// In en, this message translates to:
+  /// **'High'**
+  String get chatThinkingHigh;
+
+  /// Extra high thinking level
+  ///
+  /// In en, this message translates to:
+  /// **'Extra High'**
+  String get chatThinkingXhigh;
+
+  /// Max thinking level
+  ///
+  /// In en, this message translates to:
+  /// **'Max'**
+  String get chatThinkingMax;
 }
 
 class _AppLocalizationsDelegate

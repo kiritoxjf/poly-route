@@ -98,18 +98,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatTitle => 'Chat';
 
   @override
-  String get chatEmptyTitle => 'No conversations yet';
+  String get chatEmptyTitle => 'Start your first conversation';
 
   @override
   String get chatEmptyMessage =>
-      'Start a chat after adding a provider and route. Your conversations will appear here.';
+      'Choose a default model to chat here. History is saved automatically.';
 
   @override
   String get chatNewAction => 'New chat';
 
   @override
-  String get chatComposerHint =>
-      'Message input will be available with Chat in M2';
+  String get chatComposerHint => 'Type a message…';
 
   @override
   String get chatSendButton => 'Send message';
@@ -413,4 +412,74 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get providersCursorAccountLabel => 'Cursor subscription';
+
+  @override
+  String get providersDefaultBadge => 'Default';
+
+  @override
+  String get providersSetDefaultHint => 'Tap a model to make it the default';
+
+  @override
+  String get providersDefaultSet => 'Default model updated';
+
+  @override
+  String get chatSelectDefaultModel => 'Select default model';
+
+  @override
+  String get chatGoProviders => 'Go to Providers';
+
+  @override
+  String get chatNoDefaultModelTitle => 'No default model selected';
+
+  @override
+  String get chatNoDefaultModelMessage =>
+      'Connect a subscription and choose a default model on the Providers page first.';
+
+  @override
+  String get chatModelSelectorLabel => 'Model';
+
+  @override
+  String get chatPlaceholderModel => 'No model selected';
+
+  @override
+  String get chatSending => 'Generating…';
+
+  @override
+  String get chatAssistantRole => 'Assistant';
+
+  @override
+  String get chatYouRole => 'You';
+
+  @override
+  String get chatDefaultBadge => 'Default';
+
+  @override
+  String get chatModelSetDefault => 'Set as default model';
+
+  @override
+  String get chatThinkingSelectorLabel => 'Thinking';
+
+  @override
+  String get chatThinkingDefault => 'Default';
+
+  @override
+  String get chatThinkingNone => 'None';
+
+  @override
+  String get chatThinkingMinimal => 'Minimal';
+
+  @override
+  String get chatThinkingLow => 'Low';
+
+  @override
+  String get chatThinkingMedium => 'Medium';
+
+  @override
+  String get chatThinkingHigh => 'High';
+
+  @override
+  String get chatThinkingXhigh => 'Extra High';
+
+  @override
+  String get chatThinkingMax => 'Max';
 }

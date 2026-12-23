@@ -109,21 +109,21 @@
   "@chatTitle": {
     "description": "Page title for the Chat tab."
   },
-  "chatEmptyTitle": "No conversations yet",
+  "chatEmptyTitle": "Start your first conversation",
   "@chatEmptyTitle": {
-    "description": "Empty state title on the Chat page."
+    "description": "Start your first conversation"
   },
-  "chatEmptyMessage": "Start a chat after adding a provider and route. Your conversations will appear here.",
+  "chatEmptyMessage": "Choose a default model to chat here. History is saved automatically.",
   "@chatEmptyMessage": {
-    "description": "Empty state body explaining how conversations appear on the Chat page."
+    "description": "Choose a default model to chat here. History is saved automatically."
   },
   "chatNewAction": "New chat",
   "@chatNewAction": {
     "description": "Button that starts a new chat."
   },
-  "chatComposerHint": "Message input will be available with Chat in M2",
+  "chatComposerHint": "Type a message…",
   "@chatComposerHint": {
-    "description": "Placeholder hint in the chat composer preview."
+    "description": "Type a message…"
   },
   "chatSendButton": "Send message",
   "@chatSendButton": {
@@ -461,5 +461,97 @@
   "providersCursorAccountLabel": "Cursor subscription",
   "@providersCursorAccountLabel": {
     "description": "Cursor subscription"
+  },
+  "providersDefaultBadge": "Default",
+  "@providersDefaultBadge": {
+    "description": "Default"
+  },
+  "providersSetDefaultHint": "Tap a model to make it the default",
+  "@providersSetDefaultHint": {
+    "description": "Tap a model to make it the default"
+  },
+  "providersDefaultSet": "Default model updated",
+  "@providersDefaultSet": {
+    "description": "Default model updated"
+  },
+  "chatSelectDefaultModel": "Select default model",
+  "@chatSelectDefaultModel": {
+    "description": "Select default model"
+  },
+  "chatGoProviders": "Go to Providers",
+  "@chatGoProviders": {
+    "description": "Go to Providers"
+  },
+  "chatNoDefaultModelTitle": "No default model selected",
+  "@chatNoDefaultModelTitle": {
+    "description": "No default model selected"
+  },
+  "chatNoDefaultModelMessage": "Connect a subscription and choose a default model on the Providers page first.",
+  "@chatNoDefaultModelMessage": {
+    "description": "Connect a subscription and choose a default model on the Providers page first."
+  },
+  "chatModelSelectorLabel": "Model",
+  "@chatModelSelectorLabel": {
+    "description": "Model"
+  },
+  "chatPlaceholderModel": "No model selected",
+  "@chatPlaceholderModel": {
+    "description": "No model selected"
+  },
+  "chatSending": "Generating…",
+  "@chatSending": {
+    "description": "Generating…"
+  },
+  "chatAssistantRole": "Assistant",
+  "@chatAssistantRole": {
+    "description": "Assistant"
+  },
+  "chatYouRole": "You",
+  "@chatYouRole": {
+    "description": "You"
+  },
+  "chatDefaultBadge": "Default",
+  "@chatDefaultBadge": {
+    "description": "Default"
+  },
+  "chatModelSetDefault": "Set as default model",
+  "@chatModelSetDefault": {
+    "description": "Set as default model"
+  },
+  "chatThinkingSelectorLabel": "Thinking",
+  "@chatThinkingSelectorLabel": {
+    "description": "Thinking level selector label"
+  },
+  "chatThinkingDefault": "Default",
+  "@chatThinkingDefault": {
+    "description": "Default thinking level"
+  },
+  "chatThinkingNone": "None",
+  "@chatThinkingNone": {
+    "description": "No thinking level"
+  },
+  "chatThinkingMinimal": "Minimal",
+  "@chatThinkingMinimal": {
+    "description": "Minimal thinking level"
+  },
+  "chatThinkingLow": "Low",
+  "@chatThinkingLow": {
+    "description": "Low thinking level"
+  },
+  "chatThinkingMedium": "Medium",
+  "@chatThinkingMedium": {
+    "description": "Medium thinking level"
+  },
+  "chatThinkingHigh": "High",
+  "@chatThinkingHigh": {
+    "description": "High thinking level"
+  },
+  "chatThinkingXhigh": "Extra High",
+  "@chatThinkingXhigh": {
+    "description": "Extra high thinking level"
+  },
+  "chatThinkingMax": "Max",
+  "@chatThinkingMax": {
+    "description": "Max thinking level"
   }
 }

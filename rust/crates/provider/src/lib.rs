@@ -569,6 +569,395 @@ fn push_model(
     });
 }
 
+/// One chat message sent to the upstream model.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChatMessage {
+    pub role: String,
+    pub content: String,
+}
+
+/// Incremental output from a chat turn.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ChatDelta {
+    Text(String),
+    Thinking(String),
+}
+
+impl CursorClient {
+    /// Streams a chat completion using Cursor's Connect-Protobuf chat RPC.
+    ///
+    /// The callback receives deltas as they arrive. Returns the complete
+    /// assistant text or a stable Core error.
+    pub fn stream_chat(
+        &self,
+        access_token: &str,
+        model_id: &str,
+        conversation_id: &str,
+        messages: &[ChatMessage],
+        on_delta: &mut dyn FnMut(ChatDelta),
+    ) -> Result<String, CoreError> {
+        let payload = encode_chat_request(model_id, conversation_id, messages);
+        let mut frame = Vec::with_capacity(payload.len() + 5);
+        frame.push(0);
+        frame.extend_from_slice(&(payload.len() as u32).to_be_bytes());
+        frame.extend_from_slice(&payload);
+
+        let url = format!(
+            "{}/aiserver.v1.ChatService/StreamUnifiedChatWithTools",
+            self.api_base
+        );
+        let request_id = generate_uuid();
+        let checksum = cursor_checksum(access_token);
+        let response = self
+            .http
+            .post(url)
+            .timeout(Duration::from_secs(180))
+            .bearer_auth(access_token)
+            .header("connect-accept-encoding", "gzip")
+            .header("connect-protocol-version", "1")
+            .header("content-type", "application/connect+proto")
+            .header("user-agent", "connect-es/1.6.1")
+            .header("x-amzn-trace-id", format!("Root={request_id}"))
+            .header("x-client-key", hex_sha256(access_token))
+            .header("x-cursor-checksum", checksum)
+            .header("x-cursor-client-version", CURSOR_CLIENT_VERSION)
+            .header("x-cursor-client-type", "cli")
+            .header("x-cursor-config-version", generate_uuid())
+            .header("x-cursor-timezone", &self.timezone)
+            .header("x-ghost-mode", "true")
+            .header("x-request-id", request_id)
+            .header("x-session-id", generate_uuid())
+            .body(frame)
+            .send()
+            .map_err(map_transport_error)?;
+
+        match response.status() {
+            StatusCode::OK => {}
+            StatusCode::UNAUTHORIZED => {
+                return Err(CoreError::from_code(codes::AUTH_REAUTH_REQUIRED))
+            }
+            StatusCode::FORBIDDEN => {
+                return Err(CoreError::from_code(codes::PERMISSION_UPSTREAM_DENIED))
+            }
+            StatusCode::TOO_MANY_REQUESTS => {
+                return Err(CoreError::from_code(codes::QUOTA_EXCEEDED))
+            }
+            StatusCode::BAD_REQUEST => return Err(protocol_error()),
+            status if status.is_server_error() => {
+                return Err(CoreError::from_code(codes::UPSTREAM_UNAVAILABLE))
+            }
+            _ => return Err(protocol_error()),
+        }
+
+        let mut reader = response;
+        let mut buffer: Vec<u8> = Vec::new();
+        let mut read_buf = [0u8; 8192];
+        let mut full_text = String::new();
+        loop {
+            let read = std::io::Read::read(&mut reader, &mut read_buf).map_err(map_io_error)?;
+            if read == 0 {
+                break;
+            }
+            buffer.extend_from_slice(&read_buf[..read]);
+            while buffer.len() >= 5 {
+                let flags = buffer[0];
+                let length =
+                    u32::from_be_bytes([buffer[1], buffer[2], buffer[3], buffer[4]]) as usize;
+                if buffer.len() < 5 + length {
+                    break;
+                }
+                let mut body = buffer[5..5 + length].to_vec();
+                buffer.drain(..5 + length);
+                if flags & 0x02 != 0 {
+                    check_trailer_error(&body)?;
+                    continue;
+                }
+                if flags & 0x01 != 0 {
+                    let mut decoder = flate2::read::GzDecoder::new(body.as_slice());
+                    let mut decompressed = Vec::new();
+                    std::io::Read::read_to_end(&mut decoder, &mut decompressed)
+                        .map_err(|_| protocol_error())?;
+                    body = decompressed;
+                }
+                for delta in decode_chat_payload(&body)? {
+                    match &delta {
+                        ChatDelta::Text(text) => full_text.push_str(text),
+                        ChatDelta::Thinking(_) => {}
+                    }
+                    on_delta(delta);
+                }
+            }
+        }
+        if full_text.is_empty() {
+            return Err(protocol_error());
+        }
+        Ok(full_text)
+    }
+}
+
+fn map_io_error(error: std::io::Error) -> CoreError {
+    if error.kind() == std::io::ErrorKind::TimedOut {
+        CoreError::from_code(codes::TIMEOUT_DEADLINE_EXCEEDED)
+    } else {
+        CoreError::from_code(codes::NETWORK_UNREACHABLE)
+    }
+}
+
+fn check_trailer_error(payload: &[u8]) -> Result<(), CoreError> {
+    let text = String::from_utf8_lossy(payload);
+    if text.trim().is_empty() {
+        return Ok(());
+    }
+    let lower = text.to_ascii_lowercase();
+    if lower.contains("unauthenticated") || lower.contains("unauthorized") {
+        return Err(CoreError::from_code(codes::AUTH_REAUTH_REQUIRED));
+    }
+    if lower.contains("resource_exhausted") || lower.contains("rate limit") {
+        return Err(CoreError::from_code(codes::QUOTA_EXCEEDED));
+    }
+    if lower.contains("permission") || lower.contains("region") {
+        return Err(CoreError::from_code(codes::PERMISSION_UPSTREAM_DENIED));
+    }
+    Err(protocol_error())
+}
+
+fn encode_chat_request(model_id: &str, conversation_id: &str, messages: &[ChatMessage]) -> Vec<u8> {
+    let mut request = Vec::new();
+    let mut ids = Vec::new();
+    for message in messages {
+        let message_id = generate_uuid();
+        let role: u64 = if message.role == "assistant" { 2 } else { 1 };
+        let mut encoded = Vec::new();
+        pb_string(&mut encoded, 1, &message.content);
+        pb_varint(&mut encoded, 2, role);
+        pb_string(&mut encoded, 13, &message_id);
+        pb_message(&mut request, 1, &encoded);
+        let mut id_entry = Vec::new();
+        pb_string(&mut id_entry, 1, &message_id);
+        pb_varint(&mut id_entry, 3, role);
+        ids.push(id_entry);
+    }
+    pb_varint(&mut request, 2, 1);
+    let mut instruction = Vec::new();
+    pb_string(&mut instruction, 1, "");
+    pb_message(&mut request, 3, &instruction);
+    pb_varint(&mut request, 4, 1);
+    let mut model = Vec::new();
+    pb_string(&mut model, 1, model_id);
+    pb_bytes(&mut model, 4, &[]);
+    pb_message(&mut request, 5, &model);
+    pb_string(&mut request, 8, "");
+    pb_varint(&mut request, 13, 1);
+    let mut setting = Vec::new();
+    pb_string(&mut setting, 1, "cursor\\aisettings");
+    pb_string(&mut setting, 3, "");
+    let mut unknown6 = Vec::new();
+    pb_bytes(&mut unknown6, 1, &[]);
+    pb_bytes(&mut unknown6, 2, &[]);
+    pb_message(&mut setting, 6, &unknown6);
+    pb_varint(&mut setting, 8, 1);
+    pb_varint(&mut setting, 9, 1);
+    pb_message(&mut request, 15, &setting);
+    pb_varint(&mut request, 19, 1);
+    pb_string(&mut request, 23, conversation_id);
+    let mut metadata = Vec::new();
+    pb_string(&mut metadata, 1, std::env::consts::OS);
+    pb_string(&mut metadata, 2, std::env::consts::ARCH);
+    pb_string(&mut metadata, 3, "polyroute");
+    pb_string(&mut metadata, 4, "polyroute");
+    pb_string(&mut metadata, 5, &now_iso8601());
+    pb_message(&mut request, 26, &metadata);
+    pb_varint(&mut request, 27, 0);
+    for id_entry in ids {
+        pb_message(&mut request, 30, &id_entry);
+    }
+    pb_varint(&mut request, 35, 0);
+    pb_varint(&mut request, 38, 0);
+    pb_varint(&mut request, 46, 1);
+    pb_string(&mut request, 47, "");
+    pb_varint(&mut request, 48, 0);
+    pb_varint(&mut request, 49, 0);
+    pb_varint(&mut request, 51, 0);
+    pb_varint(&mut request, 53, 1);
+    pb_string(&mut request, 54, "Ask");
+    let mut wrapper = Vec::new();
+    pb_message(&mut wrapper, 1, &request);
+    wrapper
+}
+
+fn now_iso8601() -> String {
+    let seconds = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|value| value.as_secs())
+        .unwrap_or(0);
+    format!("{seconds}")
+}
+
+fn pb_key(out: &mut Vec<u8>, field: u32, wire: u8) {
+    encode_varint_into(out, (u64::from(field) << 3) | u64::from(wire));
+}
+
+fn pb_varint(out: &mut Vec<u8>, field: u32, value: u64) {
+    pb_key(out, field, 0);
+    encode_varint_into(out, value);
+}
+
+fn pb_bytes(out: &mut Vec<u8>, field: u32, value: &[u8]) {
+    pb_key(out, field, 2);
+    encode_varint_into(out, value.len() as u64);
+    out.extend_from_slice(value);
+}
+
+fn pb_string(out: &mut Vec<u8>, field: u32, value: &str) {
+    pb_bytes(out, field, value.as_bytes());
+}
+
+fn pb_message(out: &mut Vec<u8>, field: u32, value: &[u8]) {
+    pb_bytes(out, field, value);
+}
+
+fn encode_varint_into(out: &mut Vec<u8>, mut value: u64) {
+    while value >= 0x80 {
+        out.push((value as u8 & 0x7f) | 0x80);
+        value >>= 7;
+    }
+    out.push(value as u8);
+}
+
+fn decode_varint(data: &[u8], pos: &mut usize) -> Option<u64> {
+    let mut result = 0u64;
+    let mut shift = 0u32;
+    while *pos < data.len() && shift < 64 {
+        let byte = data[*pos];
+        *pos += 1;
+        result |= u64::from(byte & 0x7f) << shift;
+        if byte & 0x80 == 0 {
+            return Some(result);
+        }
+        shift += 7;
+    }
+    None
+}
+
+fn decode_chat_payload(payload: &[u8]) -> Result<Vec<ChatDelta>, CoreError> {
+    let mut deltas = Vec::new();
+    let mut pos = 0usize;
+    while pos < payload.len() {
+        let key = decode_varint(payload, &mut pos).ok_or_else(protocol_error)?;
+        let field = (key >> 3) as u32;
+        let wire = (key & 7) as u8;
+        match wire {
+            0 => {
+                decode_varint(payload, &mut pos).ok_or_else(protocol_error)?;
+            }
+            1 => {
+                pos = pos.checked_add(8).ok_or_else(protocol_error)?;
+                if pos > payload.len() {
+                    return Err(protocol_error());
+                }
+            }
+            2 => {
+                let len = decode_varint(payload, &mut pos).ok_or_else(protocol_error)? as usize;
+                let end = pos.checked_add(len).ok_or_else(protocol_error)?;
+                if end > payload.len() {
+                    return Err(protocol_error());
+                }
+                let sub = &payload[pos..end];
+                pos = end;
+                if field == 2 {
+                    if let Some(text) = decode_nested_string(sub, 1)? {
+                        if !text.is_empty() {
+                            deltas.push(ChatDelta::Text(text));
+                        }
+                    }
+                } else if field == 25 {
+                    if let Some(text) = decode_nested_string(sub, 1)? {
+                        if !text.is_empty() {
+                            deltas.push(ChatDelta::Thinking(text));
+                        }
+                    }
+                }
+            }
+            5 => {
+                pos = pos.checked_add(4).ok_or_else(protocol_error)?;
+                if pos > payload.len() {
+                    return Err(protocol_error());
+                }
+            }
+            _ => return Err(protocol_error()),
+        }
+    }
+    Ok(deltas)
+}
+
+fn decode_nested_string(data: &[u8], wanted: u32) -> Result<Option<String>, CoreError> {
+    let mut pos = 0usize;
+    while pos < data.len() {
+        let key = decode_varint(data, &mut pos).ok_or_else(protocol_error)?;
+        let field = (key >> 3) as u32;
+        let wire = (key & 7) as u8;
+        match wire {
+            0 => {
+                decode_varint(data, &mut pos).ok_or_else(protocol_error)?;
+            }
+            1 => {
+                pos = pos.checked_add(8).ok_or_else(protocol_error)?;
+                if pos > data.len() {
+                    return Err(protocol_error());
+                }
+            }
+            2 => {
+                let len = decode_varint(data, &mut pos).ok_or_else(protocol_error)? as usize;
+                let end = pos.checked_add(len).ok_or_else(protocol_error)?;
+                if end > data.len() {
+                    return Err(protocol_error());
+                }
+                let sub = &data[pos..end];
+                pos = end;
+                if field == wanted {
+                    return String::from_utf8(sub.to_vec())
+                        .map(Some)
+                        .map_err(|_| protocol_error());
+                }
+            }
+            5 => {
+                pos = pos.checked_add(4).ok_or_else(protocol_error)?;
+                if pos > data.len() {
+                    return Err(protocol_error());
+                }
+            }
+            _ => return Err(protocol_error()),
+        }
+    }
+    Ok(None)
+}
+
+fn hex_sha256(value: &str) -> String {
+    Sha256::digest(value.as_bytes())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+fn cursor_checksum(token: &str) -> String {
+    let machine_id = hex_sha256(&format!("{token}machineId"));
+    let timestamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|value| value.as_millis() as u64 / 1_000_000)
+        .unwrap_or(0);
+    let mut bytes = [0u8; 6];
+    for (index, slot) in bytes.iter_mut().enumerate() {
+        *slot = ((timestamp >> (40 - index * 8)) & 0xff) as u8;
+    }
+    let mut previous = 165u8;
+    for (index, byte) in bytes.iter_mut().enumerate() {
+        *byte = (*byte ^ previous).wrapping_add(index as u8);
+        previous = *byte;
+    }
+    let encoded = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes);
+    format!("{encoded}{machine_id}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -732,6 +1121,51 @@ mod tests {
         assert!(picker_request.contains("content-type: application/json"));
         assert!(picker_request.contains("donotusemarkdown"));
         assert!(picker_request.contains("usemodelparameters"));
+    }
+
+    #[test]
+    fn stream_chat_parses_connect_protobuf_frames() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+        let address = listener.local_addr().unwrap();
+        thread::spawn(move || {
+            if let Ok((mut stream, _)) = listener.accept() {
+                let mut buffer = [0u8; 8192];
+                let _ = stream.read(&mut buffer);
+                let mut frames = Vec::new();
+                for part in ["Hel", "lo"] {
+                    let mut inner = Vec::new();
+                    pb_string(&mut inner, 1, part);
+                    let mut outer = Vec::new();
+                    pb_message(&mut outer, 2, &inner);
+                    frames.push(0u8);
+                    frames.extend_from_slice(&(outer.len() as u32).to_be_bytes());
+                    frames.extend_from_slice(&outer);
+                }
+                let header = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/connect+proto\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    frames.len()
+                );
+                let _ = stream.write_all(header.as_bytes());
+                let _ = stream.write_all(&frames);
+            }
+        });
+        let base = format!("http://{address}");
+        let client = CursorClient::new(&base, &base);
+        let mut deltas = Vec::new();
+        let text = client
+            .stream_chat(
+                "fake-token",
+                "gpt-5",
+                "conversation-1",
+                &[ChatMessage {
+                    role: "user".to_string(),
+                    content: "hi".to_string(),
+                }],
+                &mut |delta| deltas.push(delta),
+            )
+            .unwrap();
+        assert_eq!(text, "Hello");
+        assert_eq!(deltas.len(), 2);
     }
 
     #[test]

@@ -21,8 +21,10 @@ use polyroute_core::{
     DetailKey, ErrorActionKind, ErrorCategory, FieldError, SettingsSection, SuggestedAction,
     CONTRACT_VERSION,
 };
-use polyroute_provider::{generate_pkce, generate_uuid, CursorClient, PollOutcome};
-use polyroute_storage::{ModelRecord, Storage};
+use polyroute_provider::{
+    generate_pkce, generate_uuid, ChatDelta, ChatMessage, CursorClient, PollOutcome,
+};
+use polyroute_storage::{ChatMessageRecord, ConversationRecord, ModelRecord, Storage};
 use sha2::{Digest, Sha256};
 use zeroize::{Zeroize, Zeroizing};
 
@@ -601,6 +603,47 @@ pub struct ModelDto {
     pub updated_at_ms: i64,
 }
 
+/// Persisted conversation summary.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConversationDto {
+    pub id: String,
+    pub title: String,
+    pub provider_id: String,
+    pub model_id: String,
+    pub created_at_ms: i64,
+    pub updated_at_ms: i64,
+}
+
+/// Persisted chat message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChatMessageDto {
+    pub seq: u32,
+    pub conversation_id: String,
+    pub role: String,
+    pub content: String,
+    pub created_at_ms: i64,
+}
+
+/// Request for one streamed chat turn.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChatSendDto {
+    pub conversation_id: Option<String>,
+    pub provider_id: String,
+    pub model_id: String,
+    pub text: String,
+}
+
+/// Event from the chat stream. `error_code` carries a stable Core error code
+/// when the turn fails; `done` is always the final event.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChatEventDto {
+    pub seq: u32,
+    pub conversation_id: String,
+    pub delta: String,
+    pub done: bool,
+    pub error_code: Option<String>,
+}
+
 impl CoreEngine {
     fn start_cursor_auth(&mut self) -> Result<AuthStartDto, CoreError> {
         let now = now_ms();
@@ -769,6 +812,164 @@ impl CoreEngine {
             .map_err(CoreError::from)?;
         Ok(rows.iter().map(model_dto).collect())
     }
+
+    fn get_default_model(&self) -> Result<Option<ModelDto>, CoreError> {
+        let Some((provider_id, model_id)) =
+            self.storage.get_default_model().map_err(CoreError::from)?
+        else {
+            return Ok(None);
+        };
+        let model = self
+            .storage
+            .find_model(&provider_id, &model_id)
+            .map_err(CoreError::from)?;
+        Ok(model.as_ref().map(model_dto))
+    }
+
+    fn set_default_model(
+        &mut self,
+        provider_id: &str,
+        model_id: &str,
+    ) -> Result<ModelDto, CoreError> {
+        let model = self
+            .storage
+            .find_model(provider_id, model_id)
+            .map_err(CoreError::from)?
+            .ok_or_else(|| CoreError::invalid_argument("model_id", "model not in catalog"))?;
+        let has_account = self
+            .storage
+            .list_accounts(Some(provider_id))
+            .map_err(CoreError::from)?
+            .into_iter()
+            .next()
+            .is_some();
+        if !has_account {
+            return Err(CoreError::from_code(codes::ACCOUNT_NOT_FOUND));
+        }
+        self.storage
+            .set_default_model(provider_id, model_id, now_ms())
+            .map_err(CoreError::from)?;
+        Ok(model_dto(&model))
+    }
+
+    fn list_conversations(&self) -> Result<Vec<ConversationDto>, CoreError> {
+        let rows = self.storage.list_conversations().map_err(CoreError::from)?;
+        Ok(rows.iter().map(conversation_dto).collect())
+    }
+
+    fn list_chat_messages(&self, conversation_id: &str) -> Result<Vec<ChatMessageDto>, CoreError> {
+        let rows = self
+            .storage
+            .list_messages(conversation_id)
+            .map_err(CoreError::from)?;
+        Ok(rows.iter().map(chat_message_dto).collect())
+    }
+
+    fn start_chat(
+        &mut self,
+        conversation_id: Option<&str>,
+        provider_id: &str,
+        model_id: &str,
+        text: &str,
+    ) -> Result<ChatStart, CoreError> {
+        let text = text.trim();
+        if text.is_empty() {
+            return Err(CoreError::invalid_argument("text", "must not be empty"));
+        }
+        let model = self
+            .storage
+            .find_model(provider_id, model_id)
+            .map_err(CoreError::from)?
+            .ok_or_else(|| CoreError::invalid_argument("model_id", "model not in catalog"))?;
+        let account = self
+            .storage
+            .list_accounts(Some(provider_id))
+            .map_err(CoreError::from)?
+            .into_iter()
+            .next()
+            .ok_or_else(|| CoreError::from_code(codes::ACCOUNT_NOT_FOUND))?;
+        let (access_token, _refresh_token) = self
+            .storage
+            .read_secret(&account.secret_ref)
+            .map_err(CoreError::from)?;
+        let access_token = Zeroizing::new(access_token);
+        let now = now_ms();
+        let conversation_id = match conversation_id {
+            Some(id) if !id.is_empty() => id.to_string(),
+            _ => {
+                let title: String = text.chars().take(40).collect();
+                self.storage
+                    .create_conversation(provider_id, model_id, &title, now)
+                    .map_err(CoreError::from)?
+                    .id
+            }
+        };
+        let mut messages: Vec<ChatMessage> = self
+            .storage
+            .list_messages(&conversation_id)
+            .map_err(CoreError::from)?
+            .into_iter()
+            .map(|row| ChatMessage {
+                role: row.role,
+                content: row.content,
+            })
+            .collect();
+        self.storage
+            .append_message(&conversation_id, "user", text, now)
+            .map_err(CoreError::from)?;
+        messages.push(ChatMessage {
+            role: "user".to_string(),
+            content: text.to_string(),
+        });
+        Ok(ChatStart {
+            conversation_id,
+            model_id: model.model_id,
+            access_token,
+            messages,
+            client: self.client.clone(),
+        })
+    }
+
+    fn append_assistant_message(
+        &mut self,
+        conversation_id: &str,
+        content: &str,
+    ) -> Result<ChatMessageDto, CoreError> {
+        let row = self
+            .storage
+            .append_message(conversation_id, "assistant", content, now_ms())
+            .map_err(CoreError::from)?;
+        Ok(chat_message_dto(&row))
+    }
+}
+
+struct ChatStart {
+    conversation_id: String,
+    model_id: String,
+    access_token: Zeroizing<String>,
+    messages: Vec<ChatMessage>,
+    client: CursorClient,
+}
+
+fn conversation_dto(row: &ConversationRecord) -> ConversationDto {
+    ConversationDto {
+        id: row.id.clone(),
+        title: row.title.clone(),
+        provider_id: row.provider_id.clone(),
+        model_id: row.model_id.clone(),
+        created_at_ms: row.created_at_ms,
+        updated_at_ms: row.updated_at_ms,
+    }
+}
+
+fn chat_message_dto(row: &ChatMessageRecord) -> ChatMessageDto {
+    ChatMessageDto {
+        seq: row.seq,
+        conversation_id: row.conversation_id.clone(),
+        role: row.role.clone(),
+        content: row.content.clone(),
+        created_at_ms: row.created_at_ms,
+    }
 }
 
 fn account_dto(row: &polyroute_storage::AccountRow) -> AccountDto {
@@ -843,6 +1044,120 @@ pub fn provider_fetch_models(provider_id: String) -> Result<Vec<ModelDto>, CoreE
 /// Lists the cached model catalog for a provider.
 pub fn model_list(provider_id: String) -> Result<Vec<ModelDto>, CoreErrorDto> {
     with_runtime(|runtime| runtime.engine_mut()?.list_models(&provider_id))
+}
+
+/// Returns the persisted default model, if any.
+pub fn default_model_get() -> Result<Option<ModelDto>, CoreErrorDto> {
+    with_runtime(|runtime| runtime.engine_mut()?.get_default_model())
+}
+
+/// Persists the default model used by new conversations.
+pub fn default_model_set(provider_id: String, model_id: String) -> Result<ModelDto, CoreErrorDto> {
+    with_runtime(|runtime| {
+        runtime
+            .engine_mut()?
+            .set_default_model(&provider_id, &model_id)
+    })
+}
+
+/// Lists conversations ordered by most recent activity.
+pub fn chat_conversation_list() -> Result<Vec<ConversationDto>, CoreErrorDto> {
+    with_runtime(|runtime| runtime.engine_mut()?.list_conversations())
+}
+
+/// Lists persisted messages for a conversation.
+pub fn chat_message_list(conversation_id: String) -> Result<Vec<ChatMessageDto>, CoreErrorDto> {
+    with_runtime(|runtime| runtime.engine_mut()?.list_chat_messages(&conversation_id))
+}
+
+/// Streams one chat turn. Emits incremental text deltas followed by a final
+/// event with `done = true`. Validation or upstream failures are surfaced as a
+/// stable `error_code` on the terminal event.
+pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
+    let start = match with_runtime(|runtime| {
+        runtime.engine_mut()?.start_chat(
+            request.conversation_id.as_deref(),
+            &request.provider_id,
+            &request.model_id,
+            &request.text,
+        )
+    }) {
+        Ok(start) => start,
+        Err(error) => {
+            let _ = sink.add(ChatEventDto {
+                seq: 1,
+                conversation_id: request.conversation_id.unwrap_or_default(),
+                delta: String::new(),
+                done: true,
+                error_code: Some(error.code),
+            });
+            return;
+        }
+    };
+    let conversation_id = start.conversation_id.clone();
+    thread::spawn(move || {
+        let mut seq = 1u32;
+        let mut assistant = String::new();
+        let result = start.client.stream_chat(
+            &start.access_token,
+            &start.model_id,
+            &start.conversation_id,
+            &start.messages,
+            &mut |delta| {
+                if let ChatDelta::Text(text) = delta {
+                    assistant.push_str(&text);
+                    let _ = sink.add(ChatEventDto {
+                        seq,
+                        conversation_id: conversation_id.clone(),
+                        delta: text,
+                        done: false,
+                        error_code: None,
+                    });
+                    seq = seq.saturating_add(1);
+                }
+            },
+        );
+        match result {
+            Ok(full_text) => {
+                let persisted = if full_text.is_empty() {
+                    Ok(())
+                } else {
+                    with_runtime(|runtime| {
+                        runtime
+                            .engine_mut()?
+                            .append_assistant_message(&conversation_id, &full_text)
+                            .map(|_| ())
+                    })
+                    .map_err(|error| error.code)
+                };
+                let error_code = persisted.err();
+                let _ = sink.add(ChatEventDto {
+                    seq,
+                    conversation_id,
+                    delta: String::new(),
+                    done: true,
+                    error_code,
+                });
+            }
+            Err(error) => {
+                if !assistant.is_empty() {
+                    let _ = with_runtime(|runtime| {
+                        runtime
+                            .engine_mut()?
+                            .append_assistant_message(&conversation_id, &assistant)
+                            .map(|_| ())
+                    });
+                }
+                let _ = sink.add(ChatEventDto {
+                    seq,
+                    conversation_id,
+                    delta: String::new(),
+                    done: true,
+                    error_code: Some(error.code),
+                });
+            }
+        }
+    });
 }
 
 // ---------------------------------------------------------------------------

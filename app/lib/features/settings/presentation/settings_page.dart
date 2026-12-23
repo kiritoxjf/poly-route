@@ -25,8 +25,7 @@ class SettingsPage extends StatelessWidget {
                 icon: LucideIcons300.cpu,
                 title: l10n.settingsDefaultModel,
                 subtitle: l10n.settingsDefaultModelSubtitle,
-                onTap: () =>
-                    showComingSoon(context, l10n.settingsItemComingSoon),
+                onTap: () => context.go('/providers'),
               ),
               _SettingsRow(
                 icon: LucideIcons300.bot,

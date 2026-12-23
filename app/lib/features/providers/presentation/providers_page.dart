@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:polyroute/core/errors/core_error_l10n.dart';
 import 'package:polyroute/core/ffi/core_bridge.dart';
 import 'package:polyroute/core/ffi/core_providers.dart';
+import 'package:polyroute/core/models/model_catalog.dart';
 import 'package:polyroute/core/platform/external_browser.dart';
 import 'package:polyroute/core/theme/polyroute_theme.dart';
 import 'package:polyroute/core/widgets/polyroute_page.dart';
@@ -26,6 +27,8 @@ class _ProvidersPageState extends ConsumerState<ProvidersPage> {
   final Map<String, List<ModelView>> _models = {};
   final Set<String> _fetching = {};
   final Map<String, String> _modelErrors = {};
+  ModelView? _defaultModel;
+  String? _settingDefaultKey;
   AuthStartView? _auth;
   int _authToken = 0;
   bool _completingAuth = false;
@@ -45,9 +48,11 @@ class _ProvidersPageState extends ConsumerState<ProvidersPage> {
       for (final provider in providers) {
         models[provider.id] = await _bridge.modelList(providerId: provider.id);
       }
+      final defaultModel = await _bridge.defaultModelGet();
       if (!mounted) return;
       setState(() {
         _providers = providers;
+        _defaultModel = defaultModel;
         _models
           ..clear()
           ..addAll(models);
@@ -60,6 +65,26 @@ class _ProvidersPageState extends ConsumerState<ProvidersPage> {
         _loading = false;
         _loadError = localizeCoreError(AppLocalizations.of(context), error);
       });
+    }
+  }
+
+  Future<void> _setDefaultModel(ModelGroup group) async {
+    if (_settingDefaultKey == group.key) return;
+    setState(() => _settingDefaultKey = group.key);
+    try {
+      final selected = await _bridge.defaultModelSet(
+        providerId: group.providerId,
+        modelId: group.defaultVariant.model.modelId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _defaultModel = selected;
+        _settingDefaultKey = null;
+      });
+    } on CoreErrorView catch (error) {
+      if (!mounted) return;
+      setState(() => _settingDefaultKey = null);
+      _showError(localizeCoreError(AppLocalizations.of(context), error));
     }
   }
 
@@ -332,6 +357,7 @@ class _ProvidersPageState extends ConsumerState<ProvidersPage> {
     final tokens = context.tokens;
     final colors = tokens.colors;
     final models = _models[provider.id] ?? const <ModelView>[];
+    final groups = groupModels(models);
     final fetching = _fetching.contains(provider.id);
     final modelError = _modelErrors[provider.id];
     final isCursor = provider.kind == 'cursor';
@@ -416,7 +442,7 @@ class _ProvidersPageState extends ConsumerState<ProvidersPage> {
                 ),
                 SizedBox(width: tokens.spacing.s8),
                 Text(
-                  l10n.providersModelsTitle(models.length),
+                  l10n.providersModelsTitle(groups.length),
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: colors.inkSubtle,
                     fontFamily: 'JetBrainsMono',
@@ -431,7 +457,7 @@ class _ProvidersPageState extends ConsumerState<ProvidersPage> {
                 style: theme.textTheme.bodySmall?.copyWith(color: colors.error),
               ),
             ],
-            if (models.isEmpty) ...[
+            if (groups.isEmpty) ...[
               SizedBox(height: tokens.spacing.s8),
               Text(
                 l10n.providersModelsEmpty,
@@ -445,34 +471,84 @@ class _ProvidersPageState extends ConsumerState<ProvidersPage> {
                 spacing: tokens.spacing.s8,
                 runSpacing: tokens.spacing.s8,
                 children: [
-                  for (final model in models)
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: tokens.spacing.s8,
-                        vertical: tokens.spacing.s4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colors.surface2,
-                        borderRadius: BorderRadius.circular(
-                          tokens.radii.control,
-                        ),
-                        border: Border.all(color: colors.hairline),
-                      ),
-                      child: Text(
-                        model.displayName == model.modelId
-                            ? model.modelId
-                            : '${model.displayName} · ${model.modelId}',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: colors.inkMuted,
-                          fontFamily: 'JetBrainsMono',
-                        ),
-                      ),
-                    ),
+                  for (final group in groups) _buildModelChip(context, group),
                 ],
+              ),
+              SizedBox(height: tokens.spacing.s8),
+              Text(
+                l10n.providersSetDefaultHint,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.inkSubtle,
+                ),
               ),
             ],
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _buildModelChip(BuildContext context, ModelGroup group) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final tokens = context.tokens;
+    final colors = tokens.colors;
+    final selected =
+        _defaultModel != null && group.containsModel(_defaultModel!);
+    final busy = _settingDefaultKey == group.key;
+    final label = group.displayLabel;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$label, ${l10n.chatModelSetDefault}',
+      child: InkWell(
+        key: ValueKey('model_chip_${group.providerId}_${group.baseId}'),
+        borderRadius: BorderRadius.circular(tokens.radii.control),
+        onTap: busy ? null : () => _setDefaultModel(group),
+        child: Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: tokens.spacing.s8,
+            vertical: tokens.spacing.s4,
+          ),
+          decoration: BoxDecoration(
+            color: colors.surface2,
+            borderRadius: BorderRadius.circular(tokens.radii.control),
+            border: Border.all(
+              color: selected ? colors.primaryText : colors.hairline,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (selected) ...[
+                Icon(
+                  LucideIcons.circleCheck,
+                  size: 12,
+                  color: colors.primaryText,
+                ),
+                SizedBox(width: tokens.spacing.s4),
+              ],
+              Text(
+                label,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: selected ? colors.primaryText : colors.inkMuted,
+                  fontFamily: 'JetBrainsMono',
+                ),
+              ),
+              if (selected) ...[
+                SizedBox(width: tokens.spacing.s4),
+                Text(
+                  l10n.providersDefaultBadge,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colors.primaryText,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }

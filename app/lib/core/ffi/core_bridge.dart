@@ -145,6 +145,59 @@ class ModelView {
   final int updatedAtMs;
 }
 
+/// Persisted conversation summary.
+class ConversationView {
+  const ConversationView({
+    required this.id,
+    required this.title,
+    required this.providerId,
+    required this.modelId,
+    required this.createdAtMs,
+    required this.updatedAtMs,
+  });
+
+  final String id;
+  final String title;
+  final String providerId;
+  final String modelId;
+  final int createdAtMs;
+  final int updatedAtMs;
+}
+
+/// Persisted chat message.
+class ChatMessageView {
+  const ChatMessageView({
+    required this.seq,
+    required this.conversationId,
+    required this.role,
+    required this.content,
+    required this.createdAtMs,
+  });
+
+  final int seq;
+  final String conversationId;
+  final String role;
+  final String content;
+  final int createdAtMs;
+}
+
+/// Event from a chat stream; `done` is always the terminal event.
+class ChatEventView {
+  const ChatEventView({
+    required this.seq,
+    required this.conversationId,
+    required this.delta,
+    required this.done,
+    this.errorCode,
+  });
+
+  final int seq;
+  final String conversationId;
+  final String delta;
+  final bool done;
+  final String? errorCode;
+}
+
 /// One event from the M1 development echo stream.
 @immutable
 class EchoEventView {
@@ -350,6 +403,31 @@ abstract interface class CoreBridge {
 
   /// Lists cached models for a provider.
   Future<List<ModelView>> modelList({required String providerId});
+
+  /// Returns the persisted default model, if any.
+  Future<ModelView?> defaultModelGet();
+
+  /// Persists the default model for new conversations.
+  Future<ModelView> defaultModelSet({
+    required String providerId,
+    required String modelId,
+  });
+
+  /// Lists conversations ordered by most recent activity.
+  Future<List<ConversationView>> chatConversationList();
+
+  /// Lists persisted messages in a conversation.
+  Future<List<ChatMessageView>> chatMessageList({
+    required String conversationId,
+  });
+
+  /// Streams one chat turn, emitting deltas and a terminal event.
+  Stream<ChatEventView> chatStream({
+    String? conversationId,
+    required String providerId,
+    required String modelId,
+    required String text,
+  });
 
   /// Development echo stream used by the M1 diagnostics page.
   Stream<EchoEventView> echoStream({

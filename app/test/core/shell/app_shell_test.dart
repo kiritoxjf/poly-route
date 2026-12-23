@@ -54,6 +54,31 @@ class _EmptyBridge implements CoreBridge {
       const [];
 
   @override
+  Future<ModelView?> defaultModelGet() async => null;
+
+  @override
+  Future<ModelView> defaultModelSet({
+    required String providerId,
+    required String modelId,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<List<ConversationView>> chatConversationList() async => const [];
+
+  @override
+  Future<List<ChatMessageView>> chatMessageList({
+    required String conversationId,
+  }) async => const [];
+
+  @override
+  Stream<ChatEventView> chatStream({
+    String? conversationId,
+    required String providerId,
+    required String modelId,
+    required String text,
+  }) => const Stream.empty();
+
+  @override
   Stream<EchoEventView> echoStream({
     required String text,
     required int chunkSize,
@@ -82,7 +107,7 @@ void main() {
 
     expect(find.byType(PolyRouteBottomNavBar), findsOneWidget);
     expect(find.byType(PolyRouteNavRail), findsNothing);
-    expect(find.text(l10n.chatEmptyTitle), findsOneWidget);
+    expect(find.text(l10n.chatNoDefaultModelTitle), findsOneWidget);
 
     final nav = find.byType(PolyRouteBottomNavBar);
     for (final tab in [
