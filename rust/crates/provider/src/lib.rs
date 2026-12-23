@@ -23,8 +23,16 @@ use zeroize::Zeroizing;
 pub const DEFAULT_API_BASE: &str = "https://api2.cursor.sh";
 /// Default Cursor web login host.
 pub const DEFAULT_LOGIN_BASE: &str = "https://cursor.com";
-/// Publicly observed CLI client version sent with model catalog requests.
-pub const CURSOR_CLIENT_VERSION: &str = "cli-2026.06.04-5fd875e";
+/// Publicly observed CLI client version sent with Cursor requests.
+pub const CURSOR_CLIENT_VERSION: &str = "cli-2026.10.14-941492e";
+/// Models hidden from the CLI model picker by name.
+const PICKER_SKIP: &[&str] = &[
+    "claude-4.5-haiku",
+    "claude-4.5-haiku-thinking",
+    "gemini-2.5-pro",
+    "gemini-2.5-flash",
+    "claude-haiku-4-5",
+];
 
 /// PKCE verifier/challenge pair (RFC 7636 S256).
 #[derive(Debug, Clone)]
@@ -97,11 +105,42 @@ pub struct CursorModel {
     pub supports_images: bool,
 }
 
+struct UsableModel {
+    model_id: String,
+    display_model_id: Option<String>,
+    display_name: String,
+}
+impl std::fmt::Debug for UsableModel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("UsableModel")
+            .field("model_id", &self.model_id)
+            .field("display_model_id", &self.display_model_id)
+            .field("display_name", &self.display_name)
+            .finish()
+    }
+}
+
+#[derive(Debug)]
+struct PickerModel {
+    name: String,
+    display_name: String,
+    supports_thinking: bool,
+    supports_images: bool,
+    legacy_slugs: Vec<String>,
+    variants: Vec<PickerVariant>,
+}
+
+#[derive(Debug)]
+struct PickerVariant {
+    legacy_slug: Option<String>,
+}
+
 /// Blocking HTTP client for Cursor's public API surface.
 #[derive(Debug, Clone)]
 pub struct CursorClient {
     api_base: String,
     login_base: String,
+    timezone: String,
     http: Client,
 }
 
@@ -122,8 +161,24 @@ impl CursorClient {
         Self {
             api_base: api_base.trim_end_matches('/').to_string(),
             login_base: login_base.trim_end_matches('/').to_string(),
+            timezone: iana_time_zone::get_timezone().unwrap_or_else(|_| "UTC".to_string()),
             http,
         }
+    }
+
+    fn apply_cursor_headers(
+        &self,
+        request: reqwest::blocking::RequestBuilder,
+        token: &str,
+    ) -> reqwest::blocking::RequestBuilder {
+        request
+            .bearer_auth(token)
+            .header("connect-protocol-version", "1")
+            .header("user-agent", "connect-es/1.6.1")
+            .header("x-cursor-client-version", CURSOR_CLIENT_VERSION)
+            .header("x-cursor-client-type", "cli")
+            .header("x-cursor-timezone", &self.timezone)
+            .header("x-ghost-mode", "true")
     }
 
     /// Creates a login URL for the given PKCE challenge and correlation id.
@@ -164,46 +219,118 @@ impl CursorClient {
         }
     }
 
-    /// Fetches the subscription's model catalog.
+    /// Fetches the models offered by the CLI picker and usable by the account.
     pub fn fetch_models(&self, access_token: &str) -> Result<Vec<CursorModel>, CoreError> {
-        let url = format!("{}/aiserver.v1.AiService/AvailableModels", self.api_base);
+        let usable = self.fetch_usable_models(access_token)?;
+        let picker = self.fetch_available_models(access_token)?;
+        let usable_ids: std::collections::HashSet<&str> = usable
+            .iter()
+            .flat_map(|model| {
+                std::iter::once(model.model_id.as_str()).chain(model.display_model_id.as_deref())
+            })
+            .filter(|value| !value.is_empty())
+            .collect();
+        let mut models = Vec::new();
+        for model in picker {
+            let mut variant_ids: Vec<String> = model
+                .variants
+                .iter()
+                .filter_map(|variant| variant.legacy_slug.clone())
+                .collect();
+            if variant_ids.is_empty() {
+                variant_ids = model.legacy_slugs.clone();
+            }
+            if variant_ids.is_empty() {
+                variant_ids.push(model.name.clone());
+            }
+            let matched: Vec<String> = variant_ids
+                .iter()
+                .filter(|id| usable_ids.contains(id.as_str()))
+                .cloned()
+                .collect();
+            let selected = if matched.is_empty() {
+                variant_ids
+            } else {
+                matched
+            };
+            for id in selected {
+                push_model(
+                    &mut models,
+                    &id,
+                    Some(&model.display_name),
+                    model.supports_thinking,
+                    model.supports_images,
+                );
+            }
+        }
+        if models.is_empty() {
+            return Err(protocol_error());
+        }
+        Ok(models)
+    }
+
+    /// Calls `AgentService/GetUsableModels` (Connect JSON) for the account's usable variants.
+    fn fetch_usable_models(&self, access_token: &str) -> Result<Vec<UsableModel>, CoreError> {
+        let url = format!("{}/agent.v1.AgentService/GetUsableModels", self.api_base);
         let response = self
-            .http
-            .post(url)
-            .bearer_auth(access_token)
+            .apply_cursor_headers(self.http.post(url), access_token)
             .header("content-type", "application/json")
-            .header("connect-protocol-version", "1")
-            .header("x-cursor-client-version", CURSOR_CLIENT_VERSION)
-            .header("x-cursor-client-type", "cli")
-            .body(r#"{"useModelParameters":true}"#)
+            .body("{}")
             .send()
             .map_err(map_transport_error)?;
-
-        match response.status() {
+        let status = response.status();
+        let retry_after = retry_after_ms(&response);
+        let text = response.text().map_err(map_transport_error)?;
+        match status {
             StatusCode::OK => {
-                let content_type = response
-                    .headers()
-                    .get("content-type")
-                    .and_then(|value| value.to_str().ok())
-                    .unwrap_or("");
-                if content_type.contains("protobuf") {
-                    return Err(protocol_error());
-                }
-                let body: Value = response.json().map_err(|_| protocol_error())?;
-                parse_models_response(&body)
+                let body: Value = serde_json::from_str(&text).map_err(|_| protocol_error())?;
+                parse_usable_models_json(&body)
             }
             StatusCode::UNAUTHORIZED => Err(CoreError::from_code(codes::AUTH_REAUTH_REQUIRED)),
             StatusCode::FORBIDDEN => Err(CoreError::from_code(codes::PERMISSION_UPSTREAM_DENIED)),
             StatusCode::TOO_MANY_REQUESTS => {
                 let mut error = CoreError::from_code(codes::QUOTA_EXCEEDED);
-                if let Some(retry_after) = response
-                    .headers()
-                    .get("retry-after")
-                    .and_then(|value| value.to_str().ok())
-                    .and_then(|value| value.parse::<u64>().ok())
-                {
-                    error.retry_after_ms = Some(retry_after.saturating_mul(1000));
+                error.retry_after_ms = retry_after;
+                Err(error)
+            }
+            status if status.is_server_error() => {
+                Err(CoreError::from_code(codes::UPSTREAM_UNAVAILABLE))
+            }
+            _ => Err(protocol_error()),
+        }
+    }
+
+    /// Calls `AiService/AvailableModels` as the CLI model picker.
+    fn fetch_available_models(&self, access_token: &str) -> Result<Vec<PickerModel>, CoreError> {
+        let url = format!("{}/aiserver.v1.AiService/AvailableModels", self.api_base);
+        let response = self
+            .apply_cursor_headers(self.http.post(url), access_token)
+            .header("content-type", "application/json")
+            .body(r#"{"useModelParameters":true,"doNotUseMarkdown":true}"#)
+            .send()
+            .map_err(map_transport_error)?;
+        let status = response.status();
+        let retry_after = retry_after_ms(&response);
+        let content_type = response
+            .headers()
+            .get("content-type")
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or("")
+            .to_string();
+        let text = response.text().map_err(map_transport_error)?;
+        match status {
+            StatusCode::OK => {
+                if content_type.contains("protobuf") || content_type.contains("connect+proto") {
+                    return Err(protocol_error());
                 }
+                let body: Value = serde_json::from_str(&text).map_err(|_| protocol_error())?;
+                parse_picker_models(&body)
+            }
+            StatusCode::UNAUTHORIZED => Err(CoreError::from_code(codes::AUTH_REAUTH_REQUIRED)),
+            StatusCode::FORBIDDEN => Err(CoreError::from_code(codes::PERMISSION_UPSTREAM_DENIED)),
+            StatusCode::TOO_MANY_REQUESTS => {
+                let mut error = CoreError::from_code(codes::QUOTA_EXCEEDED);
+                error.retry_after_ms = retry_after;
                 Err(error)
             }
             StatusCode::BAD_REQUEST => Err(CoreError::from_code(codes::UPSTREAM_PROTOCOL_ERROR)),
@@ -213,6 +340,176 @@ impl CursorClient {
             _ => Err(CoreError::from_code(codes::UPSTREAM_PROTOCOL_ERROR)),
         }
     }
+}
+
+fn retry_after_ms(response: &reqwest::blocking::Response) -> Option<u64> {
+    response
+        .headers()
+        .get("retry-after")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse::<u64>().ok())
+        .map(|seconds| seconds.saturating_mul(1000))
+}
+
+fn parse_usable_models_json(body: &Value) -> Result<Vec<UsableModel>, CoreError> {
+    let array = body
+        .get("models")
+        .and_then(Value::as_array)
+        .ok_or_else(protocol_error)?;
+    let mut models = Vec::new();
+    for item in array {
+        let Some(map) = item.as_object() else {
+            continue;
+        };
+        let Some(model_id) = map
+            .get("modelId")
+            .or_else(|| map.get("model_id"))
+            .or_else(|| map.get("id"))
+            .or_else(|| map.get("name"))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        else {
+            continue;
+        };
+        if models
+            .iter()
+            .any(|model: &UsableModel| model.model_id == model_id)
+        {
+            continue;
+        }
+        let display_model_id = map
+            .get("displayModelId")
+            .or_else(|| map.get("display_model_id"))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty() && *value != model_id)
+            .map(str::to_string);
+        let display_name = map
+            .get("displayName")
+            .or_else(|| map.get("display_name"))
+            .or_else(|| map.get("displayNameShort"))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .unwrap_or(model_id)
+            .to_string();
+        models.push(UsableModel {
+            model_id: model_id.to_string(),
+            display_model_id,
+            display_name,
+        });
+    }
+    if models.is_empty() {
+        return Err(protocol_error());
+    }
+    Ok(models)
+}
+
+fn parse_picker_models(body: &Value) -> Result<Vec<PickerModel>, CoreError> {
+    let array = body
+        .get("models")
+        .and_then(Value::as_array)
+        .ok_or_else(protocol_error)?;
+    let mut models = Vec::new();
+    for item in array {
+        let Some(map) = item.as_object() else {
+            continue;
+        };
+        let Some(name) = map
+            .get("name")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        else {
+            continue;
+        };
+        if PICKER_SKIP.contains(&name)
+            || flag_is_true(map, &["isHidden", "is_hidden"])
+            || flag_is_true(map, &["isChatOnly", "is_chat_only"])
+            || flag_is_true(map, &["onlySupportsCmdK", "only_supports_cmd_k"])
+            || flag_is_false(map, &["supportsAgent", "supports_agent"])
+        {
+            continue;
+        }
+        let display_name = map
+            .get("clientDisplayName")
+            .or_else(|| map.get("client_display_name"))
+            .or_else(|| map.get("displayName"))
+            .or_else(|| map.get("display_name"))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .unwrap_or(name)
+            .to_string();
+        let supports_thinking = map
+            .get("supportsThinking")
+            .or_else(|| map.get("supports_thinking"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let supports_images = map
+            .get("supportsImages")
+            .or_else(|| map.get("supports_images"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let legacy_slugs = string_array(map, &["legacySlugs", "legacy_slugs"]);
+        let variants = map
+            .get("variants")
+            .and_then(Value::as_array)
+            .map(|items| {
+                items
+                    .iter()
+                    .map(|variant| {
+                        let legacy_slug = variant
+                            .get("legacySlug")
+                            .or_else(|| variant.get("legacy_slug"))
+                            .and_then(Value::as_str)
+                            .map(str::trim)
+                            .filter(|value| !value.is_empty())
+                            .map(str::to_string);
+                        PickerVariant { legacy_slug }
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        models.push(PickerModel {
+            name: name.to_string(),
+            display_name,
+            supports_thinking,
+            supports_images,
+            legacy_slugs,
+            variants,
+        });
+    }
+    if models.is_empty() {
+        return Err(protocol_error());
+    }
+    Ok(models)
+}
+
+fn flag_is_true(map: &serde_json::Map<String, Value>, keys: &[&str]) -> bool {
+    keys.iter()
+        .any(|key| map.get(*key).and_then(Value::as_bool) == Some(true))
+}
+
+fn flag_is_false(map: &serde_json::Map<String, Value>, keys: &[&str]) -> bool {
+    keys.iter()
+        .any(|key| map.get(*key).and_then(Value::as_bool) == Some(false))
+}
+
+fn string_array(map: &serde_json::Map<String, Value>, keys: &[&str]) -> Vec<String> {
+    keys.iter()
+        .find_map(|key| map.get(*key).and_then(Value::as_array))
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 fn protocol_error() -> CoreError {
@@ -247,65 +544,6 @@ fn parse_token_pair(body: &Value) -> Result<TokenPair, CoreError> {
         }),
         _ => Err(protocol_error()),
     }
-}
-
-/// Tolerantly extracts models from Connect JSON or proto3 JSON responses.
-pub fn parse_models_response(body: &Value) -> Result<Vec<CursorModel>, CoreError> {
-    let mut models = Vec::new();
-    if let Some(array) = body.get("models").and_then(Value::as_array) {
-        for item in array {
-            match item {
-                Value::String(name) => push_model(&mut models, name, None, false, false),
-                Value::Object(map) => {
-                    let name = map
-                        .get("name")
-                        .or_else(|| map.get("modelName"))
-                        .or_else(|| map.get("model_name"))
-                        .or_else(|| map.get("id"))
-                        .and_then(Value::as_str);
-                    let display = map
-                        .get("displayName")
-                        .or_else(|| map.get("display_name"))
-                        .and_then(Value::as_str);
-                    let supports_thinking = map
-                        .get("supportsThinking")
-                        .or_else(|| map.get("supports_thinking"))
-                        .and_then(Value::as_bool)
-                        .unwrap_or(false);
-                    let supports_images = map
-                        .get("supportsImages")
-                        .or_else(|| map.get("supports_images"))
-                        .and_then(Value::as_bool)
-                        .unwrap_or(false);
-                    if let Some(name) = name {
-                        push_model(
-                            &mut models,
-                            name,
-                            display,
-                            supports_thinking,
-                            supports_images,
-                        );
-                    }
-                }
-                _ => {}
-            }
-        }
-    }
-    if let Some(names) = body.get("modelNames").or_else(|| body.get("model_names")) {
-        if let Some(array) = names.as_array() {
-            for item in array {
-                if let Some(name) = item.as_str() {
-                    push_model(&mut models, name, None, false, false);
-                } else if let Some(name) = item.get("name").and_then(Value::as_str) {
-                    push_model(&mut models, name, None, false, false);
-                }
-            }
-        }
-    }
-    if models.is_empty() {
-        return Err(protocol_error());
-    }
-    Ok(models)
 }
 
 fn push_model(
@@ -375,35 +613,57 @@ mod tests {
     }
 
     #[test]
-    fn parses_connect_json_models() {
+    fn parses_picker_models_and_filters_non_picker_entries() {
         let body = serde_json::json!({
             "models": [
-                {"name": "claude-4-sonnet", "displayName": "Claude 4 Sonnet", "supportsThinking": true, "supportsImages": true},
-                {"name": "gpt-5"}
+                {
+                    "name": "claude-4-sonnet",
+                    "clientDisplayName": "Claude Sonnet 4",
+                    "supportsThinking": true,
+                    "supportsImages": true,
+                    "variants": [
+                        {"legacySlug": "claude-4-sonnet"},
+                        {"legacySlug": "claude-4-sonnet-high"}
+                    ]
+                },
+                {"name": "hidden-model", "isHidden": true},
+                {"name": "chat-only", "isChatOnly": true},
+                {"name": "cmd-k-only", "onlySupportsCmdK": true},
+                {"name": "no-agent", "supportsAgent": false},
+                {"name": "claude-haiku-4-5", "variants": [{"legacySlug": "claude-haiku-4-5"}]}
             ]
         });
-        let models = parse_models_response(&body).unwrap();
-        assert_eq!(models.len(), 2);
-        assert_eq!(models[0].id, "claude-4-sonnet");
-        assert_eq!(models[0].display_name, "Claude 4 Sonnet");
+        let models = parse_picker_models(&body).unwrap();
+        assert_eq!(models.len(), 1);
+        assert_eq!(models[0].name, "claude-4-sonnet");
+        assert_eq!(models[0].display_name, "Claude Sonnet 4");
         assert!(models[0].supports_thinking);
         assert!(models[0].supports_images);
+        assert_eq!(models[0].variants.len(), 2);
+    }
+
+    #[test]
+    fn parses_usable_models_json_and_deduplicates() {
+        let body = serde_json::json!({
+            "models": [
+                {"modelId": "auto", "displayModelId": "default", "displayName": "Auto"},
+                {"modelId": "auto", "displayModelId": "default", "displayName": "Auto"},
+                {"modelId": "gpt-5"}
+            ]
+        });
+        let models = parse_usable_models_json(&body).unwrap();
+        assert_eq!(models.len(), 2);
+        assert_eq!(models[0].model_id, "auto");
+        assert_eq!(models[0].display_model_id.as_deref(), Some("default"));
+        assert_eq!(models[0].display_name, "Auto");
         assert_eq!(models[1].display_name, "gpt-5");
     }
 
     #[test]
-    fn parses_model_names_and_deduplicates() {
-        let body = serde_json::json!({"modelNames": ["auto", "auto", "gpt-5"]});
-        let models = parse_models_response(&body).unwrap();
-        assert_eq!(
-            models.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(),
-            vec!["auto", "gpt-5"]
-        );
-    }
-
-    #[test]
     fn empty_catalog_is_protocol_error() {
-        let error = parse_models_response(&serde_json::json!({"models": []})).unwrap_err();
+        let error = parse_picker_models(&serde_json::json!({"models": []})).unwrap_err();
+        assert_eq!(error.code, codes::UPSTREAM_PROTOCOL_ERROR);
+        let error = parse_usable_models_json(&serde_json::json!({"models": []})).unwrap_err();
         assert_eq!(error.code, codes::UPSTREAM_PROTOCOL_ERROR);
     }
 
@@ -417,15 +677,60 @@ mod tests {
     }
 
     #[test]
-    fn fetch_models_success_over_mock_http() {
-        let base = spawn_once(
-            "200 OK",
-            r#"{"models":[{"name":"auto","supportsThinking":true}]}"#,
-        );
-        let client = CursorClient::new(&base, &base);
+    fn fetch_models_intersects_picker_with_usable_models() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+        let address = listener.local_addr().unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        thread::spawn(move || {
+            for _ in 0..2 {
+                let Ok((mut stream, _)) = listener.accept() else {
+                    return;
+                };
+                let mut buffer = [0u8; 8192];
+                let read = stream.read(&mut buffer).unwrap_or(0);
+                let request = String::from_utf8_lossy(&buffer[..read]).to_string();
+                let _ = tx.send(request.clone());
+                let body: Vec<u8> = if request.contains("GetUsableModels") {
+                    br#"{"models":[{"modelId":"claude-4-sonnet","displayName":"Claude Sonnet 4"},{"modelId":"claude-4-sonnet-high","displayName":"Claude Sonnet 4 High"},{"modelId":"hidden-model","displayName":"Hidden"},{"modelId":"claude-haiku-4-5","displayName":"Old Haiku"}]}"#.to_vec()
+                } else {
+                    br#"{"models":[{"name":"claude-4-sonnet","clientDisplayName":"Claude Sonnet 4","supportsThinking":true,"supportsImages":true,"variants":[{"legacySlug":"claude-4-sonnet"},{"legacySlug":"claude-4-sonnet-high"},{"legacySlug":"claude-4-sonnet-low"}]},{"name":"hidden-model","clientDisplayName":"Hidden","isHidden":true,"variants":[{"legacySlug":"hidden-model"}]},{"name":"claude-haiku-4-5","clientDisplayName":"Old Haiku","variants":[{"legacySlug":"claude-haiku-4-5"}]}]}"#.to_vec()
+                };
+                let header = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = stream.write_all(header.as_bytes());
+                let _ = stream.write_all(&body);
+            }
+        });
+        let client = CursorClient::new(&format!("http://{address}"), "http://cursor.test");
         let models = client.fetch_models("fake-token").unwrap();
-        assert_eq!(models.len(), 1);
-        assert_eq!(models[0].id, "auto");
+        let ids: Vec<&str> = models.iter().map(|m| m.id.as_str()).collect();
+        assert_eq!(ids, vec!["claude-4-sonnet", "claude-4-sonnet-high"]);
+        assert_eq!(models[0].display_name, "Claude Sonnet 4");
+        assert!(models[0].supports_thinking);
+        assert!(models[0].supports_images);
+
+        let first = rx.recv().unwrap().to_ascii_lowercase();
+        let second = rx.recv().unwrap().to_ascii_lowercase();
+        let usable_request = if first.contains("getusablemodels") {
+            first.clone()
+        } else {
+            second.clone()
+        };
+        let picker_request = if first.contains("availablemodels") {
+            first
+        } else {
+            second
+        };
+        assert!(usable_request.contains("content-type: application/json"));
+        assert!(usable_request.contains("x-ghost-mode: true"));
+        assert!(usable_request.contains("x-cursor-client-version: cli-2026.10.14-941492e"));
+        assert!(usable_request.contains("x-cursor-timezone:"));
+        assert!(usable_request.contains("\r\n\r\n{}"));
+        assert!(picker_request.contains("content-type: application/json"));
+        assert!(picker_request.contains("donotusemarkdown"));
+        assert!(picker_request.contains("usemodelparameters"));
     }
 
     #[test]
