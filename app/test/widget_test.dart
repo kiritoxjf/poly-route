@@ -12,14 +12,16 @@ import 'package:polyroute/l10n/generated/app_localizations.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class _FakeCoreBridge implements CoreBridge {
-  _FakeCoreBridge({this.autoComplete = true});
+  _FakeCoreBridge({this.autoComplete = true, this.providerName = 'Cursor'});
 
   final bool autoComplete;
+  final String providerName;
   final List<StreamController<EchoEventView>> controllers = [];
   bool connected = false;
   int completeCalls = 0;
   int fetchCalls = 0;
   ModelView? defaultModel;
+  final Set<String> disabledModelIds = {};
   final List<String> sentTexts = [];
   final List<String> sentModelIds = [];
   final List<ConversationView> conversations = [];
@@ -34,9 +36,9 @@ class _FakeCoreBridge implements CoreBridge {
   @override
   HandshakeView handshake() {
     return const HandshakeView(
-      contractVersion: '1.0.0',
+      contractVersion: kCoreContractVersion,
       coreVersion: '0.1.0',
-      schemaVersion: 2,
+      schemaVersion: 3,
       capabilities: ['dev.echo', 'provider.subscription.cursor', 'chat.cursor'],
       initializedAtMs: 0,
     );
@@ -87,11 +89,11 @@ class _FakeCoreBridge implements CoreBridge {
   @override
   Future<List<ProviderView>> providerList() async {
     if (!connected) return const [];
-    return const [
+    return [
       ProviderView(
         id: providerId,
         kind: 'cursor',
-        name: 'Cursor',
+        name: providerName,
         hasAccount: true,
         accountStatus: 'connected',
         modelCount: 2,
@@ -128,11 +130,12 @@ class _FakeCoreBridge implements CoreBridge {
         supportsThinking: thinking,
         supportsImages: true,
         updatedAtMs: 2,
+        enabled: !disabledModelIds.contains(id),
       );
     }
 
     return [
-      model('claude-4-sonnet', 'Claude 4 Sonnet'),
+      model('claude-4-sonnet', 'Claude 4 Sonnet · Catalog suffix'),
       model(
         'claude-4-sonnet-thinking',
         'Claude 4 Sonnet Thinking',
@@ -155,6 +158,21 @@ class _FakeCoreBridge implements CoreBridge {
       model('gpt-5-high-fast', 'gpt-5 High Fast'),
       model('gpt-5-high-thinking', 'gpt-5 High Thinking', thinking: true),
     ];
+  }
+
+  @override
+  Future<List<ModelView>> modelsSetEnabled({
+    required String providerId,
+    required List<String> modelIds,
+    required bool enabled,
+  }) async {
+    if (enabled) {
+      disabledModelIds.removeAll(modelIds);
+    } else {
+      disabledModelIds.addAll(modelIds);
+      if (modelIds.contains(defaultModel?.modelId)) defaultModel = null;
+    }
+    return _models(providerId);
   }
 
   @override
@@ -311,7 +329,7 @@ void main() {
     await _openDiagnostics(tester, l10n);
 
     expect(find.text(l10n.m1SkeletonTitle), findsOneWidget);
-    expect(find.text('1.0.0'), findsOneWidget);
+    expect(find.text(kCoreContractVersion), findsOneWidget);
     expect(find.text('0.1.0'), findsOneWidget);
     expect(find.textContaining('dev.echo'), findsOneWidget);
   });
@@ -370,7 +388,7 @@ void main() {
     unawaited(bridge.controllers.single.close());
   });
 
-  testWidgets('adds Cursor subscription and fetches models end to end', (
+  testWidgets('connects Cursor and manages model availability end to end', (
     tester,
   ) async {
     final l10n = await AppLocalizations.delegate.load(const Locale('en'));
@@ -383,7 +401,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(l10n.providersEmptyTitle), findsOneWidget);
 
-    await tester.tap(find.text(l10n.providersAddAction));
+    final addProvider = find.byTooltip(l10n.providersAddAction);
+    expect(addProvider, findsOneWidget);
+    expect(
+      tester.getCenter(addProvider).dx,
+      greaterThan(tester.getCenter(find.text(l10n.providersTitle).first).dx),
+    );
+    await tester.tap(addProvider);
     await tester.pumpAndSettle();
     expect(find.text(l10n.providersExperimentalBody), findsOneWidget);
     await tester.tap(find.text(l10n.providersExperimentalContinue));
@@ -401,16 +425,113 @@ void main() {
     expect(bridge.connected, isTrue);
     expect(bridge.fetchCalls, 1);
     expect(find.text(l10n.providersConnected), findsOneWidget);
-    expect(find.textContaining('Claude 4 Sonnet'), findsOneWidget);
-    expect(find.textContaining('gpt-5'), findsOneWidget);
+    expect(addProvider, findsOneWidget);
+    final providerDetails = find.byKey(
+      const ValueKey('provider_details_prov-cursor'),
+    );
+    final providerHeader = find.descendant(
+      of: providerDetails,
+      matching: find.text(l10n.providersCursorName),
+    );
+    expect(find.text('Claude 4 Sonnet'), findsNothing);
+    await tester.tap(providerHeader);
+    await tester.pumpAndSettle();
+    expect(find.text('Claude 4 Sonnet'), findsOneWidget);
+    expect(find.text('gpt-5'), findsOneWidget);
     expect(find.text(l10n.providersModelsTitle(2)), findsOneWidget);
 
-    await tester.tap(
-      find.byKey(const ValueKey('model_chip_prov-cursor_gpt-5')),
+    final toggle = find.byKey(
+      const ValueKey('model_enabled_prov-cursor_gpt-5'),
     );
+    expect(tester.widget<CheckboxListTile>(toggle).value, isTrue);
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(toggle).value, isFalse);
+    expect(bridge.disabledModelIds, {
+      'gpt-5',
+      'gpt-5-low',
+      'gpt-5-medium',
+      'gpt-5-high',
+      'gpt-5-high-fast',
+      'gpt-5-high-thinking',
+    });
+    expect(bridge.defaultModel, isNull);
+
+    await tester.tap(find.text(l10n.providersRefreshModels).hitTestable());
+    await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(toggle).value, isFalse);
+    await tester.ensureVisible(providerHeader);
+    await tester.tap(providerHeader);
+    await tester.pumpAndSettle();
+    expect(toggle, findsNothing);
+    await tester.tap(providerHeader);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(toggle).value, isFalse);
+
+    await tester.tap(find.text(l10n.tabChat));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.chatNoDefaultModelTitle), findsOneWidget);
+    expect(find.text(l10n.chatGoProviders), findsNothing);
+    final selector = find.byKey(const ValueKey('chat_model_selector'));
+    await tester.tap(selector);
+    await tester.pumpAndSettle();
+    expect(find.text('gpt-5·Cursor'), findsNothing);
+    await tester.tap(find.text('Claude 4 Sonnet·Cursor').hitTestable());
+    await tester.pumpAndSettle();
+    expect(bridge.defaultModel?.modelId, 'claude-4-sonnet');
+
+    await tester.tap(find.text(l10n.tabProviders));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(toggle).value, isTrue);
+    expect(bridge.disabledModelIds, isEmpty);
+    expect(bridge.defaultModel?.modelId, 'claude-4-sonnet');
+
+    final claudeToggle = find.byKey(
+      const ValueKey('model_enabled_prov-cursor_claude-4-sonnet'),
+    );
+    await tester.ensureVisible(claudeToggle);
+    await tester.tap(claudeToggle);
+    await tester.pumpAndSettle();
+    expect(bridge.defaultModel, isNull);
+    await tester.tap(find.text(l10n.tabChat));
+    await tester.pumpAndSettle();
+    await tester.tap(selector);
+    await tester.pumpAndSettle();
+    expect(find.text('Claude 4 Sonnet·Cursor'), findsNothing);
+    await tester.tap(find.text('gpt-5·Cursor').hitTestable());
     await tester.pumpAndSettle();
     expect(bridge.defaultModel?.modelId, 'gpt-5');
-    expect(find.text(l10n.providersDefaultBadge), findsOneWidget);
+  });
+
+  testWidgets('shows provider names in the chat model selector', (
+    tester,
+  ) async {
+    final bridge = _FakeCoreBridge(providerName: 'Work Cursor')
+      ..connected = true
+      ..fetchCalls = 1;
+    await bridge.defaultModelSet(
+      providerId: _FakeCoreBridge.providerId,
+      modelId: 'claude-4-sonnet',
+    );
+    await tester.pumpWidget(_buildApp(bridge));
+    await tester.pumpAndSettle();
+
+    final selector = find.byKey(const ValueKey('chat_model_selector'));
+    expect(
+      find.text('Claude 4 Sonnet·Work Cursor').hitTestable(),
+      findsOneWidget,
+    );
+    await tester.tap(selector);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('gpt-5·Work Cursor').hitTestable());
+    await tester.pumpAndSettle();
+
+    expect(find.text('gpt-5·Work Cursor').hitTestable(), findsOneWidget);
+    expect(bridge.defaultModel?.modelId, 'gpt-5');
   });
 
   testWidgets('starts first conversation with the default model', (
@@ -479,7 +600,7 @@ void main() {
     expect(bridge.sentModelIds, ['claude-4-sonnet-high-thinking']);
   });
 
-  testWidgets('prompts to choose a default model before chatting', (
+  testWidgets('directs users to Providers when no models are available', (
     tester,
   ) async {
     final l10n = await AppLocalizations.delegate.load(const Locale('en'));
@@ -487,7 +608,7 @@ void main() {
     await tester.pumpWidget(_buildApp(bridge));
     await tester.pumpAndSettle();
 
-    expect(find.text(l10n.chatNoDefaultModelTitle), findsWidgets);
+    expect(find.text(l10n.chatNoEnabledModelsTitle), findsOneWidget);
     expect(find.text(l10n.chatGoProviders), findsOneWidget);
     await tester.tap(find.text(l10n.chatGoProviders));
     await tester.pumpAndSettle();

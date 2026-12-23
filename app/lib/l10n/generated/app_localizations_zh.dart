@@ -135,7 +135,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get providersEmptyTitle => '尚未接入供应商';
 
   @override
-  String get providersEmptyMessage => '添加 API 供应商或连接远程 Magpie 实例后即可开始路由请求。';
+  String get providersEmptyMessage => '点击右上角的 + 添加供应商。';
 
   @override
   String get providersAddAction => '添加供应商';
@@ -386,13 +386,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get providersCursorAccountLabel => 'Cursor 订阅';
 
   @override
-  String get providersDefaultBadge => '默认';
-
-  @override
-  String get providersSetDefaultHint => '点击模型设为默认';
-
-  @override
-  String get providersDefaultSet => '已设为默认模型';
+  String get providersModelAvailabilityHint =>
+      '勾选的模型可在对话中使用。修改会应用到该模型在当前列表中的所有变体。';
 
   @override
   String get chatSelectDefaultModel => '选择默认模型';
@@ -404,10 +399,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatNoDefaultModelTitle => '尚未选择默认模型';
 
   @override
-  String get chatNoDefaultModelMessage => '请先在供应商页连接订阅并选择一个默认模型。';
+  String get chatNoDefaultModelMessage => '从下方的模型列表中选择一个模型，即可开始对话。';
+
+  @override
+  String get chatNoEnabledModelsTitle => '没有可用模型';
+
+  @override
+  String get chatNoEnabledModelsMessage => '请在供应商页连接账号、获取模型并至少启用一个模型。';
 
   @override
   String get chatModelSelectorLabel => '模型';
+
+  @override
+  String chatModelWithProvider(String model, String provider) {
+    return '$model·$provider';
+  }
 
   @override
   String get chatPlaceholderModel => '尚未选择模型';

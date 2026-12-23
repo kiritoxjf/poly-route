@@ -601,6 +601,7 @@ pub struct ModelDto {
     pub supports_thinking: bool,
     pub supports_images: bool,
     pub updated_at_ms: i64,
+    pub enabled: Option<bool>,
 }
 
 /// Persisted conversation summary.
@@ -797,12 +798,13 @@ impl CoreEngine {
                 supports_thinking: model.supports_thinking,
                 supports_images: model.supports_images,
                 updated_at_ms: now,
+                enabled: true,
             })
             .collect();
         self.storage
             .replace_models(provider_id, &records, now)
             .map_err(CoreError::from)?;
-        Ok(records.iter().map(model_dto).collect())
+        self.list_models(provider_id)
     }
 
     fn list_models(&self, provider_id: &str) -> Result<Vec<ModelDto>, CoreError> {
@@ -811,6 +813,25 @@ impl CoreEngine {
             .list_models(provider_id)
             .map_err(CoreError::from)?;
         Ok(rows.iter().map(model_dto).collect())
+    }
+
+    fn set_models_enabled(
+        &mut self,
+        provider_id: &str,
+        model_ids: &[String],
+        enabled: bool,
+    ) -> Result<Vec<ModelDto>, CoreError> {
+        let updated = self
+            .storage
+            .set_models_enabled(provider_id, model_ids, enabled)
+            .map_err(CoreError::from)?;
+        if !updated {
+            return Err(CoreError::invalid_argument(
+                "model_ids",
+                "expected non-empty ids from the current catalog",
+            ));
+        }
+        self.list_models(provider_id)
     }
 
     fn get_default_model(&self) -> Result<Option<ModelDto>, CoreError> {
@@ -823,7 +844,19 @@ impl CoreEngine {
             .storage
             .find_model(&provider_id, &model_id)
             .map_err(CoreError::from)?;
-        Ok(model.as_ref().map(model_dto))
+        Ok(model.as_ref().filter(|model| model.enabled).map(model_dto))
+    }
+
+    fn require_enabled_model(
+        &self,
+        provider_id: &str,
+        model_id: &str,
+    ) -> Result<ModelRecord, CoreError> {
+        self.storage
+            .find_model(provider_id, model_id)
+            .map_err(CoreError::from)?
+            .filter(|model| model.enabled)
+            .ok_or_else(|| CoreError::invalid_argument("model_id", "model is unavailable"))
     }
 
     fn set_default_model(
@@ -831,11 +864,7 @@ impl CoreEngine {
         provider_id: &str,
         model_id: &str,
     ) -> Result<ModelDto, CoreError> {
-        let model = self
-            .storage
-            .find_model(provider_id, model_id)
-            .map_err(CoreError::from)?
-            .ok_or_else(|| CoreError::invalid_argument("model_id", "model not in catalog"))?;
+        let model = self.require_enabled_model(provider_id, model_id)?;
         let has_account = self
             .storage
             .list_accounts(Some(provider_id))
@@ -876,11 +905,7 @@ impl CoreEngine {
         if text.is_empty() {
             return Err(CoreError::invalid_argument("text", "must not be empty"));
         }
-        let model = self
-            .storage
-            .find_model(provider_id, model_id)
-            .map_err(CoreError::from)?
-            .ok_or_else(|| CoreError::invalid_argument("model_id", "model not in catalog"))?;
+        let model = self.require_enabled_model(provider_id, model_id)?;
         let account = self
             .storage
             .list_accounts(Some(provider_id))
@@ -992,6 +1017,7 @@ fn model_dto(row: &ModelRecord) -> ModelDto {
         supports_thinking: row.supports_thinking,
         supports_images: row.supports_images,
         updated_at_ms: row.updated_at_ms,
+        enabled: Some(row.enabled),
     }
 }
 
@@ -1044,6 +1070,19 @@ pub fn provider_fetch_models(provider_id: String) -> Result<Vec<ModelDto>, CoreE
 /// Lists the cached model catalog for a provider.
 pub fn model_list(provider_id: String) -> Result<Vec<ModelDto>, CoreErrorDto> {
     with_runtime(|runtime| runtime.engine_mut()?.list_models(&provider_id))
+}
+
+/// Updates availability for current catalog entries atomically.
+pub fn models_set_enabled(
+    provider_id: String,
+    model_ids: Vec<String>,
+    enabled: bool,
+) -> Result<Vec<ModelDto>, CoreErrorDto> {
+    with_runtime(|runtime| {
+        runtime
+            .engine_mut()?
+            .set_models_enabled(&provider_id, &model_ids, enabled)
+    })
 }
 
 /// Returns the persisted default model, if any.
@@ -1233,6 +1272,70 @@ mod tests {
                 .into_owned(),
             master_key: vec![5u8; 32],
         }
+    }
+
+    #[test]
+    fn disabled_model_cannot_be_selected_or_used_for_chat() {
+        let mut runtime = CoreRuntime::default();
+        let request = init(CONTRACT_VERSION);
+        let data_dir = request.data_dir.clone();
+        runtime.initialize(request).unwrap();
+        let engine = runtime.engine_mut().unwrap();
+        let provider = engine.storage.ensure_cursor_provider(1).unwrap();
+        engine
+            .storage
+            .upsert_account(&provider.id, "test", "fake-access", "fake-refresh", 1)
+            .unwrap();
+        let model_id = "test-model".to_string();
+        engine
+            .storage
+            .replace_models(
+                &provider.id,
+                &[ModelRecord {
+                    provider_id: provider.id.clone(),
+                    model_id: model_id.clone(),
+                    display_name: "Test model".into(),
+                    supports_thinking: false,
+                    supports_images: false,
+                    updated_at_ms: 1,
+                    enabled: true,
+                }],
+                1,
+            )
+            .unwrap();
+        engine.set_default_model(&provider.id, &model_id).unwrap();
+        let models = engine
+            .set_models_enabled(&provider.id, std::slice::from_ref(&model_id), false)
+            .unwrap();
+        assert_eq!(models[0].enabled, Some(false));
+        assert!(engine.get_default_model().unwrap().is_none());
+        assert_eq!(
+            engine
+                .set_default_model(&provider.id, &model_id)
+                .unwrap_err()
+                .code,
+            codes::VALIDATION_INVALID_ARGUMENT
+        );
+        let start = engine.start_chat(None, &provider.id, &model_id, "Hello");
+        assert_eq!(
+            start.err().unwrap().code,
+            codes::VALIDATION_INVALID_ARGUMENT
+        );
+        assert!(engine.list_conversations().unwrap().is_empty());
+
+        let models = engine
+            .set_models_enabled(&provider.id, std::slice::from_ref(&model_id), true)
+            .unwrap();
+        assert_eq!(models[0].enabled, Some(true));
+        assert_eq!(
+            engine
+                .set_default_model(&provider.id, &model_id)
+                .unwrap()
+                .enabled,
+            Some(true)
+        );
+        drop(runtime);
+        std::fs::remove_dir_all(data_dir).unwrap();
     }
 
     #[test]

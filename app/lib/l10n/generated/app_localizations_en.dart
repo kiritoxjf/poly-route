@@ -142,7 +142,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get providersEmptyMessage =>
-      'Add an API provider or connect a remote Magpie instance to start routing requests.';
+      'Use + in the top-right corner to add a provider.';
 
   @override
   String get providersAddAction => 'Add provider';
@@ -414,13 +414,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get providersCursorAccountLabel => 'Cursor subscription';
 
   @override
-  String get providersDefaultBadge => 'Default';
-
-  @override
-  String get providersSetDefaultHint => 'Tap a model to make it the default';
-
-  @override
-  String get providersDefaultSet => 'Default model updated';
+  String get providersModelAvailabilityHint =>
+      'Checked models are available in Chat. Changes apply to all listed variants of a model.';
 
   @override
   String get chatSelectDefaultModel => 'Select default model';
@@ -433,10 +428,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatNoDefaultModelMessage =>
-      'Connect a subscription and choose a default model on the Providers page first.';
+      'Choose a model from the list below to start chatting.';
+
+  @override
+  String get chatNoEnabledModelsTitle => 'No models available';
+
+  @override
+  String get chatNoEnabledModelsMessage =>
+      'Connect an account, fetch its models, and enable at least one on the Providers page.';
 
   @override
   String get chatModelSelectorLabel => 'Model';
+
+  @override
+  String chatModelWithProvider(String model, String provider) {
+    return '$model·$provider';
+  }
 
   @override
   String get chatPlaceholderModel => 'No model selected';

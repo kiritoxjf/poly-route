@@ -54,6 +54,13 @@ class _EmptyBridge implements CoreBridge {
       const [];
 
   @override
+  Future<List<ModelView>> modelsSetEnabled({
+    required String providerId,
+    required List<String> modelIds,
+    required bool enabled,
+  }) => throw UnimplementedError();
+
+  @override
   Future<ModelView?> defaultModelGet() async => null;
 
   @override
@@ -107,7 +114,7 @@ void main() {
 
     expect(find.byType(PolyRouteBottomNavBar), findsOneWidget);
     expect(find.byType(PolyRouteNavRail), findsNothing);
-    expect(find.text(l10n.chatNoDefaultModelTitle), findsOneWidget);
+    expect(find.text(l10n.chatNoEnabledModelsTitle), findsOneWidget);
 
     final nav = find.byType(PolyRouteBottomNavBar);
     for (final tab in [

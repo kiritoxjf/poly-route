@@ -7,7 +7,7 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `account_dto`, `append_assistant_message`, `cancel_auth`, `chat_message_dto`, `complete_cursor_auth`, `conversation_dto`, `engine_mut`, `fetch_cursor_models`, `get_default_model`, `handshake`, `initialize`, `list_accounts`, `list_chat_messages`, `list_conversations`, `list_models`, `list_providers`, `map_action`, `map_detail`, `map_field_error`, `model_dto`, `now_ms`, `run_guarded`, `runtime`, `sanitize_provider_error`, `set_default_model`, `set_lifecycle`, `start_chat`, `start_cursor_auth`, `with_runtime`
+// These functions are ignored because they are not marked as `pub`: `account_dto`, `append_assistant_message`, `cancel_auth`, `chat_message_dto`, `complete_cursor_auth`, `conversation_dto`, `engine_mut`, `fetch_cursor_models`, `get_default_model`, `handshake`, `initialize`, `list_accounts`, `list_chat_messages`, `list_conversations`, `list_models`, `list_providers`, `map_action`, `map_detail`, `map_field_error`, `model_dto`, `now_ms`, `require_enabled_model`, `run_guarded`, `runtime`, `sanitize_provider_error`, `set_default_model`, `set_lifecycle`, `set_models_enabled`, `start_chat`, `start_cursor_auth`, `with_runtime`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `ChatStart`, `CoreEngine`, `CoreRuntime`, `InitializedCore`, `PendingAuth`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`
 // These functions are ignored (category: IgnoreBecauseOwnerTyShouldIgnore): `default`
@@ -51,6 +51,17 @@ Future<List<ModelDto>> providerFetchModels({required String providerId}) =>
 /// Lists the cached model catalog for a provider.
 Future<List<ModelDto>> modelList({required String providerId}) =>
     RustLib.instance.api.crateApiModelList(providerId: providerId);
+
+/// Updates availability for current catalog entries atomically.
+Future<List<ModelDto>> modelsSetEnabled({
+  required String providerId,
+  required List<String> modelIds,
+  required bool enabled,
+}) => RustLib.instance.api.crateApiModelsSetEnabled(
+  providerId: providerId,
+  modelIds: modelIds,
+  enabled: enabled,
+);
 
 /// Returns the persisted default model, if any.
 Future<ModelDto?> defaultModelGet() =>
@@ -663,6 +674,7 @@ class ModelDto {
   final bool supportsThinking;
   final bool supportsImages;
   final PlatformInt64 updatedAtMs;
+  final bool? enabled;
 
   const ModelDto({
     required this.providerId,
@@ -671,6 +683,7 @@ class ModelDto {
     required this.supportsThinking,
     required this.supportsImages,
     required this.updatedAtMs,
+    this.enabled,
   });
 
   @override
@@ -680,7 +693,8 @@ class ModelDto {
       displayName.hashCode ^
       supportsThinking.hashCode ^
       supportsImages.hashCode ^
-      updatedAtMs.hashCode;
+      updatedAtMs.hashCode ^
+      enabled.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -692,7 +706,8 @@ class ModelDto {
           displayName == other.displayName &&
           supportsThinking == other.supportsThinking &&
           supportsImages == other.supportsImages &&
-          updatedAtMs == other.updatedAtMs;
+          updatedAtMs == other.updatedAtMs &&
+          enabled == other.enabled;
 }
 
 /// Provider summary exposed to Flutter. Never includes secret references.

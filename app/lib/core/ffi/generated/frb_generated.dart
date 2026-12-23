@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1507862738;
+  int get rustContentHash => 1599872145;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -115,6 +115,12 @@ abstract class RustLibApi extends BaseApi {
   Future<ErrorDetailsDto> crateApiErrorDetailsDtoDefault();
 
   Future<List<ModelDto>> crateApiModelList({required String providerId});
+
+  Future<List<ModelDto>> crateApiModelsSetEnabled({
+    required String providerId,
+    required List<String> modelIds,
+    required bool enabled,
+  });
 
   Future<List<ModelDto>> crateApiProviderFetchModels({
     required String providerId,
@@ -564,6 +570,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "model_list", argNames: ["providerId"]);
 
   @override
+  Future<List<ModelDto>> crateApiModelsSetEnabled({
+    required String providerId,
+    required List<String> modelIds,
+    required bool enabled,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(providerId, serializer);
+          sse_encode_list_String(modelIds, serializer);
+          sse_encode_bool(enabled, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 16,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_model_dto,
+          decodeErrorData: sse_decode_core_error_dto,
+        ),
+        constMeta: kCrateApiModelsSetEnabledConstMeta,
+        argValues: [providerId, modelIds, enabled],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiModelsSetEnabledConstMeta => const TaskConstMeta(
+    debugName: "models_set_enabled",
+    argNames: ["providerId", "modelIds", "enabled"],
+  );
+
+  @override
   Future<List<ModelDto>> crateApiProviderFetchModels({
     required String providerId,
   }) {
@@ -575,7 +617,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 16,
+            funcId: 17,
             port: port_,
           );
         },
@@ -605,7 +647,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 17,
+            funcId: 18,
             port: port_,
           );
         },
@@ -715,6 +757,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ActionTargetDto dco_decode_box_autoadd_action_target_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_action_target_dto(raw);
+  }
+
+  @protected
+  bool dco_decode_box_autoadd_bool(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as bool;
   }
 
   @protected
@@ -1037,8 +1085,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ModelDto dco_decode_model_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return ModelDto(
       providerId: dco_decode_String(arr[0]),
       modelId: dco_decode_String(arr[1]),
@@ -1046,6 +1094,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       supportsThinking: dco_decode_bool(arr[3]),
       supportsImages: dco_decode_bool(arr[4]),
       updatedAtMs: dco_decode_i_64(arr[5]),
+      enabled: dco_decode_opt_box_autoadd_bool(arr[6]),
     );
   }
 
@@ -1059,6 +1108,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ActionTargetDto? dco_decode_opt_box_autoadd_action_target_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_action_target_dto(raw);
+  }
+
+  @protected
+  bool? dco_decode_opt_box_autoadd_bool(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_bool(raw);
   }
 
   @protected
@@ -1240,6 +1295,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_action_target_dto(deserializer));
+  }
+
+  @protected
+  bool sse_decode_box_autoadd_bool(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_bool(deserializer));
   }
 
   @protected
@@ -1652,6 +1713,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_supportsThinking = sse_decode_bool(deserializer);
     var var_supportsImages = sse_decode_bool(deserializer);
     var var_updatedAtMs = sse_decode_i_64(deserializer);
+    var var_enabled = sse_decode_opt_box_autoadd_bool(deserializer);
     return ModelDto(
       providerId: var_providerId,
       modelId: var_modelId,
@@ -1659,6 +1721,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       supportsThinking: var_supportsThinking,
       supportsImages: var_supportsImages,
       updatedAtMs: var_updatedAtMs,
+      enabled: var_enabled,
     );
   }
 
@@ -1681,6 +1744,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_action_target_dto(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_bool(deserializer));
     } else {
       return null;
     }
@@ -1891,6 +1965,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_action_target_dto(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_bool(bool self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bool(self, serializer);
   }
 
   @protected
@@ -2253,6 +2333,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self.supportsThinking, serializer);
     sse_encode_bool(self.supportsImages, serializer);
     sse_encode_i_64(self.updatedAtMs, serializer);
+    sse_encode_opt_box_autoadd_bool(self.enabled, serializer);
   }
 
   @protected
@@ -2275,6 +2356,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_action_target_dto(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_bool(self, serializer);
     }
   }
 

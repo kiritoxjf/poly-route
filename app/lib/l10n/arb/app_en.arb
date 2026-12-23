@@ -161,7 +161,7 @@
   "@providersEmptyTitle": {
     "description": "Empty state title on the Providers page."
   },
-  "providersEmptyMessage": "Add an API provider or connect a remote Magpie instance to start routing requests.",
+  "providersEmptyMessage": "Use + in the top-right corner to add a provider.",
   "@providersEmptyMessage": {
     "description": "Empty state body explaining how to connect a provider."
   },
@@ -462,17 +462,9 @@
   "@providersCursorAccountLabel": {
     "description": "Cursor subscription"
   },
-  "providersDefaultBadge": "Default",
-  "@providersDefaultBadge": {
-    "description": "Default"
-  },
-  "providersSetDefaultHint": "Tap a model to make it the default",
-  "@providersSetDefaultHint": {
-    "description": "Tap a model to make it the default"
-  },
-  "providersDefaultSet": "Default model updated",
-  "@providersDefaultSet": {
-    "description": "Default model updated"
+  "providersModelAvailabilityHint": "Checked models are available in Chat. Changes apply to all listed variants of a model.",
+  "@providersModelAvailabilityHint": {
+    "description": "Explains the catalog availability checkboxes on the Providers page."
   },
   "chatSelectDefaultModel": "Select default model",
   "@chatSelectDefaultModel": {
@@ -486,13 +478,29 @@
   "@chatNoDefaultModelTitle": {
     "description": "No default model selected"
   },
-  "chatNoDefaultModelMessage": "Connect a subscription and choose a default model on the Providers page first.",
+  "chatNoDefaultModelMessage": "Choose a model from the list below to start chatting.",
   "@chatNoDefaultModelMessage": {
-    "description": "Connect a subscription and choose a default model on the Providers page first."
+    "description": "Shown when enabled models exist but none is selected."
+  },
+  "chatNoEnabledModelsTitle": "No models available",
+  "@chatNoEnabledModelsTitle": {
+    "description": "Chat empty state title when no models are available."
+  },
+  "chatNoEnabledModelsMessage": "Connect an account, fetch its models, and enable at least one on the Providers page.",
+  "@chatNoEnabledModelsMessage": {
+    "description": "How to make a model available in Chat."
   },
   "chatModelSelectorLabel": "Model",
   "@chatModelSelectorLabel": {
     "description": "Model"
+  },
+  "chatModelWithProvider": "{model}·{provider}",
+  "@chatModelWithProvider": {
+    "description": "Model and provider names in the chat model selector",
+    "placeholders": {
+      "model": {"type": "String"},
+      "provider": {"type": "String"}
+    }
   },
   "chatPlaceholderModel": "No model selected",
   "@chatPlaceholderModel": {

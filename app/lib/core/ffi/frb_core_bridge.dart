@@ -165,6 +165,24 @@ class FrbCoreBridge implements CoreBridge {
   }
 
   @override
+  Future<List<ModelView>> modelsSetEnabled({
+    required String providerId,
+    required List<String> modelIds,
+    required bool enabled,
+  }) async {
+    try {
+      final models = await rust.modelsSetEnabled(
+        providerId: providerId,
+        modelIds: modelIds,
+        enabled: enabled,
+      );
+      return List<ModelView>.unmodifiable(models.map(_mapModel));
+    } on rust.CoreErrorDto catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  @override
   Future<ModelView?> defaultModelGet() async {
     try {
       final dto = await rust.defaultModelGet();
@@ -297,6 +315,7 @@ ModelView _mapModel(rust.ModelDto dto) {
     displayName: dto.displayName,
     supportsThinking: dto.supportsThinking,
     supportsImages: dto.supportsImages,
+    enabled: dto.enabled ?? true,
     updatedAtMs: dto.updatedAtMs.toInt(),
   );
 }

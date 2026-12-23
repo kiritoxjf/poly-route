@@ -38,9 +38,10 @@ class ModelGroup {
 
   String get key => '$providerId::$baseId';
 
-  String get displayLabel => displayName == baseId || displayName.isEmpty
-      ? baseId
-      : '$displayName · $baseId';
+  String get displayLabel {
+    final name = displayName.isEmpty ? baseId : displayName;
+    return name.split('·').first.trim();
+  }
 
   List<ThinkingEffort> get availableEfforts {
     final efforts = <ThinkingEffort>{

@@ -332,7 +332,7 @@ abstract class AppLocalizations {
   /// Empty state body explaining how to connect a provider.
   ///
   /// In en, this message translates to:
-  /// **'Add an API provider or connect a remote Magpie instance to start routing requests.'**
+  /// **'Use + in the top-right corner to add a provider.'**
   String get providersEmptyMessage;
 
   /// Button that adds a provider.
@@ -821,23 +821,11 @@ abstract class AppLocalizations {
   /// **'Cursor subscription'**
   String get providersCursorAccountLabel;
 
-  /// Default
+  /// Explains the catalog availability checkboxes on the Providers page.
   ///
   /// In en, this message translates to:
-  /// **'Default'**
-  String get providersDefaultBadge;
-
-  /// Tap a model to make it the default
-  ///
-  /// In en, this message translates to:
-  /// **'Tap a model to make it the default'**
-  String get providersSetDefaultHint;
-
-  /// Default model updated
-  ///
-  /// In en, this message translates to:
-  /// **'Default model updated'**
-  String get providersDefaultSet;
+  /// **'Checked models are available in Chat. Changes apply to all listed variants of a model.'**
+  String get providersModelAvailabilityHint;
 
   /// Select default model
   ///
@@ -857,17 +845,35 @@ abstract class AppLocalizations {
   /// **'No default model selected'**
   String get chatNoDefaultModelTitle;
 
-  /// Connect a subscription and choose a default model on the Providers page first.
+  /// Shown when enabled models exist but none is selected.
   ///
   /// In en, this message translates to:
-  /// **'Connect a subscription and choose a default model on the Providers page first.'**
+  /// **'Choose a model from the list below to start chatting.'**
   String get chatNoDefaultModelMessage;
+
+  /// Chat empty state title when no models are available.
+  ///
+  /// In en, this message translates to:
+  /// **'No models available'**
+  String get chatNoEnabledModelsTitle;
+
+  /// How to make a model available in Chat.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect an account, fetch its models, and enable at least one on the Providers page.'**
+  String get chatNoEnabledModelsMessage;
 
   /// Model
   ///
   /// In en, this message translates to:
   /// **'Model'**
   String get chatModelSelectorLabel;
+
+  /// Model and provider names in the chat model selector
+  ///
+  /// In en, this message translates to:
+  /// **'{model}·{provider}'**
+  String chatModelWithProvider(String model, String provider);
 
   /// No model selected
   ///

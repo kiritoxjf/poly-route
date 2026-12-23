@@ -34,6 +34,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   ModelView? _defaultModel;
   ThinkingEffort? _thinkingEffort;
   List<ModelView> _models = const [];
+  Map<String, String> _providerNames = const {};
   List<_UiMessage> _messages = [];
   String? _conversationId;
   bool _sending = false;
@@ -63,13 +64,6 @@ class _ChatPageState extends ConsumerState<ChatPage> {
 
   Future<void> _load() async {
     try {
-      final defaultModel = await _bridge.defaultModelGet();
-      final models = <ModelView>[];
-      final providers = await _bridge.providerList();
-      for (final provider in providers) {
-        if (!provider.hasAccount) continue;
-        models.addAll(await _bridge.modelList(providerId: provider.id));
-      }
       final conversations = await _bridge.chatConversationList();
       String? conversationId;
       final messages = <_UiMessage>[];
@@ -82,22 +76,12 @@ class _ChatPageState extends ConsumerState<ChatPage> {
           rows.map((row) => _UiMessage(role: row.role, content: row.content)),
         );
       }
-      final defaultGroup = defaultModel == null
-          ? null
-          : groupForModel(models, defaultModel);
-      ThinkingEffort? thinkingEffort;
-      if (defaultGroup != null) {
-        thinkingEffort =
-            defaultGroup.variantForModelId(defaultModel!.modelId)?.effort ??
-            defaultGroup.defaultEffort;
-      }
+      if (!mounted) return;
+      await _loadModelCatalog();
       if (!mounted) return;
       setState(() {
         _loading = false;
         _loadError = null;
-        _defaultModel = defaultModel;
-        _thinkingEffort = thinkingEffort;
-        _models = models;
         _conversationId = conversationId;
         _messages = messages;
       });
@@ -106,6 +90,58 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       setState(() {
         _loading = false;
         _loadError = localizeCoreError(AppLocalizations.of(context), error);
+      });
+    }
+  }
+
+  Future<void> _loadModelCatalog() async {
+    final revision = ref.read(modelCatalogRevisionProvider);
+    final bridge = _bridge;
+    final providers = await bridge.providerList();
+    final models = <ModelView>[];
+    for (final provider in providers) {
+      if (!provider.hasAccount) continue;
+      final catalog = await bridge.modelList(providerId: provider.id);
+      models.addAll(catalog.where((model) => model.enabled));
+    }
+    final saved = await bridge.defaultModelGet();
+    if (!mounted || ref.read(modelCatalogRevisionProvider) != revision) return;
+
+    final defaultModel =
+        saved != null &&
+            models.any(
+              (model) =>
+                  model.providerId == saved.providerId &&
+                  model.modelId == saved.modelId,
+            )
+        ? saved
+        : null;
+    final group = defaultModel == null
+        ? null
+        : groupForModel(models, defaultModel);
+    final currentEffort = _thinkingEffort;
+    setState(() {
+      _models = models;
+      _providerNames = {
+        for (final provider in providers) provider.id: provider.name.trim(),
+      };
+      _defaultModel = defaultModel;
+      _thinkingEffort = group == null
+          ? null
+          : currentEffort != null && group.containsEffort(currentEffort)
+          ? currentEffort
+          : group.variantForModelId(defaultModel!.modelId)?.effort ??
+                group.defaultEffort;
+    });
+  }
+
+  Future<void> _refreshModelCatalog() async {
+    try {
+      await _loadModelCatalog();
+    } on CoreErrorView catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _sendError = localizeCoreError(AppLocalizations.of(context), error);
       });
     }
   }
@@ -120,12 +156,17 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       }
     }
     if (group == null) return;
+    final revision = ref.read(modelCatalogRevisionProvider);
     try {
       final selected = await _bridge.defaultModelSet(
         providerId: group.providerId,
         modelId: group.defaultVariant.model.modelId,
       );
       if (!mounted) return;
+      if (ref.read(modelCatalogRevisionProvider) != revision) {
+        await _refreshModelCatalog();
+        return;
+      }
       final selectedGroup = groupForModel(_models, selected);
       final currentEffort = _thinkingEffort;
       setState(() {
@@ -230,6 +271,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(modelCatalogRevisionProvider, (_, _) {
+      unawaited(_refreshModelCatalog());
+    });
     final l10n = AppLocalizations.of(context);
     final tokens = context.tokens;
     final colors = tokens.colors;
@@ -303,6 +347,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   Widget _buildEmpty(BuildContext context, AppLocalizations l10n) {
     final tokens = context.tokens;
     final hasDefault = _defaultModel != null;
+    final hasModels = _models.isNotEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -310,12 +355,16 @@ class _ChatPageState extends ConsumerState<ChatPage> {
           icon: LucideIcons300.messageSquare,
           title: hasDefault
               ? l10n.chatEmptyTitle
-              : l10n.chatNoDefaultModelTitle,
+              : hasModels
+              ? l10n.chatNoDefaultModelTitle
+              : l10n.chatNoEnabledModelsTitle,
           message: hasDefault
               ? l10n.chatEmptyMessage
-              : l10n.chatNoDefaultModelMessage,
+              : hasModels
+              ? l10n.chatNoDefaultModelMessage
+              : l10n.chatNoEnabledModelsMessage,
           actions: [
-            if (!hasDefault)
+            if (!hasModels)
               FilledButton.icon(
                 onPressed: () => context.go('/providers'),
                 icon: const Icon(LucideIcons.plug, size: 16),
@@ -377,25 +426,16 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     final theme = Theme.of(context);
     final tokens = context.tokens;
     final colors = tokens.colors;
-    final model = _defaultModel;
-    final rawModels = [..._models];
-    if (model != null &&
-        !rawModels.any(
-          (item) =>
-              item.providerId == model.providerId &&
-              item.modelId == model.modelId,
-        )) {
-      rawModels.insert(0, model);
+    final groups = groupModels(_models);
+    final selectedKey = _selectedGroup?.key;
+
+    String modelLabel(ModelGroup group) {
+      final provider = _providerNames[group.providerId];
+      return l10n.chatModelWithProvider(
+        group.displayLabel,
+        provider == null || provider.isEmpty ? group.providerId : provider,
+      );
     }
-    final groups = groupModels(rawModels);
-    final selectedGroup = model == null
-        ? null
-        : groups.firstWhere(
-            (group) => group.containsModel(model),
-            orElse: () => groupForModel([model], model),
-          );
-    final selectedKey = selectedGroup?.key;
-    final label = selectedGroup?.displayLabel ?? l10n.chatPlaceholderModel;
 
     return Container(
       padding: EdgeInsets.symmetric(horizontal: tokens.spacing.s12),
@@ -421,7 +461,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 dropdownColor: colors.surface2,
                 value: selectedKey,
                 hint: Text(
-                  label,
+                  l10n.chatPlaceholderModel,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: colors.inkSubtle,
@@ -433,7 +473,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                     DropdownMenuItem<String>(
                       value: group.key,
                       child: Text(
-                        group.displayLabel,
+                        modelLabel(group),
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: colors.ink,
@@ -442,7 +482,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                       ),
                     ),
                 ],
-                onChanged: _sending
+                onChanged: _sending || groups.isEmpty
                     ? null
                     : (value) {
                         if (value != null) unawaited(_selectModel(value));

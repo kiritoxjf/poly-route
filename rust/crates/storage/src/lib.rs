@@ -20,7 +20,7 @@ use thiserror::Error;
 use zeroize::Zeroize;
 
 /// Current schema version. Bump only by appending a migration.
-pub const SCHEMA_VERSION: u32 = 2;
+pub const SCHEMA_VERSION: u32 = 3;
 
 /// Storage failure mapped to a stable Core error at the FFI boundary.
 #[derive(Debug, Error)]
@@ -74,6 +74,7 @@ pub struct ModelRecord {
     pub supports_thinking: bool,
     pub supports_images: bool,
     pub updated_at_ms: i64,
+    pub enabled: bool,
 }
 
 /// Conversation row.
@@ -415,11 +416,55 @@ impl Storage {
         Ok(())
     }
 
+    /// Changes availability for the given catalog entries in a single transaction.
+    /// Keeps preferences separate from the remote catalog so refreshes cannot overwrite them.
+    pub fn set_models_enabled(
+        &mut self,
+        provider_id: &str,
+        model_ids: &[String],
+        enabled: bool,
+    ) -> Result<bool, StorageError> {
+        let tx = self.connection.transaction()?;
+        if model_ids.is_empty() {
+            return Ok(false);
+        }
+        for model_id in model_ids {
+            let exists: bool = tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM models WHERE provider_id = ?1 AND model_id = ?2)",
+                params![provider_id, model_id],
+                |row| row.get(0),
+            )?;
+            if !exists {
+                return Ok(false);
+            }
+            if enabled {
+                tx.execute(
+                    "DELETE FROM disabled_models WHERE provider_id = ?1 AND model_id = ?2",
+                    params![provider_id, model_id],
+                )?;
+            } else {
+                tx.execute(
+                    "INSERT INTO disabled_models (provider_id, model_id) VALUES (?1, ?2)
+                     ON CONFLICT(provider_id, model_id) DO NOTHING",
+                    params![provider_id, model_id],
+                )?;
+                tx.execute(
+                    "DELETE FROM settings WHERE key = 'default_model' AND value = ?1",
+                    params![format!("{provider_id}\n{model_id}")],
+                )?;
+            }
+        }
+        tx.commit()?;
+        Ok(true)
+    }
+
     /// Lists cached models for a provider.
     pub fn list_models(&self, provider_id: &str) -> Result<Vec<ModelRecord>, StorageError> {
         let mut statement = self.connection.prepare(
-            "SELECT provider_id, model_id, display_name, supports_thinking, supports_images,
-             updated_at_ms FROM models WHERE provider_id = ?1 ORDER BY model_id ASC",
+            "SELECT m.provider_id, m.model_id, m.display_name, m.supports_thinking,
+             m.supports_images, m.updated_at_ms, d.model_id IS NULL
+             FROM models m LEFT JOIN disabled_models d USING (provider_id, model_id)
+             WHERE m.provider_id = ?1 ORDER BY m.model_id ASC",
         )?;
         let rows = statement.query_map(params![provider_id], |row| {
             Ok(ModelRecord {
@@ -427,8 +472,9 @@ impl Storage {
                 model_id: row.get(1)?,
                 display_name: row.get(2)?,
                 supports_thinking: row.get::<_, i64>(3)? != 0,
-                supports_images: row.get::<_, i64>(4)? != 0,
+                supports_images: row.get(4)?,
                 updated_at_ms: row.get(5)?,
+                enabled: row.get(6)?,
             })
         })?;
         let mut models = Vec::new();
@@ -446,8 +492,10 @@ impl Storage {
     ) -> Result<Option<ModelRecord>, StorageError> {
         self.connection
             .query_row(
-                "SELECT provider_id, model_id, display_name, supports_thinking, supports_images,
-                 updated_at_ms FROM models WHERE provider_id = ?1 AND model_id = ?2",
+                "SELECT m.provider_id, m.model_id, m.display_name, m.supports_thinking,
+                 m.supports_images, m.updated_at_ms, d.model_id IS NULL
+                 FROM models m LEFT JOIN disabled_models d USING (provider_id, model_id)
+                 WHERE m.provider_id = ?1 AND m.model_id = ?2",
                 params![provider_id, model_id],
                 |row| {
                     Ok(ModelRecord {
@@ -455,8 +503,9 @@ impl Storage {
                         model_id: row.get(1)?,
                         display_name: row.get(2)?,
                         supports_thinking: row.get::<_, i64>(3)? != 0,
-                        supports_images: row.get::<_, i64>(4)? != 0,
+                        supports_images: row.get(4)?,
                         updated_at_ms: row.get(5)?,
+                        enabled: row.get(6)?,
                     })
                 },
             )
@@ -672,6 +721,18 @@ fn migrate(connection: &Connection) -> Result<(), StorageError> {
              COMMIT;",
         )?;
     }
+    if current < 3 {
+        connection.execute_batch(
+            "BEGIN;
+             CREATE TABLE disabled_models (
+               provider_id TEXT NOT NULL REFERENCES providers(id) ON DELETE CASCADE,
+               model_id TEXT NOT NULL,
+               PRIMARY KEY (provider_id, model_id)
+             );
+             PRAGMA user_version = 3;
+             COMMIT;",
+        )?;
+    }
     Ok(())
 }
 
@@ -700,10 +761,10 @@ mod tests {
     }
 
     #[test]
-    fn migration_opens_at_version_one_and_vault_round_trips() {
+    fn opens_latest_schema_and_vault_round_trips() {
         let dir = temp_dir("vault");
         let mut storage = Storage::open(&dir, &[7u8; 32]).expect("open");
-        assert_eq!(storage.schema_version().unwrap(), 2);
+        assert_eq!(storage.schema_version().unwrap(), SCHEMA_VERSION);
         let provider = storage.ensure_cursor_provider(10).expect("provider");
         assert_eq!(provider.kind, "cursor");
         let account = storage
@@ -758,6 +819,91 @@ mod tests {
         assert!(!text.contains("SECRET_ACCESS_TOKEN"));
         assert!(!text.contains("SECRET_REFRESH"));
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn model_availability_survives_catalog_refresh_and_reopen() {
+        let dir = temp_dir("model-availability");
+        let mut storage = Storage::open(&dir, &[3u8; 32]).unwrap();
+        let provider_id = storage.ensure_cursor_provider(1).unwrap().id;
+        let model = |id: &str| ModelRecord {
+            provider_id: provider_id.clone(),
+            model_id: id.into(),
+            display_name: id.into(),
+            supports_thinking: false,
+            supports_images: false,
+            updated_at_ms: 2,
+            enabled: true,
+        };
+        let ids = vec!["model-a".into(), "model-a-high".into()];
+        let catalog = [model("model-a"), model("model-a-high"), model("model-b")];
+        storage.replace_models(&provider_id, &catalog, 2).unwrap();
+        storage
+            .set_default_model(&provider_id, "model-a", 3)
+            .unwrap();
+
+        // Recreate a v2 database (v3 only adds the availability table).
+        storage
+            .connection
+            .execute_batch("DROP TABLE disabled_models; PRAGMA user_version = 2;")
+            .unwrap();
+        drop(storage);
+        let mut storage = Storage::open(&dir, &[3u8; 32]).unwrap();
+        assert_eq!(storage.schema_version().unwrap(), SCHEMA_VERSION);
+        assert!(storage
+            .list_models(&provider_id)
+            .unwrap()
+            .iter()
+            .all(|model| model.enabled));
+        assert_eq!(
+            storage.get_default_model().unwrap(),
+            Some((provider_id.clone(), "model-a".into()))
+        );
+
+        // A stale request must not partially disable models or clear selection.
+        let stale = ["model-a".into(), "missing".into()];
+        assert!(!storage
+            .set_models_enabled(&provider_id, &stale, false)
+            .unwrap());
+        assert!(
+            storage
+                .find_model(&provider_id, "model-a")
+                .unwrap()
+                .unwrap()
+                .enabled
+        );
+        assert!(storage.get_default_model().unwrap().is_some());
+
+        assert!(storage
+            .set_models_enabled(&provider_id, &ids, false)
+            .unwrap());
+        assert_eq!(storage.get_default_model().unwrap(), None);
+        storage
+            .replace_models(&provider_id, &catalog[2..], 4)
+            .unwrap();
+        storage.replace_models(&provider_id, &catalog, 5).unwrap();
+        drop(storage);
+
+        let mut storage = Storage::open(&dir, &[3u8; 32]).unwrap();
+        let catalog = storage.list_models(&provider_id).unwrap();
+        assert_eq!(
+            catalog
+                .iter()
+                .map(|model| model.enabled)
+                .collect::<Vec<_>>(),
+            [false, false, true]
+        );
+        assert!(storage
+            .set_models_enabled(&provider_id, &ids, true)
+            .unwrap());
+        assert!(storage
+            .list_models(&provider_id)
+            .unwrap()
+            .iter()
+            .all(|model| model.enabled));
+        assert_eq!(storage.get_default_model().unwrap(), None);
+        drop(storage);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

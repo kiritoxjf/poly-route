@@ -83,7 +83,21 @@ void main() {
         'claude-4-sonnet',
       );
       expect(group.containsModel(models[1]), isTrue);
-      expect(group.displayLabel, 'Claude Sonnet 4 · claude-4-sonnet');
+      expect(group.displayLabel, 'Claude Sonnet 4');
     },
   );
+
+  test('display labels use only the part before the first middle dot', () {
+    final model = _model('group/company-first', '公司优先 · 路由组 · 备用');
+    final group = groupModels([model]).single;
+
+    expect(group.displayLabel, '公司优先');
+    expect(group.defaultVariant.model.modelId, 'group/company-first');
+  });
+
+  test('display labels fall back to the base id when no name is available', () {
+    final group = groupModels([_model('claude-4-sonnet', '')]).single;
+
+    expect(group.displayLabel, 'claude-4-sonnet');
+  });
 }
