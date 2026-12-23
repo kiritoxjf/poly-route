@@ -342,7 +342,7 @@
   "@errorQuotaExceeded": {
     "description": "The subscription usage limit was reached."
   },
-  "errorPermissionUpstreamDenied": "The upstream service denied this request.",
+  "errorPermissionUpstreamDenied": "Your region, plan, or model permissions do not allow this request.",
   "@errorPermissionUpstreamDenied": {
     "description": "The upstream service denied this request."
   },

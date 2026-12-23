@@ -202,7 +202,7 @@ DetailKeyDto =
 | `auth.reauth_required` | auth | false | `reauth` | 上游返回 401，订阅登录失效；不自动删除账号 |
 | `auth.session_not_found` | auth | false | `reauth` | 临时授权会话不存在或已取消 |
 | `quota.exceeded` | quota | true | `wait` | 上游 429/订阅用量限制；`retry_after_ms` 可选 |
-| `permission.upstream_denied` | permission | false | — | 上游 403（区域/套餐/模型限制）；不暴露原始响应 |
+| `permission.upstream_denied` | permission | false | — | 上游 403（区域/套餐/模型限制）；不暴露原始响应；本地化提示地区/套餐/模型权限不允许 |
 | `network.unreachable` | network | true | `retry` | 无法连接上游或本地网络失败 |
 | `timeout.deadline_exceeded` | timeout | true | `retry` | 请求超时 |
 | `upstream.unavailable` | upstream | true | `retry` | 上游 5xx/临时不可用 |

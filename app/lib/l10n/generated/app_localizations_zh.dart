@@ -293,7 +293,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get errorQuotaExceeded => '已达到订阅用量限制。';
 
   @override
-  String get errorPermissionUpstreamDenied => '上游服务拒绝了该请求。';
+  String get errorPermissionUpstreamDenied => '当前地区、套餐或模型权限不允许使用该请求。';
 
   @override
   String get errorNetworkUnreachable => '无法连接到服务。';

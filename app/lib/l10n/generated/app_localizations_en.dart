@@ -316,7 +316,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorPermissionUpstreamDenied =>
-      'The upstream service denied this request.';
+      'Your region, plan, or model permissions do not allow this request.';
 
   @override
   String get errorNetworkUnreachable => 'Could not reach the service.';

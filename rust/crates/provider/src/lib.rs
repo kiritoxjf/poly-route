@@ -80,7 +80,7 @@ pub fn generate_uuid() -> String {
 pub fn login_url(login_base: &str, challenge: &str, uuid: &str) -> String {
     let base = login_base.trim_end_matches('/');
     format!(
-        "{base}/loginDeepControl?challenge={challenge}&uuid={uuid}&mode=login&redirectTarget=sand&supportsSelectedTeamLogin=true"
+        "{base}/loginDeepControl?challenge={challenge}&uuid={uuid}&mode=login&redirectTarget=cli"
     )
 }
 
@@ -610,6 +610,7 @@ mod tests {
         assert!(url.contains("challenge=chal"));
         assert!(url.contains("uuid=uuid-1"));
         assert!(url.contains("mode=login"));
+        assert!(url.contains("redirectTarget=cli"));
     }
 
     #[test]

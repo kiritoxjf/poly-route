@@ -9,14 +9,14 @@
 ## 已实现行为
 
 - **登录**：生成 PKCE S256 verifier/challenge 与随机 uuid；打开系统浏览器
-  `https://cursor.com/loginDeepControl?challenge=...&uuid=...&mode=login&redirectTarget=sand&supportsSelectedTeamLogin=true`；
+  `https://cursor.com/loginDeepControl?challenge=...&uuid=...&mode=login&redirectTarget=cli`；
   前端按 `auth_start` 返回的 `poll_interval_ms` 轮询 `auth_complete`（Core 内部请求 `GET https://api2.cursor.sh/auth/poll?uuid=...&verifier=...`），未完成返回可重试的 `auth.pending`。
 - **令牌**：成功响应包含 `accessToken`、`refreshToken`（`refreshToken` 允许为空），加密写入 SQLite 保险库；当前切片未实现自动刷新，401 统一映射 `auth.reauth_required`，不自动删除账号。
-- **模型目录**：与 CLI 模型选择器一致，先调用 `POST https://api2.cursor.sh/agent.v1.AgentService/GetUsableModels`（Connect JSON，body `{}`，Bearer 鉴权，`content-type: application/json`）取得当前订阅套餐/地区可用的原始变体 ID；再调用 `POST https://api2.cursor.sh/aiserver.v1.AiService/AvailableModels`（body `{"useModelParameters":true,"doNotUseMarkdown":true}`）作为模型选择器目录。两次请求均发送 `connect-protocol-version: 1`、`user-agent: connect-es/1.6.1`、`x-cursor-client-version: cli-2026.10.14-941492e`、`x-cursor-client-type: cli`、`x-ghost-mode: true` 与设备 IANA `x-cursor-timezone`，以便服务端按真实 CLI 身份决定返回内容。
+- **模型目录**：与 CLI 模型选择器一致，先调用 `POST https://api2.cursor.sh/agent.v1.AgentService/GetUsableModels`（Connect JSON，body `{}`，Bearer 鉴权，`content-type: application/json`）取得当前订阅套餐/地区可用的原始变体 ID；再调用 `POST https://api2.cursor.sh/aiserver.v1.AiService/AvailableModels`（body `{"useModelParameters":true,"doNotUseMarkdown":true}`）作为模型选择器目录。两次请求均发送 `connect-protocol-version: 1`、`user-agent: connect-es/1.6.1`、`x-cursor-client-version: cli-2026.10.14-941492e`、`x-cursor-client-type: cli`、`x-ghost-mode: true` 与设备 IANA `x-cursor-timezone`，以便服务端按真实 CLI 身份决定返回内容。登录必须使用 `redirectTarget=cli`（令牌 `signInSurface` 为 `agent_cli`）；实测使用 `redirectTarget=sand` 取得的令牌会返回包含 Claude/GPT 的完整目录，切换为 `cli` 重新登录后服务端只返回当前地区/套餐可用模型。
 - **模型筛选**：选择器目录跳过 `isHidden`、`isChatOnly`、`onlySupportsCmdK`、`supportsAgent=false` 的条目及 CLI 已知隐藏名称（`claude-4.5-haiku`、`claude-4.5-haiku-thinking`、`gemini-2.5-pro`、`gemini-2.5-flash`、`claude-haiku-4-5`）；每个模型的 `variants[].legacySlug` 再与 `GetUsableModels` 的 `modelId`/`displayModelId` 白名单求交集，仅输出交集内变体。不硬编码国家/地区模型屏蔽表，也不伪造地区；模型可用性由服务端按登录入口、账号、套餐与地区决定，地区/套餐/模型权限不可用时由聊天请求的 403 错误映射告知用户。
 - **响应解析**：`GetUsableModels` 解析 Connect JSON `models[]`（`modelId`/`displayModelId`/`displayName`）；`AvailableModels` 解析 `models[]`（`name`/`clientDisplayName`/`supportsThinking`/`supportsImages`/`variants[].legacySlug`），并去重；可用列表或选择器目录为空、非 JSON、非预期 protobuf content-type 或无法解析映射 `upstream.protocol_error`，不暴露响应体。
 - **状态码映射**：401 → `auth.reauth_required`；403 → `permission.upstream_denied`（含地区不可用；本地化提示当前地区/套餐/模型权限不允许，不展示上游原文）；429 → `quota.exceeded`（读取 `Retry-After`）；5xx → `upstream.unavailable`；超时 → `timeout.deadline_exceeded`；连接失败 → `network.unreachable`。
-- 已知风险：上游为私有接口，请求字段、响应格式或客户端版本头可能变化；当前仅保证登录与模型获取，不包含推理/聊天调用、配额查询或令牌刷新。
+- 默认离线测试使用本地 mock HTTP server 与固定解析夹具，不访问真实 Cursor。
 
 ## 测试与配置
 
