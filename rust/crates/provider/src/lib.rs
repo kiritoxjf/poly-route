@@ -11,6 +11,7 @@
 use std::time::Duration;
 
 use base64::Engine;
+use futures_util::StreamExt;
 use polyroute_core::{codes, CoreError};
 use rand::RngCore;
 use reqwest::blocking::Client;
@@ -24,7 +25,7 @@ pub const DEFAULT_API_BASE: &str = "https://api2.cursor.sh";
 /// Default Cursor web login host.
 pub const DEFAULT_LOGIN_BASE: &str = "https://cursor.com";
 /// Publicly observed CLI client version sent with Cursor requests.
-pub const CURSOR_CLIENT_VERSION: &str = "cli-2026.10.14-941492e";
+pub const CURSOR_CLIENT_VERSION: &str = "cli-2026.12.15-99da7c2";
 /// Models hidden from the CLI model picker by name.
 const PICKER_SKIP: &[&str] = &[
     "claude-4.5-haiku",
@@ -596,201 +597,278 @@ impl CursorClient {
         messages: &[ChatMessage],
         on_delta: &mut dyn FnMut(ChatDelta),
     ) -> Result<String, CoreError> {
-        let payload = encode_chat_request(model_id, conversation_id, messages);
-        let mut frame = Vec::with_capacity(payload.len() + 5);
-        frame.push(0);
-        frame.extend_from_slice(&(payload.len() as u32).to_be_bytes());
-        frame.extend_from_slice(&payload);
+        let frame = encode_chat_request(model_id, conversation_id, messages);
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .map_err(|_| protocol_error())?;
+        let full_text = runtime.block_on(async {
+            let (body_sender, body_receiver) = tokio::sync::mpsc::channel::<Vec<u8>>(8);
+            body_sender
+                .send(frame)
+                .await
+                .map_err(|_| protocol_error())?;
+            let body_stream =
+                futures_util::stream::unfold(body_receiver, |mut receiver| async move {
+                    receiver
+                        .recv()
+                        .await
+                        .map(|chunk| (Ok::<Vec<u8>, std::io::Error>(chunk), receiver))
+                });
+            let client = reqwest::Client::builder()
+                .timeout(Duration::from_secs(180))
+                .connect_timeout(Duration::from_secs(10))
+                .build()
+                .map_err(map_transport_error)?;
 
-        let url = format!(
-            "{}/aiserver.v1.ChatService/StreamUnifiedChatWithTools",
-            self.api_base
-        );
-        let request_id = generate_uuid();
-        let checksum = cursor_checksum(access_token);
-        let response = self
-            .http
-            .post(url)
-            .timeout(Duration::from_secs(180))
-            .bearer_auth(access_token)
-            .header("connect-accept-encoding", "gzip")
-            .header("connect-protocol-version", "1")
-            .header("content-type", "application/connect+proto")
-            .header("user-agent", "connect-es/1.6.1")
-            .header("x-amzn-trace-id", format!("Root={request_id}"))
-            .header("x-client-key", hex_sha256(access_token))
-            .header("x-cursor-checksum", checksum)
-            .header("x-cursor-client-version", CURSOR_CLIENT_VERSION)
-            .header("x-cursor-client-type", "cli")
-            .header("x-cursor-config-version", generate_uuid())
-            .header("x-cursor-timezone", &self.timezone)
-            .header("x-ghost-mode", "true")
-            .header("x-request-id", request_id)
-            .header("x-session-id", generate_uuid())
-            .body(frame)
-            .send()
-            .map_err(map_transport_error)?;
-
-        match response.status() {
-            StatusCode::OK => {}
-            StatusCode::UNAUTHORIZED => {
-                return Err(CoreError::from_code(codes::AUTH_REAUTH_REQUIRED))
-            }
-            StatusCode::FORBIDDEN => {
-                return Err(CoreError::from_code(codes::PERMISSION_UPSTREAM_DENIED))
-            }
-            StatusCode::TOO_MANY_REQUESTS => {
-                return Err(CoreError::from_code(codes::QUOTA_EXCEEDED))
-            }
-            StatusCode::BAD_REQUEST => return Err(protocol_error()),
-            status if status.is_server_error() => {
-                return Err(CoreError::from_code(codes::UPSTREAM_UNAVAILABLE))
-            }
-            _ => return Err(protocol_error()),
-        }
-
-        let mut reader = response;
-        let mut buffer: Vec<u8> = Vec::new();
-        let mut read_buf = [0u8; 8192];
-        let mut full_text = String::new();
-        loop {
-            let read = std::io::Read::read(&mut reader, &mut read_buf).map_err(map_io_error)?;
-            if read == 0 {
-                break;
-            }
-            buffer.extend_from_slice(&read_buf[..read]);
-            while buffer.len() >= 5 {
-                let flags = buffer[0];
-                let length =
-                    u32::from_be_bytes([buffer[1], buffer[2], buffer[3], buffer[4]]) as usize;
-                if buffer.len() < 5 + length {
-                    break;
-                }
-                let mut body = buffer[5..5 + length].to_vec();
-                buffer.drain(..5 + length);
-                if flags & 0x02 != 0 {
-                    check_trailer_error(&body)?;
-                    continue;
-                }
-                if flags & 0x01 != 0 {
-                    let mut decoder = flate2::read::GzDecoder::new(body.as_slice());
-                    let mut decompressed = Vec::new();
-                    std::io::Read::read_to_end(&mut decoder, &mut decompressed)
-                        .map_err(|_| protocol_error())?;
-                    body = decompressed;
-                }
-                for delta in decode_chat_payload(&body)? {
-                    match &delta {
-                        ChatDelta::Text(text) => full_text.push_str(text),
-                        ChatDelta::Thinking(_) => {}
+            let heartbeat_sender = body_sender.clone();
+            let heartbeat = tokio::spawn(async move {
+                let mut interval = tokio::time::interval(Duration::from_secs(5));
+                loop {
+                    interval.tick().await;
+                    if heartbeat_sender
+                        .send(vec![0, 0, 0, 0, 2, 0x3a, 0x00])
+                        .await
+                        .is_err()
+                    {
+                        break;
                     }
-                    on_delta(delta);
+                }
+            });
+
+            let url = format!("{}/agent.v1.AgentService/Run", self.api_base);
+            let request_id = generate_uuid();
+            let response = client
+                .post(url)
+                .bearer_auth(access_token)
+                .header("connect-accept-encoding", "gzip")
+                .header("connect-protocol-version", "1")
+                .header("content-type", "application/connect+proto")
+                .header("user-agent", "connect-es/1.6.1")
+                .header("x-cursor-client-version", CURSOR_CLIENT_VERSION)
+                .header("x-cursor-client-type", "cli")
+                .header("x-ghost-mode", "true")
+                .header("x-request-id", request_id)
+                .body(reqwest::Body::wrap_stream(body_stream))
+                .send()
+                .await
+                .map_err(map_transport_error)?;
+
+            match response.status() {
+                StatusCode::OK => {}
+                StatusCode::UNAUTHORIZED => {
+                    heartbeat.abort();
+                    return Err(CoreError::from_code(codes::AUTH_REAUTH_REQUIRED));
+                }
+                StatusCode::FORBIDDEN => {
+                    heartbeat.abort();
+                    return Err(CoreError::from_code(codes::PERMISSION_UPSTREAM_DENIED));
+                }
+                StatusCode::TOO_MANY_REQUESTS => {
+                    heartbeat.abort();
+                    return Err(CoreError::from_code(codes::QUOTA_EXCEEDED));
+                }
+                StatusCode::BAD_REQUEST => {
+                    heartbeat.abort();
+                    return Err(protocol_error());
+                }
+                status if status.is_server_error() => {
+                    heartbeat.abort();
+                    return Err(CoreError::from_code(codes::UPSTREAM_UNAVAILABLE));
+                }
+                _ => {
+                    heartbeat.abort();
+                    return Err(protocol_error());
                 }
             }
-        }
-        if full_text.is_empty() {
-            return Err(protocol_error());
-        }
+
+            let mut stream = response.bytes_stream();
+            let mut buffer: Vec<u8> = Vec::new();
+            let mut full_text = String::new();
+            let mut kv_blobs: std::collections::HashMap<Vec<u8>, Vec<u8>> =
+                std::collections::HashMap::new();
+            'stream: while let Some(chunk) = stream.next().await {
+                let bytes = chunk.map_err(map_transport_error)?;
+                buffer.extend_from_slice(&bytes);
+                while buffer.len() >= 5 {
+                    let flags = buffer[0];
+                    let length =
+                        u32::from_be_bytes([buffer[1], buffer[2], buffer[3], buffer[4]]) as usize;
+                    if buffer.len() < 5 + length {
+                        break;
+                    }
+                    let mut body = buffer[5..5 + length].to_vec();
+                    buffer.drain(..5 + length);
+                    if flags & 0x02 != 0 {
+                        check_trailer_error(&body)?;
+                        continue;
+                    }
+                    if flags & 0x01 != 0 {
+                        let mut decoder = flate2::read::GzDecoder::new(body.as_slice());
+                        let mut decompressed = Vec::new();
+                        std::io::Read::read_to_end(&mut decoder, &mut decompressed)
+                            .map_err(|_| protocol_error())?;
+                        body = decompressed;
+                    }
+                    let decoded = decode_chat_payload(&body)?;
+                    if decoded.respond_request_context {
+                        body_sender
+                            .send(request_context_response_frame())
+                            .await
+                            .map_err(|_| protocol_error())?;
+                    }
+                    for request in &decoded.kv_requests {
+                        if let KvRequest::Set {
+                            blob_id, blob_data, ..
+                        } = request
+                        {
+                            kv_blobs.insert(blob_id.clone(), blob_data.clone());
+                        }
+                        let response_frame = kv_response_frame(request, &kv_blobs);
+                        body_sender
+                            .send(response_frame)
+                            .await
+                            .map_err(|_| protocol_error())?;
+                    }
+                    for delta in decoded.deltas {
+                        match &delta {
+                            ChatDelta::Text(text) => full_text.push_str(text),
+                            ChatDelta::Thinking(_) => {}
+                        }
+                        on_delta(delta);
+                    }
+                    if decoded.turn_ended {
+                        break 'stream;
+                    }
+                }
+            }
+            heartbeat.abort();
+            if full_text.is_empty() {
+                return Err(protocol_error());
+            }
+            Ok(full_text)
+        })?;
         Ok(full_text)
     }
 }
 
-fn map_io_error(error: std::io::Error) -> CoreError {
-    if error.kind() == std::io::ErrorKind::TimedOut {
-        CoreError::from_code(codes::TIMEOUT_DEADLINE_EXCEEDED)
-    } else {
-        CoreError::from_code(codes::NETWORK_UNREACHABLE)
-    }
-}
-
 fn check_trailer_error(payload: &[u8]) -> Result<(), CoreError> {
-    let text = String::from_utf8_lossy(payload);
-    if text.trim().is_empty() {
-        return Ok(());
+    let Ok(trailer) = serde_json::from_slice::<Value>(payload) else {
+        return Err(protocol_error());
+    };
+    let Some(error) = trailer.get("error") else {
+        return Err(protocol_error());
+    };
+    let code = error
+        .get("code")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let message = error
+        .get("message")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let debug = error
+        .get("details")
+        .and_then(Value::as_array)
+        .and_then(|details| details.iter().find_map(|detail| detail.get("debug")));
+    let debug_error = debug
+        .and_then(|value| value.get("error"))
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let debug_details = debug.and_then(|value| value.get("details"));
+    let title = debug_details
+        .and_then(|details| details.get("title"))
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let detail = debug_details
+        .and_then(|details| details.get("detail"))
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let context = format!("{message}\n{debug_error}\n{title}\n{detail}").to_ascii_lowercase();
+    if context.contains("update required")
+        || context.contains("no longer supported")
+        || context.contains("update to the latest version")
+    {
+        return Err(CoreError::from_code(codes::UPSTREAM_CLIENT_OUTDATED));
     }
-    let lower = text.to_ascii_lowercase();
-    if lower.contains("unauthenticated") || lower.contains("unauthorized") {
+    if code == "unauthenticated" {
         return Err(CoreError::from_code(codes::AUTH_REAUTH_REQUIRED));
     }
-    if lower.contains("resource_exhausted") || lower.contains("rate limit") {
+    if code == "resource_exhausted" || code == "rate_limited" {
         return Err(CoreError::from_code(codes::QUOTA_EXCEEDED));
     }
-    if lower.contains("permission") || lower.contains("region") {
+    if code == "permission_denied" {
         return Err(CoreError::from_code(codes::PERMISSION_UPSTREAM_DENIED));
     }
     Err(protocol_error())
 }
 
 fn encode_chat_request(model_id: &str, conversation_id: &str, messages: &[ChatMessage]) -> Vec<u8> {
-    let mut request = Vec::new();
-    let mut ids = Vec::new();
-    for message in messages {
-        let message_id = generate_uuid();
-        let role: u64 = if message.role == "assistant" { 2 } else { 1 };
-        let mut encoded = Vec::new();
-        pb_string(&mut encoded, 1, &message.content);
-        pb_varint(&mut encoded, 2, role);
-        pb_string(&mut encoded, 13, &message_id);
-        pb_message(&mut request, 1, &encoded);
-        let mut id_entry = Vec::new();
-        pb_string(&mut id_entry, 1, &message_id);
-        pb_varint(&mut id_entry, 3, role);
-        ids.push(id_entry);
-    }
-    pb_varint(&mut request, 2, 1);
-    let mut instruction = Vec::new();
-    pb_string(&mut instruction, 1, "");
-    pb_message(&mut request, 3, &instruction);
-    pb_varint(&mut request, 4, 1);
-    let mut model = Vec::new();
-    pb_string(&mut model, 1, model_id);
-    pb_bytes(&mut model, 4, &[]);
-    pb_message(&mut request, 5, &model);
-    pb_string(&mut request, 8, "");
-    pb_varint(&mut request, 13, 1);
-    let mut setting = Vec::new();
-    pb_string(&mut setting, 1, "cursor\\aisettings");
-    pb_string(&mut setting, 3, "");
-    let mut unknown6 = Vec::new();
-    pb_bytes(&mut unknown6, 1, &[]);
-    pb_bytes(&mut unknown6, 2, &[]);
-    pb_message(&mut setting, 6, &unknown6);
-    pb_varint(&mut setting, 8, 1);
-    pb_varint(&mut setting, 9, 1);
-    pb_message(&mut request, 15, &setting);
-    pb_varint(&mut request, 19, 1);
-    pb_string(&mut request, 23, conversation_id);
-    let mut metadata = Vec::new();
-    pb_string(&mut metadata, 1, std::env::consts::OS);
-    pb_string(&mut metadata, 2, std::env::consts::ARCH);
-    pb_string(&mut metadata, 3, "polyroute");
-    pb_string(&mut metadata, 4, "polyroute");
-    pb_string(&mut metadata, 5, &now_iso8601());
-    pb_message(&mut request, 26, &metadata);
-    pb_varint(&mut request, 27, 0);
-    for id_entry in ids {
-        pb_message(&mut request, 30, &id_entry);
-    }
-    pb_varint(&mut request, 35, 0);
-    pb_varint(&mut request, 38, 0);
-    pb_varint(&mut request, 46, 1);
-    pb_string(&mut request, 47, "");
-    pb_varint(&mut request, 48, 0);
-    pb_varint(&mut request, 49, 0);
-    pb_varint(&mut request, 51, 0);
-    pb_varint(&mut request, 53, 1);
-    pb_string(&mut request, 54, "Ask");
-    let mut wrapper = Vec::new();
-    pb_message(&mut wrapper, 1, &request);
-    wrapper
+    let latest = messages
+        .iter()
+        .rev()
+        .find(|message| message.role == "user")
+        .map(|message| message.content.as_str())
+        .unwrap_or("");
+    let message_id = generate_uuid();
+
+    let mut user_message = Vec::new();
+    pb_string(&mut user_message, 1, latest);
+    pb_string(&mut user_message, 2, &message_id);
+    pb_bytes(&mut user_message, 3, &[]);
+    // AgentMode::ASK keeps plain chat responses free of workspace tools.
+    pb_varint(&mut user_message, 4, 2);
+
+    let mut user_action = Vec::new();
+    pb_message(&mut user_action, 1, &user_message);
+
+    let mut action = Vec::new();
+    pb_message(&mut action, 1, &user_action);
+
+    let mut requested_model = Vec::new();
+    pb_string(&mut requested_model, 1, model_id);
+
+    let mut model_details = Vec::new();
+    pb_string(&mut model_details, 1, model_id);
+    pb_varint(&mut model_details, 7, 0);
+
+    let mut run_request = Vec::new();
+    let cursor_conversation_id = cursor_uuid(conversation_id);
+    pb_bytes(&mut run_request, 1, &[]);
+    pb_message(&mut run_request, 2, &action);
+    pb_bytes(&mut run_request, 4, &[]);
+    pb_string(&mut run_request, 5, &cursor_conversation_id);
+    pb_message(&mut run_request, 9, &requested_model);
+    pb_varint(&mut run_request, 12, 0);
+    pb_message(&mut run_request, 15, &model_details);
+    pb_string(&mut run_request, 16, &cursor_conversation_id);
+    pb_string(&mut run_request, 25, &generate_uuid());
+    pb_varint(&mut run_request, 34, 0);
+
+    let mut client_message = Vec::new();
+    pb_message(&mut client_message, 1, &run_request);
+
+    let mut frame = Vec::with_capacity(client_message.len() + 5);
+    frame.push(0);
+    frame.extend_from_slice(&(client_message.len() as u32).to_be_bytes());
+    frame.extend_from_slice(&client_message);
+    frame
 }
 
-fn now_iso8601() -> String {
-    let seconds = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|value| value.as_secs())
-        .unwrap_or(0);
-    format!("{seconds}")
+fn cursor_uuid(value: &str) -> String {
+    if value.len() == 32 && value.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        format!(
+            "{}-{}-{}-{}-{}",
+            &value[0..8],
+            &value[8..12],
+            &value[12..16],
+            &value[16..20],
+            &value[20..32]
+        )
+    } else {
+        value.to_string()
+    }
 }
 
 fn pb_key(out: &mut Vec<u8>, field: u32, wire: u8) {
@@ -839,8 +917,88 @@ fn decode_varint(data: &[u8], pos: &mut usize) -> Option<u64> {
     None
 }
 
-fn decode_chat_payload(payload: &[u8]) -> Result<Vec<ChatDelta>, CoreError> {
-    let mut deltas = Vec::new();
+#[derive(Default)]
+struct DecodedAgentPayload {
+    deltas: Vec<ChatDelta>,
+    respond_request_context: bool,
+    kv_requests: Vec<KvRequest>,
+    turn_ended: bool,
+}
+
+enum KvRequest {
+    Get {
+        id: u64,
+        blob_id: Vec<u8>,
+    },
+    Set {
+        id: u64,
+        blob_id: Vec<u8>,
+        blob_data: Vec<u8>,
+    },
+}
+
+fn connect_frame(mut client_message: Vec<u8>) -> Vec<u8> {
+    let mut frame = Vec::with_capacity(client_message.len() + 5);
+    frame.push(0);
+    frame.extend_from_slice(&(client_message.len() as u32).to_be_bytes());
+    frame.append(&mut client_message);
+    frame
+}
+
+fn request_context_response_frame() -> Vec<u8> {
+    let mut success = Vec::new();
+    pb_bytes(&mut success, 1, &[]);
+    let mut result = Vec::new();
+    pb_message(&mut result, 1, &success);
+    let mut exec_client_message = Vec::new();
+    pb_message(&mut exec_client_message, 10, &result);
+    let mut client_message = Vec::new();
+    pb_message(&mut client_message, 2, &exec_client_message);
+    connect_frame(client_message)
+}
+
+fn kv_response_frame(
+    request: &KvRequest,
+    blobs: &std::collections::HashMap<Vec<u8>, Vec<u8>>,
+) -> Vec<u8> {
+    let (id, blob_id, set_data) = match request {
+        KvRequest::Get { id, blob_id } => (*id, blob_id, None),
+        KvRequest::Set {
+            id,
+            blob_id,
+            blob_data,
+        } => (*id, blob_id, Some(blob_data)),
+    };
+    let mut kv_client_message = Vec::new();
+    pb_varint(&mut kv_client_message, 1, id);
+    if set_data.is_some() {
+        pb_message(&mut kv_client_message, 3, &[]);
+    } else if let Some(blob_data) = blobs.get(blob_id) {
+        let mut result = Vec::new();
+        pb_bytes(&mut result, 1, blob_data);
+        pb_message(&mut kv_client_message, 2, &result);
+    } else {
+        let mut error = Vec::new();
+        pb_string(&mut error, 1, "blob not available");
+        let mut result = Vec::new();
+        pb_message(&mut result, 2, &error);
+        pb_message(&mut kv_client_message, 2, &result);
+    }
+    let mut client_message = Vec::new();
+    pb_message(&mut client_message, 3, &kv_client_message);
+    connect_frame(client_message)
+}
+
+fn decode_chat_payload(payload: &[u8]) -> Result<DecodedAgentPayload, CoreError> {
+    let mut decoded = DecodedAgentPayload::default();
+    decode_agent_message(payload, &mut decoded)?;
+    Ok(decoded)
+}
+
+fn decode_agent_message(
+    payload: &[u8],
+    decoded: &mut DecodedAgentPayload,
+) -> Result<(), CoreError> {
     let mut pos = 0usize;
     while pos < payload.len() {
         let key = decode_varint(payload, &mut pos).ok_or_else(protocol_error)?;
@@ -864,18 +1022,12 @@ fn decode_chat_payload(payload: &[u8]) -> Result<Vec<ChatDelta>, CoreError> {
                 }
                 let sub = &payload[pos..end];
                 pos = end;
-                if field == 2 {
-                    if let Some(text) = decode_nested_string(sub, 1)? {
-                        if !text.is_empty() {
-                            deltas.push(ChatDelta::Text(text));
-                        }
-                    }
-                } else if field == 25 {
-                    if let Some(text) = decode_nested_string(sub, 1)? {
-                        if !text.is_empty() {
-                            deltas.push(ChatDelta::Thinking(text));
-                        }
-                    }
+                if field == 1 {
+                    decode_interaction_update(sub, decoded)?;
+                } else if field == 2 && contains_field(sub, 10)? {
+                    decoded.respond_request_context = true;
+                } else if field == 4 {
+                    decode_kv_server_message(sub, decoded)?;
                 }
             }
             5 => {
@@ -887,7 +1039,204 @@ fn decode_chat_payload(payload: &[u8]) -> Result<Vec<ChatDelta>, CoreError> {
             _ => return Err(protocol_error()),
         }
     }
-    Ok(deltas)
+    Ok(())
+}
+
+fn parse_bytes_field(payload: &[u8], wanted: u32) -> Result<Option<Vec<u8>>, CoreError> {
+    let mut pos = 0usize;
+    while pos < payload.len() {
+        let key = decode_varint(payload, &mut pos).ok_or_else(protocol_error)?;
+        let field = (key >> 3) as u32;
+        let wire = (key & 7) as u8;
+        match wire {
+            0 => {
+                decode_varint(payload, &mut pos).ok_or_else(protocol_error)?;
+            }
+            1 => {
+                pos = pos.checked_add(8).ok_or_else(protocol_error)?;
+                if pos > payload.len() {
+                    return Err(protocol_error());
+                }
+            }
+            2 => {
+                let len = decode_varint(payload, &mut pos).ok_or_else(protocol_error)? as usize;
+                let end = pos.checked_add(len).ok_or_else(protocol_error)?;
+                if end > payload.len() {
+                    return Err(protocol_error());
+                }
+                let sub = &payload[pos..end];
+                pos = end;
+                if field == wanted {
+                    return Ok(Some(sub.to_vec()));
+                }
+            }
+            5 => {
+                pos = pos.checked_add(4).ok_or_else(protocol_error)?;
+                if pos > payload.len() {
+                    return Err(protocol_error());
+                }
+            }
+            _ => return Err(protocol_error()),
+        }
+    }
+    Ok(None)
+}
+
+fn decode_kv_server_message(
+    payload: &[u8],
+    decoded: &mut DecodedAgentPayload,
+) -> Result<(), CoreError> {
+    let mut pos = 0usize;
+    let mut id = 0u64;
+    let mut get_blob_id: Option<Vec<u8>> = None;
+    let mut set_blob: Option<(Vec<u8>, Vec<u8>)> = None;
+    while pos < payload.len() {
+        let key = decode_varint(payload, &mut pos).ok_or_else(protocol_error)?;
+        let field = (key >> 3) as u32;
+        let wire = (key & 7) as u8;
+        match wire {
+            0 => {
+                let value = decode_varint(payload, &mut pos).ok_or_else(protocol_error)?;
+                if field == 1 {
+                    id = value;
+                }
+            }
+            1 => {
+                pos = pos.checked_add(8).ok_or_else(protocol_error)?;
+                if pos > payload.len() {
+                    return Err(protocol_error());
+                }
+            }
+            2 => {
+                let len = decode_varint(payload, &mut pos).ok_or_else(protocol_error)? as usize;
+                let end = pos.checked_add(len).ok_or_else(protocol_error)?;
+                if end > payload.len() {
+                    return Err(protocol_error());
+                }
+                let sub = &payload[pos..end];
+                pos = end;
+                if field == 2 {
+                    get_blob_id = parse_bytes_field(sub, 1)?;
+                } else if field == 3 {
+                    set_blob = Some((
+                        parse_bytes_field(sub, 1)?.unwrap_or_default(),
+                        parse_bytes_field(sub, 2)?.unwrap_or_default(),
+                    ));
+                }
+            }
+            5 => {
+                pos = pos.checked_add(4).ok_or_else(protocol_error)?;
+                if pos > payload.len() {
+                    return Err(protocol_error());
+                }
+            }
+            _ => return Err(protocol_error()),
+        }
+    }
+    if let Some(blob_id) = get_blob_id {
+        decoded.kv_requests.push(KvRequest::Get { id, blob_id });
+    } else if let Some((blob_id, blob_data)) = set_blob {
+        decoded.kv_requests.push(KvRequest::Set {
+            id,
+            blob_id,
+            blob_data,
+        });
+    }
+    Ok(())
+}
+
+fn contains_field(payload: &[u8], wanted: u32) -> Result<bool, CoreError> {
+    let mut pos = 0usize;
+    while pos < payload.len() {
+        let key = decode_varint(payload, &mut pos).ok_or_else(protocol_error)?;
+        let field = (key >> 3) as u32;
+        let wire = (key & 7) as u8;
+        match wire {
+            0 => {
+                decode_varint(payload, &mut pos).ok_or_else(protocol_error)?;
+            }
+            1 => {
+                pos = pos.checked_add(8).ok_or_else(protocol_error)?;
+                if pos > payload.len() {
+                    return Err(protocol_error());
+                }
+            }
+            2 => {
+                let len = decode_varint(payload, &mut pos).ok_or_else(protocol_error)? as usize;
+                let end = pos.checked_add(len).ok_or_else(protocol_error)?;
+                if end > payload.len() {
+                    return Err(protocol_error());
+                }
+                pos = end;
+                if field == wanted {
+                    return Ok(true);
+                }
+            }
+            5 => {
+                pos = pos.checked_add(4).ok_or_else(protocol_error)?;
+                if pos > payload.len() {
+                    return Err(protocol_error());
+                }
+            }
+            _ => return Err(protocol_error()),
+        }
+    }
+    Ok(false)
+}
+
+fn decode_interaction_update(
+    payload: &[u8],
+    decoded: &mut DecodedAgentPayload,
+) -> Result<(), CoreError> {
+    let mut pos = 0usize;
+    while pos < payload.len() {
+        let key = decode_varint(payload, &mut pos).ok_or_else(protocol_error)?;
+        let field = (key >> 3) as u32;
+        let wire = (key & 7) as u8;
+        match wire {
+            0 => {
+                decode_varint(payload, &mut pos).ok_or_else(protocol_error)?;
+            }
+            1 => {
+                pos = pos.checked_add(8).ok_or_else(protocol_error)?;
+                if pos > payload.len() {
+                    return Err(protocol_error());
+                }
+            }
+            2 => {
+                let len = decode_varint(payload, &mut pos).ok_or_else(protocol_error)? as usize;
+                let end = pos.checked_add(len).ok_or_else(protocol_error)?;
+                if end > payload.len() {
+                    return Err(protocol_error());
+                }
+                let sub = &payload[pos..end];
+                pos = end;
+                if field == 1 {
+                    if let Some(text) = decode_nested_string(sub, 1)? {
+                        if !text.is_empty() {
+                            decoded.deltas.push(ChatDelta::Text(text));
+                        }
+                    }
+                } else if field == 4 {
+                    if let Some(text) = decode_nested_string(sub, 1)? {
+                        if !text.is_empty() {
+                            decoded.deltas.push(ChatDelta::Thinking(text));
+                        }
+                    }
+                } else if field == 14 {
+                    decoded.turn_ended = true;
+                }
+            }
+            5 => {
+                pos = pos.checked_add(4).ok_or_else(protocol_error)?;
+                if pos > payload.len() {
+                    return Err(protocol_error());
+                }
+            }
+            _ => return Err(protocol_error()),
+        }
+    }
+    Ok(())
 }
 
 fn decode_nested_string(data: &[u8], wanted: u32) -> Result<Option<String>, CoreError> {
@@ -930,32 +1279,6 @@ fn decode_nested_string(data: &[u8], wanted: u32) -> Result<Option<String>, Core
         }
     }
     Ok(None)
-}
-
-fn hex_sha256(value: &str) -> String {
-    Sha256::digest(value.as_bytes())
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
-}
-
-fn cursor_checksum(token: &str) -> String {
-    let machine_id = hex_sha256(&format!("{token}machineId"));
-    let timestamp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|value| value.as_millis() as u64 / 1_000_000)
-        .unwrap_or(0);
-    let mut bytes = [0u8; 6];
-    for (index, slot) in bytes.iter_mut().enumerate() {
-        *slot = ((timestamp >> (40 - index * 8)) & 0xff) as u8;
-    }
-    let mut previous = 165u8;
-    for (index, byte) in bytes.iter_mut().enumerate() {
-        *byte = (*byte ^ previous).wrapping_add(index as u8);
-        previous = *byte;
-    }
-    let encoded = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes);
-    format!("{encoded}{machine_id}")
 }
 
 #[cfg(test)]
@@ -1115,7 +1438,7 @@ mod tests {
         };
         assert!(usable_request.contains("content-type: application/json"));
         assert!(usable_request.contains("x-ghost-mode: true"));
-        assert!(usable_request.contains("x-cursor-client-version: cli-2026.10.14-941492e"));
+        assert!(usable_request.contains("x-cursor-client-version: cli-2026.12.15-99da7c2"));
         assert!(usable_request.contains("x-cursor-timezone:"));
         assert!(usable_request.contains("\r\n\r\n{}"));
         assert!(picker_request.contains("content-type: application/json"));
@@ -1133,10 +1456,12 @@ mod tests {
                 let _ = stream.read(&mut buffer);
                 let mut frames = Vec::new();
                 for part in ["Hel", "lo"] {
-                    let mut inner = Vec::new();
-                    pb_string(&mut inner, 1, part);
+                    let mut delta = Vec::new();
+                    pb_string(&mut delta, 1, part);
+                    let mut interaction = Vec::new();
+                    pb_message(&mut interaction, 1, &delta);
                     let mut outer = Vec::new();
-                    pb_message(&mut outer, 2, &inner);
+                    pb_message(&mut outer, 1, &interaction);
                     frames.push(0u8);
                     frames.extend_from_slice(&(outer.len() as u32).to_be_bytes());
                     frames.extend_from_slice(&outer);
@@ -1166,6 +1491,116 @@ mod tests {
             .unwrap();
         assert_eq!(text, "Hello");
         assert_eq!(deltas.len(), 2);
+    }
+
+    #[test]
+    fn chat_request_uses_ask_mode_and_hyphenates_conversation_id() {
+        let conversation_id = "0123456789abcdef0123456789abcdef";
+        let frame = encode_chat_request(
+            "grok-4.7-medium",
+            conversation_id,
+            &[ChatMessage {
+                role: "user".to_string(),
+                content: "hello".to_string(),
+            }],
+        );
+        assert_eq!(frame[0], 0);
+        let payload = &frame[5..];
+        assert!(payload.windows(9).any(|window| window == b"01234567-"));
+        assert!(!payload
+            .windows(conversation_id.len())
+            .any(|window| window == conversation_id.as_bytes()));
+        assert_eq!(
+            cursor_uuid(conversation_id),
+            "01234567-89ab-cdef-0123-456789abcdef"
+        );
+    }
+
+    #[test]
+    fn agent_messages_drive_context_kv_and_turn_termination() {
+        let mut request_context = Vec::new();
+        pb_message(&mut request_context, 10, &[]);
+        let mut exec_server = Vec::new();
+        pb_message(&mut exec_server, 2, &request_context);
+        let decoded = decode_chat_payload(&exec_server).expect("context request");
+        assert!(decoded.respond_request_context);
+        assert_eq!(
+            request_context_response_frame(),
+            vec![0, 0, 0, 0, 8, 0x12, 0x06, 0x52, 0x04, 0x0a, 0x02, 0x0a, 0x00]
+        );
+
+        let mut set_args = Vec::new();
+        pb_bytes(&mut set_args, 1, b"blob");
+        pb_bytes(&mut set_args, 2, b"state");
+        let mut kv_server = Vec::new();
+        pb_varint(&mut kv_server, 1, 4);
+        pb_message(&mut kv_server, 3, &set_args);
+        let mut outer = Vec::new();
+        pb_message(&mut outer, 4, &kv_server);
+        let mut decoded = decode_chat_payload(&outer).expect("kv set");
+        assert_eq!(decoded.kv_requests.len(), 1);
+        let mut blobs = std::collections::HashMap::new();
+        if let Some(KvRequest::Set {
+            blob_id, blob_data, ..
+        }) = decoded.kv_requests.pop()
+        {
+            blobs.insert(blob_id, blob_data);
+        }
+        let mut get_args = Vec::new();
+        pb_bytes(&mut get_args, 1, b"blob");
+        let mut kv_server = Vec::new();
+        pb_varint(&mut kv_server, 1, 5);
+        pb_message(&mut kv_server, 2, &get_args);
+        let mut outer = Vec::new();
+        pb_message(&mut outer, 4, &kv_server);
+        let decoded = decode_chat_payload(&outer).expect("kv get");
+        let response = kv_response_frame(&decoded.kv_requests[0], &blobs);
+        assert!(response.windows(5).any(|window| window == b"state"));
+
+        let mut interaction = Vec::new();
+        pb_message(&mut interaction, 14, &[]);
+        let mut outer = Vec::new();
+        pb_message(&mut outer, 1, &interaction);
+        let decoded = decode_chat_payload(&outer).expect("turn end");
+        assert!(decoded.turn_ended);
+    }
+
+    #[test]
+    fn outdated_trailer_is_not_misclassified_as_quota() {
+        let payload = br#"{"error":{"code":"resource_exhausted","message":"Error","details":[{"type":"aiserver.v1.ErrorDetails","debug":{"error":"ERROR_GPT_4_VISION_PREVIEW_RATE_LIMIT","details":{"title":"Update Required","detail":"Your version of Cursor is no longer supported. Please update to the latest version to continue.","analyticsMetadata":{"actionRequired":"payment"}},"isExpected":true}}]}}"#;
+        let error = check_trailer_error(payload).expect_err("outdated trailer");
+        assert_eq!(error.code, codes::UPSTREAM_CLIENT_OUTDATED);
+        assert!(!error.message.contains("Update Required"));
+        assert!(!error.message.contains("cursor.com"));
+    }
+
+    #[test]
+    fn structured_trailer_codes_map_to_stable_errors() {
+        let quota = br#"{"error":{"code":"resource_exhausted","message":"quota","details":[]}}"#;
+        assert_eq!(
+            check_trailer_error(quota).unwrap_err().code,
+            codes::QUOTA_EXCEEDED
+        );
+        let auth = br#"{"error":{"code":"unauthenticated","message":"expired","details":[]}}"#;
+        assert_eq!(
+            check_trailer_error(auth).unwrap_err().code,
+            codes::AUTH_REAUTH_REQUIRED
+        );
+        let permission =
+            br#"{"error":{"code":"permission_denied","message":"region","details":[]}}"#;
+        assert_eq!(
+            check_trailer_error(permission).unwrap_err().code,
+            codes::PERMISSION_UPSTREAM_DENIED
+        );
+        let unknown = br#"{"error":{"code":"internal","message":"rate limit","details":[]}}"#;
+        assert_eq!(
+            check_trailer_error(unknown).unwrap_err().code,
+            codes::UPSTREAM_PROTOCOL_ERROR
+        );
+        assert_eq!(
+            check_trailer_error(b"not json").unwrap_err().code,
+            codes::UPSTREAM_PROTOCOL_ERROR
+        );
     }
 
     #[test]

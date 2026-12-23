@@ -358,6 +358,10 @@
   "@errorUpstreamUnavailable": {
     "description": "The upstream service is temporarily unavailable."
   },
+  "errorUpstreamClientOutdated": "This provider requires a newer client version. Update PolyRoute and try again.",
+  "@errorUpstreamClientOutdated": {
+    "description": "The upstream provider rejected the request as an outdated client."
+  },
   "errorUpstreamProtocolError": "The upstream response could not be understood.",
   "@errorUpstreamProtocolError": {
     "description": "The upstream response could not be understood."

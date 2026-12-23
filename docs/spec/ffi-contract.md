@@ -56,7 +56,7 @@ fn core_set_lifecycle(state: CoreLifecycleStateDto) -> Result<LifecycleAckDto, C
 #### M2 实现子集（当前）
 
 - `core_initialize` 已接收 `data_dir` 与只写 `master_key`（32 字节，Flutter 从系统安全存储读取/生成）；Core 打开 `polyroute.sqlite3`、执行前向迁移（schema v2 追加 `settings`/`conversations`/`messages`，v3 追加 `disabled_models`）并初始化 AES-256-GCM 保险库，密钥缓冲用后 zeroize。
-- 握手 `capabilities` 包含 `provider.subscription.cursor`、`chat.cursor`；`schema_version` 为 3，契约版本为 `1.1.0`。
+- 握手 `capabilities` 包含 `provider.subscription.cursor`、`chat.cursor`；`schema_version` 为 3，契约版本为 `1.2.0`（新增稳定错误码 `upstream.client_outdated`）。
 - 新增命令：`auth_start(provider_kind)`、`auth_complete(auth_id)`（轮询，未完成返回 `auth.pending`）、`auth_cancel(auth_id)`、`provider_list`、`account_list(provider_id?)`、`provider_fetch_models(provider_id)`、`model_list(provider_id)`。对应 DTO 只返回 `has_secret`/状态，不返回明文令牌或 `secret_ref`。
 - `models_set_enabled(provider_id, model_ids, enabled)` 原子修改当前目录中指定的模型 ID，并返回该供应商的最新目录。`ModelDto.enabled` 为可选字段，缺省视为启用。目录刷新不清除禁用记录；禁用默认模型会清除默认选择。空列表、目录外 ID 或尝试为禁用模型设置默认/发起对话时返回 `validation.invalid_argument`。
 - 默认模型与对话命令：`default_model_get`、`default_model_set(provider_id, model_id)`、`chat_conversation_list`、`chat_message_list(conversation_id)`、`chat_stream(request: ChatSendDto)`。`chat_stream` 通过 stream 发送增量 `ChatEventDto { seq, conversation_id, delta, done, error_code? }`；失败以稳定的 `error_code` 结束，不暴露上游正文；用户消息在发送前持久化，assistant 文本在完成后持久化。

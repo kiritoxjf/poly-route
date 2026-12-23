@@ -21,6 +21,7 @@ pub mod codes {
     pub const NETWORK_UNREACHABLE: &str = "network.unreachable";
     pub const TIMEOUT_DEADLINE_EXCEEDED: &str = "timeout.deadline_exceeded";
     pub const UPSTREAM_UNAVAILABLE: &str = "upstream.unavailable";
+    pub const UPSTREAM_CLIENT_OUTDATED: &str = "upstream.client_outdated";
     pub const UPSTREAM_PROTOCOL_ERROR: &str = "upstream.protocol_error";
     pub const PROVIDER_NOT_FOUND: &str = "provider.not_found";
     pub const ACCOUNT_NOT_FOUND: &str = "account.not_found";
@@ -450,6 +451,15 @@ pub const ERROR_CODE_REGISTRY: &[ErrorCodeDescriptor] = &[
         arb_key: "errorUpstreamUnavailable",
     },
     ErrorCodeDescriptor {
+        code: codes::UPSTREAM_CLIENT_OUTDATED,
+        category: ErrorCategory::Upstream,
+        retryable: false,
+        default_action: Some(ErrorActionKind::UpdateApp),
+        default_message:
+            "The upstream provider requires a newer client version. Update the app and try again.",
+        arb_key: "errorUpstreamClientOutdated",
+    },
+    ErrorCodeDescriptor {
         code: codes::UPSTREAM_PROTOCOL_ERROR,
         category: ErrorCategory::Upstream,
         retryable: false,
@@ -568,6 +578,12 @@ mod tests {
                 ("network.unreachable", "network", true, Some("retry")),
                 ("timeout.deadline_exceeded", "timeout", true, Some("retry")),
                 ("upstream.unavailable", "upstream", true, Some("retry")),
+                (
+                    "upstream.client_outdated",
+                    "upstream",
+                    false,
+                    Some("update_app")
+                ),
                 ("upstream.protocol_error", "upstream", false, Some("retry")),
                 ("provider.not_found", "not_found", false, None),
                 ("account.not_found", "not_found", false, None),

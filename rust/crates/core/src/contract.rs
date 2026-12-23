@@ -1,7 +1,7 @@
 //! Contract version compatibility rules shared by Core and the FFI layer.
 
 /// FFI contract version implemented by this Core build.
-pub const CONTRACT_VERSION: &str = "1.1.0";
+pub const CONTRACT_VERSION: &str = "1.2.0";
 
 /// Parsed `major.minor.patch` contract version.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

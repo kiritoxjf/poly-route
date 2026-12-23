@@ -201,7 +201,8 @@ DetailKeyDto =
 | `auth.failed` | auth | false | `reauth` | 授权会话过期或被拒绝；需重新发起登录 |
 | `auth.reauth_required` | auth | false | `reauth` | 上游返回 401，订阅登录失效；不自动删除账号 |
 | `auth.session_not_found` | auth | false | `reauth` | 临时授权会话不存在或已取消 |
-| `quota.exceeded` | quota | true | `wait` | 上游 429/订阅用量限制；`retry_after_ms` 可选 |
+| `quota.exceeded` | quota | true | `wait` | 上游 429/订阅用量限制；`retry_after_ms` 可选；结构化 trailer 须错误码为 `resource_exhausted`/`rate_limited` 且不是客户端版本拒绝 |
+| `upstream.client_outdated` | upstream | false | `update_app` | 上游明确拒绝过旧客户端（如 Connect trailer 的 `Update Required`）；不误判为配额，不回显上游正文 |
 | `permission.upstream_denied` | permission | false | — | 上游 403（区域/套餐/模型限制）；不暴露原始响应；本地化提示地区/套餐/模型权限不允许 |
 | `network.unreachable` | network | true | `retry` | 无法连接上游或本地网络失败 |
 | `timeout.deadline_exceeded` | timeout | true | `retry` | 请求超时 |

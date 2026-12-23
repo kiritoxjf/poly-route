@@ -20,6 +20,7 @@ String coreErrorMessageForCode(AppLocalizations l10n, String code) {
     'network.unreachable' => l10n.errorNetworkUnreachable,
     'timeout.deadline_exceeded' => l10n.errorTimeoutDeadlineExceeded,
     'upstream.unavailable' => l10n.errorUpstreamUnavailable,
+    'upstream.client_outdated' => l10n.errorUpstreamClientOutdated,
     'upstream.protocol_error' => l10n.errorUpstreamProtocolError,
     'provider.not_found' => l10n.errorProviderNotFound,
     'account.not_found' => l10n.errorAccountNotFound,

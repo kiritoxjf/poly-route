@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 ///
 /// Must be compatible with the Rust Core `CONTRACT_VERSION`: equal major and
 /// client minor not newer than Core minor.
-const String kCoreContractVersion = '1.1.0';
+const String kCoreContractVersion = '1.2.0';
 
 /// App version shown in About and sent during Core initialization.
 const String kAppVersion = '0.1.0';

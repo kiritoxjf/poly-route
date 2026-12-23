@@ -305,6 +305,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get errorUpstreamUnavailable => '上游服务暂时不可用。';
 
   @override
+  String get errorUpstreamClientOutdated => '该供应商要求更新客户端版本，请更新 PolyRoute 后重试。';
+
+  @override
   String get errorUpstreamProtocolError => '无法解析上游响应。';
 
   @override

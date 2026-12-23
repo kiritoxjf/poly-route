@@ -95,6 +95,7 @@
   "errorNetworkUnreachable": "无法连接到服务。",
   "errorTimeoutDeadlineExceeded": "请求超时。",
   "errorUpstreamUnavailable": "上游服务暂时不可用。",
+  "errorUpstreamClientOutdated": "该供应商要求更新客户端版本，请更新 PolyRoute 后重试。",
   "errorUpstreamProtocolError": "无法解析上游响应。",
   "errorProviderNotFound": "未找到该供应商。",
   "errorAccountNotFound": "未找到该账号。",

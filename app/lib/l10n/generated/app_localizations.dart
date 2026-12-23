@@ -665,6 +665,12 @@ abstract class AppLocalizations {
   /// **'The upstream service is temporarily unavailable.'**
   String get errorUpstreamUnavailable;
 
+  /// The upstream provider rejected the request as an outdated client.
+  ///
+  /// In en, this message translates to:
+  /// **'This provider requires a newer client version. Update PolyRoute and try again.'**
+  String get errorUpstreamClientOutdated;
+
   /// The upstream response could not be understood.
   ///
   /// In en, this message translates to:

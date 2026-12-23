@@ -328,6 +328,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The upstream service is temporarily unavailable.';
 
   @override
+  String get errorUpstreamClientOutdated =>
+      'This provider requires a newer client version. Update PolyRoute and try again.';
+
+  @override
   String get errorUpstreamProtocolError =>
       'The upstream response could not be understood.';
 
