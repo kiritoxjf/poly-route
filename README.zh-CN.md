@@ -48,7 +48,7 @@ PolyRoute 把用户付费购买的各种模型来源 —— API Key、Coding Pla
 
 - **里程碑：** M1 — 骨架；M2 — 供应商与对话 MVP 进行中
 - **仓库内容：** `README.md`、`README.zh-CN.md`、`AGENTS.md`、`DESIGN.md`、`docs/`（设计、契约、ADR）、Rust workspace（`rust/`）、Flutter 应用（`app/`，含 5 tab 主题/导航壳、初始化握手与阻塞式错误页、诊断回显、关于/开源许可证页）、FRB 桥接与开发 CLI、CI 工作流（`.github/workflows/`）、Husky/commitlint（`package.json`、`.husky/`）、工具脚本（`tools/`）
-- **已落地的 M2 切片：** SQLite schema v3 + AES-256-GCM 加密保险库；Core 初始化接入应用数据目录与系统安全存储提供的主密钥；实验性 Cursor 订阅登录（系统浏览器 PKCE + 轮询）、令牌加密存储、远程模型目录拉取/缓存；Cursor 流式聊天与会话/消息持久化。其余 M2 项（API Key 供应商、多供应商聊天、用量账本）仍待完成，详见 [docs/compat/cursor.md](./docs/compat/cursor.md)。
+- **已落地的 M2 切片：** SQLite schema v4 + AES-256-GCM 加密保险库；Core 初始化接入应用数据目录与系统安全存储提供的主密钥；实验性 Cursor 订阅登录（系统浏览器 PKCE + 轮询）、令牌加密存储、远程模型目录拉取/缓存；Cursor 流式聊天与会话/消息持久化。其余 M2 项（API Key 供应商、多供应商聊天、用量账本）仍待完成，详见 [docs/compat/cursor.md](./docs/compat/cursor.md)。
 - 在供应商页右上角点击 `+` 添加供应商，展开已添加的供应商即可按简短模型名管理启用和禁用；对话页从已启用的模型中选择默认模型，并在名称中带上供应商名。详见[模型选择规则](./docs/design/screens-and-flows.md#37-对话与流式回复)。
 - **下一里程碑：** 完成 M2 供应商与对话 MVP
 
@@ -213,8 +213,8 @@ Agent 运行在手机/平板本地（Rust Core），模型请求可走本地供�
 - **Agent Profile：** 可保存多个配置（如"日常助手""研究""代码问答"），包含指令、默认模型/路由组、工具与 MCP 开关、审批策略、生成参数。
 - **工具审批：** 默认对非只读/未标注安全的工具要求确认；审批 UI 展示工具名、参数摘要、来源（内置/MCP Server）；支持"本次允许/始终允许该工具/拒绝"；后台挂起时审批保持待处理。
 - **取消与超时：** 每次运行有 `run_id` 和取消令牌；取消后停止流、终止未开始工具、保存部分输出；网络超时分级（连接/首 token/空闲/总时长）。
-- **上下文管理：** 基于模型目录的上下文窗口估算 token；接近阈值时按策略压缩（摘要旧消息/保留最近轮次与工具结果）；附件图片按模型模态能力传入或先做 OCR/描述。
-- **持久化：** 消息按 part 存储（文本、reasoning、tool call、tool result、附件引用），流式过程中增量落盘；支持会话搜索（FTS5）、重命名、置顶、删除/回收站、导出 Markdown/JSON。
+- **上下文管理：** 基于模型目录的上下文窗口估算 token；接近阈值时按策略压缩（摘要旧消息/保留最近轮次与工具结果）；附件图片按模型模态能力传入或先做 OCR/描述。单一持续对话保留最近一段原文；更早且尚未精炼的内容先折叠为可展开摘要。精炼、冷归档、记忆过期与技能管理见 [docs/design/conversation-memory.md](./docs/design/conversation-memory.md)，不属于 M2。折叠在 M3 落地，精炼在 M3 之后落地。
+- **持久化：** 消息按 part 存储（文本、reasoning、tool call、tool result、附件引用），流式过程中增量落盘；支持会话搜索（FTS5）、重命名、置顶、删除/回收站、导出 Markdown/JSON。在 M3 之后的精炼落地前，单一对话保留完整消息历史。
 - **错误体验：** 区分可重试（限流/网络/5xx，展示重试与切换模型）、需用户操作（重新登录、余额不足、MCP 鉴权）、请求错误（上下文超限、参数/内容策略）。
 
 ### MCP 与内置工具
@@ -344,6 +344,7 @@ Agent 运行在手机/平板本地（Rust Core），模型请求可走本地供�
 | `affinity` | 会话到账号/Key 的粘性记录与条件 |
 | `route_attempts` | 请求路由决策、尝试顺序、排除原因、结果 |
 | `settings` / `sync_state` | 应用设置、同步游标与冲突状态 |
+| 记忆、技能、精炼回执、冷归档 | M3 之后规划；见 [docs/design/conversation-memory.md](./docs/design/conversation-memory.md)。`USER` / `MEMORY` 只作查看和导出形态，事实源仍是 SQLite |
 
 迁移只追加、前向执行，带版本号；外键开启、WAL 模式；时间统一 UTC ISO-8601/Unix 毫秒。会话内容可按后续需求增加 SQLCipher 或应用层加密（先依赖系统沙盒与文件保护，配合生物识别锁）。
 
@@ -485,10 +486,12 @@ Android 注意事项：
 | **M0 设计**（已完成） | `README.md`、`README.zh-CN.md`、`AGENTS.md`、提交规范、设计契约、ADR | 架构与边界达成一致 |
 | **M1 骨架**（当前） | Rust workspace + Flutter App + FRB 桥接 + CLI 测试壳 + CI | 双端可构建；`cargo test`/`flutter test` 通过；最小流式回显通道可用 |
 | **M2 供应商与对话 MVP** | 加密保险库、SQLite、API Key 预设/自定义、models.dev 目录、OpenAI Chat + Anthropic + Gemini 适配器、流式聊天 UI、会话持久化、用量账本 | 添加供应商 → 拉取模型 → 选择模型 → 流式对话 → 重启后历史保留 |
-| **M3 端侧 Agent + MCP** | Agent 循环、工具审批、MCP Streamable HTTP/OAuth、内置 web_search/web_fetch/file_read/share、上下文压缩、取消与恢复 | 模型可调用 MCP 工具完成多步任务；审批/取消/错误路径有测试 |
+| **M3 端侧 Agent + MCP** | Agent 循环、工具审批、MCP Streamable HTTP/OAuth、内置 web_search/web_fetch/file_read/share、上下文压缩、取消与恢复 | 模型可调用 MCP 工具完成多步任务；审批/取消/错误路径有测试；已压缩历史可展开，原文仍保留 |
 | **M4 路由与账号池** | 路由组（order/rotate/usage/smart）、多 Key/账号、故障转移、粘性、配额展示、订阅适配器（ChatGPT/Copilot 实验性）、远程 magpie provider | 配额耗尽自动切换；路由追踪可见；远程 magpie 模型可对话 |
 | **M5 同步与增强** | 加密备份/恢复、WebDAV/S3/GitHub 同步、magpie 备份导入、pace/weight/fast 模式、隐私脱敏规则、远程 magpie 配额/用量/MCP Hub/只读管理 | 备份跨设备恢复；兼容性测试通过；脱敏流式还原正确 |
 | **M6 打磨** | 本地 NER 脱敏、更多订阅适配器、Android 前台服务、Library/instructions、性能与无障碍、商店合规审查 | 发布候选 |
+
+M3 之后再做对话精炼、3 天冷归档、记忆过期与技能管理，规则见 [docs/design/conversation-memory.md](./docs/design/conversation-memory.md)。这项工作尚未排入后续里程碑。
 
 每个里程碑内部优先保证：**数据不丢、密钥不泄、流式可取消、错误可理解。**
 
@@ -518,9 +521,10 @@ Android 注意事项：
 - [AGENTS.md](./AGENTS.md) —— 工程约束、架构规则、测试、安全与提交规范
 - [DESIGN.md](./DESIGN.md) —— 视觉与交互设计系统（v1 仅深色、科技感、高信息密度；token、动效、数据可视化、图标、文案与无障碍规范）
 - [docs/design/screens-and-flows.md](./docs/design/screens-and-flows.md) —— 信息架构、页面清单、核心用户流程与状态约定
+- [docs/design/conversation-memory.md](./docs/design/conversation-memory.md) —— 单一对话的折叠、精炼、冷归档、记忆与技能；折叠在 M3，精炼在 M3 之后
 - [docs/spec/ffi-contract.md](./docs/spec/ffi-contract.md) —— Flutter–Rust FFI 契约：命令、流、DTO、版本协商、背压与密钥边界
 - [docs/spec/error-model.md](./docs/spec/error-model.md) —— 错误分类、稳定错误码、重试语义、建议动作、脱敏详情与本地化映射
-- [docs/adr/](./docs/adr/) —— 架构决策记录（0001 技术栈与 clean-room、0002 本地存储与保险库、0003 路由与故障转移、0004 远程 magpie 兼容、0005 许可证）
+- [docs/adr/](./docs/adr/) —— 架构决策记录（0001 技术栈与 clean-room、0002 本地存储与保险库、0003 路由与故障转移、0004 远程 magpie 兼容、0005 许可证、0006 持续对话记忆生命周期）
 - `docs/compat/` —— magpie 协议/数据兼容说明与测试向量
 - `docs/subsystems/` —— 各子系统细化设计（随实现补充）
 

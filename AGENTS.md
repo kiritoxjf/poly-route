@@ -16,9 +16,10 @@
 | `AGENTS.md` | 工程约束、目录与依赖规则、编码/测试/安全规范、常用命令 |
 | `DESIGN.md` | 视觉与交互设计系统：v1 深色/科技感/高信息密度 token、组件、主题策略、动效与触感、数据可视化、图标、文案与无障碍规范；所有 UI 变更的事实源 |
 | `docs/design/screens-and-flows.md` | 页面与核心流程：信息架构、5 tab 归属、页面清单、核心用户流程、空/加载/错误状态约定 |
+| `docs/design/conversation-memory.md` | 单一持续对话的折叠、精炼、冷归档、记忆与技能；折叠属 M3，精炼在 M3 之后，M2 不实现 |
 | `docs/spec/ffi-contract.md` | Flutter–Rust FFI 契约：初始化/握手、命令与流、DTO、run 事件与审批、背压/取消、密钥边界；FFI 变更的事实源 |
 | `docs/spec/error-model.md` | 错误模型：分类、稳定错误码、重试语义、类型化建议动作、脱敏详情、本地化映射与测试要求 |
-| `docs/adr/NNNN-*.md` | 架构决策记录：模板与首批 0001–0005（技术栈与 clean-room、本地存储与保险库、路由与故障转移、远程 magpie 兼容、许可证） |
+| `docs/adr/NNNN-*.md` | 架构决策记录：模板与 0001–0006（技术栈与 clean-room、本地存储与保险库、路由与故障转移、远程 magpie 兼容、许可证、持续对话记忆生命周期） |
 | `docs/compat/`（待建） | 与 magpie 的协议/备份兼容说明、测试向量与差异记录 |
 | `docs/subsystems/`（待建） | 各子系统细化设计，随实现补充 |
 

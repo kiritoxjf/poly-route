@@ -48,7 +48,7 @@ PolyRoute unifies every model source a user pays for — API keys, coding plans,
 
 - **Milestone:** M1 — Skeleton; M2 — Provider & Chat MVP in progress
 - **Repository contents:** `README.md`, `README.zh-CN.md`, `AGENTS.md`, `DESIGN.md`, `docs/` (design, specs, ADRs), Rust workspace (`rust/`), Flutter app (`app/`, with the 5-tab themed navigation shell, startup handshake and blocking error screen, diagnostics echo, and About/open-source licenses page), FRB bridge + dev CLI, CI workflow (`.github/workflows/`), Husky/commitlint (`package.json`, `.husky/`), tooling scripts (`tools/`)
-- **Landed M2 slice:** SQLite schema v3 + AES-256-GCM encrypted vault, Core init with data dir/master key from platform secure storage, experimental Cursor subscription sign-in (system-browser PKCE + polling), encrypted token storage, remote model catalog fetch/cache, and streaming Cursor chat with persisted conversations/messages. Remaining M2 items (API-key providers, full multi-provider chat, usage ledger) are still pending; see [docs/compat/cursor.md](./docs/compat/cursor.md).
+- **Landed M2 slice:** SQLite schema v4 + AES-256-GCM encrypted vault, Core init with data dir/master key from platform secure storage, experimental Cursor subscription sign-in (system-browser PKCE + polling), encrypted token storage, remote model catalog fetch/cache, and streaming Cursor chat with persisted conversations/messages. Remaining M2 items (API-key providers, full multi-provider chat, usage ledger) are still pending; see [docs/compat/cursor.md](./docs/compat/cursor.md).
 - Add providers from the top-right `+` and expand an existing provider to enable or disable models by short name. Choose the default model from the enabled list in Chat, where labels include the provider name. See the [model selection rules](./docs/design/screens-and-flows.md#37-对话与流式回复).
 - **Next milestone:** Complete M2 Provider & Chat MVP
 
@@ -213,8 +213,8 @@ Key design points:
 - **Agent profiles:** save multiple configurations (e.g. "Daily assistant", "Research", "Code Q&A") with instructions, default model/group, tool and MCP toggles, approval policy, and generation parameters.
 - **Tool approval:** non-read-only or unannotated tools require confirmation by default; the approval UI shows tool name, argument summary, and source (built-in/MCP server); options include "allow once / always allow this tool / deny"; pending approvals survive backgrounding.
 - **Cancellation & timeouts:** each run has a `run_id` and cancellation token; cancellation stops streams, aborts unstarted tools, and saves partial output; network timeouts are tiered (connect / first token / idle / total).
-- **Context management:** estimate tokens against the model's context window; compact by policy as thresholds approach (summarize old messages / keep recent turns and tool results); pass image attachments only for vision-capable models or OCR/describe first.
-- **Persistence:** store messages as parts (text, reasoning, tool call, tool result, attachment reference) with incremental writes during streaming; support session search (FTS5), rename, pin, delete/trash, and export to Markdown/JSON.
+- **Context management:** estimate tokens against the model's context window; compact by policy as thresholds approach (summarize old messages / keep recent turns and tool results); pass image attachments only for vision-capable models or OCR/describe first. The single continuous chat keeps a recent verbatim window. Older turns are folded into expandable summaries before refinement. Refinement, cold archive, memory expiry, and skill management are specified in [docs/design/conversation-memory.md](./docs/design/conversation-memory.md) and are not part of M2. Compaction lands in M3; refinement lands after M3.
+- **Persistence:** store messages as parts (text, reasoning, tool call, tool result, attachment reference) with incremental writes during streaming; support session search (FTS5), rename, pin, delete/trash, and export to Markdown/JSON. Until the post-M3 refinement work lands, the single chat keeps its full message history.
 - **Error experience:** distinguish retryable errors (rate limit/network/5xx, with retry and model-switch actions), user-action errors (re-login, insufficient balance, MCP auth), and request errors (context overflow, invalid parameters/content policy).
 
 ### MCP & Built-in Tools
@@ -345,6 +345,7 @@ Dependencies stay one-directional: `core` ← `protocol` ← `provider` ← `rou
 | `affinity` | session-to-account/key affinity records and conditions |
 | `route_attempts` | request routing decision, attempt order, exclusion reasons, results |
 | `settings` / `sync_state` | app settings, sync cursor, conflict state |
+| memory, skills, refinement receipts, cold archive | planned after M3; see [docs/design/conversation-memory.md](./docs/design/conversation-memory.md). `USER` / `MEMORY` are view and export forms only; SQLite remains the source of truth |
 
 Migrations are append-only and forward-only with version numbers; foreign keys and WAL are enabled; timestamps use UTC ISO-8601/Unix milliseconds. Session content can later add SQLCipher or application-level encryption (initially relying on OS sandbox/file protection plus a biometric lock).
 
@@ -486,10 +487,12 @@ See [AGENTS.md](./AGENTS.md) for the full engineering workflow, architecture bou
 | **M0 Design** (done) | `README.md`, `README.zh-CN.md`, `AGENTS.md`, commit rules, design specs, ADRs | Architecture and boundaries agreed |
 | **M1 Skeleton** (current) | Rust workspace + Flutter app + FRB bridge + CLI harness + CI | Both platforms build; `cargo test` / `flutter test` pass; minimal streaming echo channel works |
 | **M2 Provider & Chat MVP** | Encrypted vault, SQLite, API-key presets/custom providers, models.dev catalog, OpenAI Chat + Anthropic + Gemini adapters, streaming chat UI, session persistence, usage ledger | Add provider → fetch models → pick model → streaming chat → history survives restart |
-| **M3 On-Device Agent + MCP** | Agent loop, tool approval, MCP Streamable HTTP/OAuth, built-in web_search/web_fetch/file_read/share, context compaction, cancellation/recovery | Model can complete a multi-step task via MCP tools; approval/cancel/error paths tested |
+| **M3 On-Device Agent + MCP** | Agent loop, tool approval, MCP Streamable HTTP/OAuth, built-in web_search/web_fetch/file_read/share, context compaction, cancellation/recovery | Model can complete a multi-step task via MCP tools; approval/cancel/error paths tested; folded history can be expanded and the source text remains |
 | **M4 Routing & Account Pools** | Routing groups (order/rotate/usage/smart), multiple keys/accounts, failover, affinity, quota display, subscription adapters (ChatGPT/Copilot experimental), remote magpie provider | Auto-switch on quota exhaustion; routing trace visible; remote magpie models usable in chat |
 | **M5 Sync & Enhancements** | Encrypted backup/restore, WebDAV/S3/GitHub sync, magpie backup import, pace/weight/fast modes, masking rules, remote magpie quotas/usage/MCP Hub/read-only admin | Backup restores across devices; compatibility tests pass; streaming masking restoration works |
 | **M6 Polish** | Local NER masking, more subscription adapters, Android foreground service, Library/instructions, performance & accessibility, store compliance review | Release candidate |
+
+After M3, conversation refinement, the 3-day cold archive, memory expiry, and skill management follow [docs/design/conversation-memory.md](./docs/design/conversation-memory.md). That work is not assigned to a later milestone yet.
 
 Priority within every milestone: **never lose data, never leak secrets, keep streaming cancellable, make errors understandable.**
 
@@ -519,9 +522,10 @@ Priority within every milestone: **never lose data, never leak secrets, keep str
 - [AGENTS.md](./AGENTS.md) — engineering constraints, architecture rules, testing, security, and commit conventions
 - [DESIGN.md](./DESIGN.md) — visual and interaction design system (v1 dark-only, technical, information-dense; tokens, motion, data visualization, icons, UX writing, accessibility)
 - [docs/design/screens-and-flows.md](./docs/design/screens-and-flows.md) — information architecture, page inventory, core user flows, and state conventions
+- [docs/design/conversation-memory.md](./docs/design/conversation-memory.md) — single-chat folding, refinement, cold archive, memory, and skills; compaction in M3, refinement after M3
 - [docs/spec/ffi-contract.md](./docs/spec/ffi-contract.md) — Flutter–Rust FFI contract: commands, streams, DTOs, versioning, backpressure, secrets boundary
 - [docs/spec/error-model.md](./docs/spec/error-model.md) — error categories, stable codes, retry semantics, suggested actions, sanitized details, l10n mapping
-- [docs/adr/](./docs/adr/) — architecture decision records (0001 tech stack & clean-room, 0002 local storage & vault, 0003 routing & failover, 0004 remote magpie compatibility, 0005 license)
+- [docs/adr/](./docs/adr/) — architecture decision records (0001 tech stack & clean-room, 0002 local storage & vault, 0003 routing & failover, 0004 remote magpie compatibility, 0005 license, 0006 conversation memory lifecycle)
 - `docs/compat/` — magpie protocol/data compatibility notes and test vectors
 - `docs/subsystems/` — detailed subsystem designs (added with implementation)
 
