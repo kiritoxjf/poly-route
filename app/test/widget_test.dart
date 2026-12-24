@@ -29,6 +29,8 @@ class _FakeCoreBridge implements CoreBridge {
   final List<String> sentTexts = [];
   final List<String> sentModelIds = [];
   List<String>? replyDeltas;
+  bool manualChatStream = false;
+  final List<StreamController<ChatEventView>> chatControllers = [];
   final List<ConversationView> conversations = [];
   final Map<String, List<ChatMessageView>> storedMessages = {};
   static const providerId = 'prov-cursor';
@@ -217,6 +219,25 @@ class _FakeCoreBridge implements CoreBridge {
   }) {
     sentTexts.add(text);
     sentModelIds.add(modelId);
+    if (manualChatStream) {
+      final id = conversationId ?? 'conv-1';
+      if (!conversations.any((item) => item.id == id)) {
+        conversations.insert(
+          0,
+          ConversationView(
+            id: id,
+            title: text,
+            providerId: providerId,
+            modelId: modelId,
+            createdAtMs: 1,
+            updatedAtMs: 1,
+          ),
+        );
+      }
+      final controller = StreamController<ChatEventView>();
+      chatControllers.add(controller);
+      return controller.stream;
+    }
     final id = conversationId ?? 'conv-1';
     if (!conversations.any((item) => item.id == id)) {
       conversations.insert(
@@ -577,6 +598,14 @@ void main() {
     expect(bridge.sentModelIds, ['claude-4-sonnet']);
     expect(find.textContaining('Hello from claude-4-sonnet'), findsOneWidget);
     expect(find.text(l10n.chatAssistantRole), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat_message_bubble')), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: find.textContaining('Hello from claude-4-sonnet'),
+        matching: find.byKey(const ValueKey('chat_message_bubble')),
+      ),
+      findsNothing,
+    );
     expect(find.byIcon(LucideIcons.plus), findsNothing);
   });
 
@@ -728,6 +757,96 @@ void main() {
       await tester.tapAt(const Offset(380, 80));
       await tester.pumpAndSettle();
     }
+  });
+
+  testWidgets('follows streamed output at bottom until the user scrolls up', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final bridge = _FakeCoreBridge()
+      ..connected = true
+      ..fetchCalls = 1
+      ..manualChatStream = true
+      ..defaultModel = ModelView(
+        providerId: _FakeCoreBridge.providerId,
+        modelId: 'claude-4-sonnet',
+        displayName: 'Claude 4 Sonnet',
+        supportsThinking: true,
+        supportsImages: true,
+        updatedAtMs: 2,
+      );
+    await tester.pumpWidget(_buildApp(bridge));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('chat_composer_input')),
+      'Start',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('chat_send_button')));
+    await tester.pump();
+    final stream = bridge.chatControllers.single;
+    addTearDown(stream.close);
+    var seq = 1;
+
+    stream.add(
+      ChatEventView(
+        seq: seq++,
+        conversationId: 'conv-1',
+        delta: List.generate(30, (i) => 'Line $i').join('\n\n'),
+        done: false,
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    final scrollable = tester.state<ScrollableState>(
+      find
+          .descendant(
+            of: find.byType(SingleChildScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    final position = scrollable.position;
+    expect(position.maxScrollExtent, greaterThan(100));
+    expect(position.pixels, closeTo(position.maxScrollExtent, 1));
+
+    await tester.drag(find.byType(SingleChildScrollView), const Offset(0, 300));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(position.pixels, lessThan(position.maxScrollExtent - 48));
+    final before = position.pixels;
+
+    stream.add(
+      ChatEventView(
+        seq: seq++,
+        conversationId: 'conv-1',
+        delta: List.generate(12, (i) => 'Extra line $i').join('\n\n'),
+        done: false,
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(position.maxScrollExtent, greaterThan(before + 48));
+    expect(position.pixels, closeTo(before, 1));
+
+    position.jumpTo(position.maxScrollExtent);
+    await tester.pump();
+    stream.add(
+      ChatEventView(
+        seq: seq++,
+        conversationId: 'conv-1',
+        delta: '\n\nFollowed line.',
+        done: true,
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(position.pixels, closeTo(position.maxScrollExtent, 1));
   });
 
   testWidgets('directs users to Providers when no models are available', (

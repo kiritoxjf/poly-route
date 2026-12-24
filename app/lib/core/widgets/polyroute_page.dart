@@ -12,12 +12,16 @@ class PolyRoutePage extends StatelessWidget {
     this.actions = const [],
     this.leading,
     this.footer,
+    this.scrollController,
   });
 
   final String title;
   final Widget child;
   final List<Widget> actions;
   final Widget? leading;
+
+  /// Optional controller for the main scroll view, e.g. for chat bottom-follow.
+  final ScrollController? scrollController;
 
   /// Optional bottom-pinned content, such as the chat composer, kept above the
   /// navigation bar in its own layout slot.
@@ -73,6 +77,7 @@ class PolyRoutePage extends StatelessWidget {
             ),
             Expanded(
               child: SingleChildScrollView(
+                controller: scrollController,
                 padding: EdgeInsets.fromLTRB(
                   layout.pagePadding,
                   tokens.spacing.s12,

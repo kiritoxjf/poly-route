@@ -43,6 +43,10 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   StreamSubscription<ChatEventView>? _subscription;
   final TextEditingController _inputController = TextEditingController();
   final FocusNode _inputFocusNode = FocusNode();
+  final ScrollController _scrollController = ScrollController();
+  bool _followBottom = true;
+  bool _scrollScheduled = false;
+  static const double _bottomFollowThreshold = 48;
 
   CoreBridge get _bridge => ref.read(coreBridgeProvider);
 
@@ -55,6 +59,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_handleScroll);
     _inputFocusNode.addListener(_handleInputFocusChange);
     unawaited(_load());
   }
@@ -63,9 +68,34 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     if (mounted) setState(() {});
   }
 
+  void _handleScroll() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    _followBottom =
+        position.maxScrollExtent - position.pixels <= _bottomFollowThreshold;
+  }
+
+  void _scheduleFollowToBottom() {
+    if (!_followBottom || _scrollScheduled) return;
+    _scrollScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scrollScheduled = false;
+      if (!mounted || !_followBottom || !_scrollController.hasClients) {
+        return;
+      }
+      final position = _scrollController.position;
+      final target = position.maxScrollExtent;
+      if ((target - position.pixels).abs() > 0.5) {
+        _scrollController.jumpTo(target);
+      }
+    });
+  }
+
   @override
   void dispose() {
     _subscription?.cancel();
+    _scrollController.removeListener(_handleScroll);
+    _scrollController.dispose();
     _inputFocusNode.removeListener(_handleInputFocusChange);
     _inputFocusNode.dispose();
     _inputController.dispose();
@@ -95,6 +125,10 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         _conversationId = conversationId;
         _messages = messages;
       });
+      if (messages.isNotEmpty) {
+        _followBottom = true;
+        _scheduleFollowToBottom();
+      }
     } on CoreErrorView catch (error) {
       if (!mounted) return;
       setState(() {
@@ -212,12 +246,14 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         group.variantFor(effort) ?? group.variantForModelId(model.modelId);
     final modelId = variant?.model.modelId ?? model.modelId;
     _inputController.clear();
+    _followBottom = true;
     setState(() {
       _sending = true;
       _sendError = null;
       _messages.add(_UiMessage(role: 'user', content: text));
       _messages.add(_UiMessage(role: 'assistant', content: ''));
     });
+    _scheduleFollowToBottom();
     _subscription = _bridge
         .chatStream(
           conversationId: _conversationId,
@@ -280,54 +316,61 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     final colors = tokens.colors;
     final theme = Theme.of(context);
 
-    return PolyRoutePage(
-      title: l10n.chatTitle,
-      footer: _loading || _loadError != null
-          ? null
-          : _buildComposer(context, l10n),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (_loading)
-            Padding(
-              padding: EdgeInsets.all(tokens.spacing.s24),
-              child: const Center(child: CircularProgressIndicator()),
-            )
-          else if (_loadError != null)
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: tokens.spacing.s24),
-              child: Column(
-                children: [
-                  Text(
-                    _loadError!,
-                    textAlign: TextAlign.center,
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (_) {
+        if (_followBottom) _scheduleFollowToBottom();
+        return false;
+      },
+      child: PolyRoutePage(
+        title: l10n.chatTitle,
+        scrollController: _scrollController,
+        footer: _loading || _loadError != null
+            ? null
+            : _buildComposer(context, l10n),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_loading)
+              Padding(
+                padding: EdgeInsets.all(tokens.spacing.s24),
+                child: const Center(child: CircularProgressIndicator()),
+              )
+            else if (_loadError != null)
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: tokens.spacing.s24),
+                child: Column(
+                  children: [
+                    Text(
+                      _loadError!,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.error,
+                      ),
+                    ),
+                    SizedBox(height: tokens.spacing.s8),
+                    OutlinedButton(
+                      onPressed: _retryLoad,
+                      child: Text(l10n.providersRetry),
+                    ),
+                  ],
+                ),
+              )
+            else ...[
+              if (_messages.isEmpty) _buildEmpty(context, l10n),
+              for (final message in _messages) _buildMessage(context, message),
+              if (_sendError != null)
+                Padding(
+                  padding: EdgeInsets.only(bottom: tokens.spacing.s8),
+                  child: Text(
+                    _sendError!,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colors.error,
                     ),
                   ),
-                  SizedBox(height: tokens.spacing.s8),
-                  OutlinedButton(
-                    onPressed: _retryLoad,
-                    child: Text(l10n.providersRetry),
-                  ),
-                ],
-              ),
-            )
-          else ...[
-            if (_messages.isEmpty) _buildEmpty(context, l10n),
-            for (final message in _messages) _buildMessage(context, message),
-            if (_sendError != null)
-              Padding(
-                padding: EdgeInsets.only(bottom: tokens.spacing.s8),
-                child: Text(
-                  _sendError!,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.error,
-                  ),
                 ),
-              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -377,45 +420,54 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     final content = message.content.isEmpty && isAssistant
         ? l10n.chatSending
         : message.content;
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          isAssistant ? l10n.chatAssistantRole : l10n.chatYouRole,
+          style: theme.textTheme.labelSmall?.copyWith(color: colors.inkSubtle),
+        ),
+        SizedBox(height: tokens.spacing.s4),
+        if (isAssistant && message.content.isNotEmpty)
+          ChatMarkdown(
+            data: message.content,
+            onOpenLink: (uri) =>
+                unawaited(ref.read(externalBrowserProvider)(uri)),
+          )
+        else
+          SelectableText(
+            content,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: message.content.isEmpty && isAssistant
+                  ? colors.inkSubtle
+                  : colors.ink,
+            ),
+          ),
+      ],
+    );
     return RepaintBoundary(
       key: ObjectKey(message),
       child: Padding(
         padding: EdgeInsets.only(bottom: tokens.spacing.s8),
-        child: Container(
-          padding: EdgeInsets.all(tokens.spacing.s12),
-          decoration: BoxDecoration(
-            color: isAssistant ? colors.surface1 : colors.surface2,
-            borderRadius: BorderRadius.circular(tokens.radii.card),
-            border: Border.all(color: colors.hairline),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                isAssistant ? l10n.chatAssistantRole : l10n.chatYouRole,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: colors.inkSubtle,
+        child: isAssistant
+            ? body
+            : Align(
+                alignment: Alignment.centerRight,
+                child: Container(
+                  key: const ValueKey('chat_message_bubble'),
+                  padding: EdgeInsets.all(tokens.spacing.s12),
+                  decoration: BoxDecoration(
+                    color: colors.surface2,
+                    borderRadius: BorderRadius.only(
+                      topLeft: Radius.circular(tokens.radii.card),
+                      topRight: Radius.circular(tokens.radii.card),
+                      bottomLeft: Radius.circular(tokens.radii.card),
+                      bottomRight: Radius.circular(tokens.radii.control),
+                    ),
+                  ),
+                  child: body,
                 ),
               ),
-              SizedBox(height: tokens.spacing.s4),
-              if (isAssistant && message.content.isNotEmpty)
-                ChatMarkdown(
-                  data: message.content,
-                  onOpenLink: (uri) =>
-                      unawaited(ref.read(externalBrowserProvider)(uri)),
-                )
-              else
-                SelectableText(
-                  content,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: message.content.isEmpty && isAssistant
-                        ? colors.inkSubtle
-                        : colors.ink,
-                  ),
-                ),
-            ],
-          ),
-        ),
       ),
     );
   }
