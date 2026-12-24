@@ -310,22 +310,19 @@ class PolyRouteDensityTokens {
 class PolyRouteNavigationTokens {
   const PolyRouteNavigationTokens({
     this.horizontalInset = 16,
+    this.topInset = 8,
     this.bottomInset = 12,
     this.maxWidth = 440,
     this.blurSigma = 18,
     this.bubbleSize = 32,
-    this.contentClearance = 80,
   });
 
   final double horizontalInset;
+  final double topInset;
   final double bottomInset;
   final double maxWidth;
   final double blurSigma;
   final double bubbleSize;
-
-  /// Bottom padding pages must reserve for the floating capsule, excluding the
-  /// platform safe-area inset.
-  final double contentClearance;
 
   static PolyRouteNavigationTokens lerp(
     PolyRouteNavigationTokens a,
@@ -335,11 +332,11 @@ class PolyRouteNavigationTokens {
     double mix(double x, double y) => x + (y - x) * t;
     return PolyRouteNavigationTokens(
       horizontalInset: mix(a.horizontalInset, b.horizontalInset),
+      topInset: mix(a.topInset, b.topInset),
       bottomInset: mix(a.bottomInset, b.bottomInset),
       maxWidth: mix(a.maxWidth, b.maxWidth),
       blurSigma: mix(a.blurSigma, b.blurSigma),
       bubbleSize: mix(a.bubbleSize, b.bubbleSize),
-      contentClearance: mix(a.contentClearance, b.contentClearance),
     );
   }
 }

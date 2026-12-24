@@ -28,7 +28,6 @@
   "chatTitle": "对话",
   "chatEmptyTitle": "开始第一个对话",
   "chatEmptyMessage": "选择默认模型后即可在这里对话，历史消息会自动保存。",
-  "chatNewAction": "新建对话",
   "chatComposerHint": "输入消息…",
   "chatSendButton": "发送消息",
   "chatSendComingSoon": "当前里程碑尚未开放发送消息",
@@ -145,5 +144,8 @@
   "chatThinkingMedium": "中",
   "chatThinkingHigh": "高",
   "chatThinkingXhigh": "超高",
-  "chatThinkingMax": "最高"
+  "chatThinkingMax": "最高",
+  "chatCodeBlockLabel": "代码",
+  "chatCopyCode": "复制代码",
+  "chatCodeCopied": "已复制"
 }

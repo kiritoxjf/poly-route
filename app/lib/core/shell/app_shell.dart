@@ -43,7 +43,6 @@ class AppShell extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: colors.canvas,
-      extendBody: true,
       body: navigationShell,
       bottomNavigationBar: PolyRouteBottomNavBar(
         currentIndex: navigationShell.currentIndex,

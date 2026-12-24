@@ -9,8 +9,10 @@ import 'package:polyroute/core/errors/core_error_l10n.dart';
 import 'package:polyroute/core/ffi/core_bridge.dart';
 import 'package:polyroute/core/ffi/core_providers.dart';
 import 'package:polyroute/core/models/model_catalog.dart';
+import 'package:polyroute/core/platform/external_browser.dart';
 import 'package:polyroute/core/theme/polyroute_theme.dart';
 import 'package:polyroute/core/widgets/polyroute_page.dart';
+import 'package:polyroute/features/chat/presentation/chat_markdown.dart';
 import 'package:polyroute/l10n/generated/app_localizations.dart';
 
 class _UiMessage {
@@ -40,6 +42,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   bool _sending = false;
   StreamSubscription<ChatEventView>? _subscription;
   final TextEditingController _inputController = TextEditingController();
+  final FocusNode _inputFocusNode = FocusNode();
 
   CoreBridge get _bridge => ref.read(coreBridgeProvider);
 
@@ -52,12 +55,19 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   @override
   void initState() {
     super.initState();
+    _inputFocusNode.addListener(_handleInputFocusChange);
     unawaited(_load());
+  }
+
+  void _handleInputFocusChange() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
     _subscription?.cancel();
+    _inputFocusNode.removeListener(_handleInputFocusChange);
+    _inputFocusNode.dispose();
     _inputController.dispose();
     super.dispose();
   }
@@ -189,15 +199,6 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     setState(() => _thinkingEffort = effort);
   }
 
-  void _startNewConversation() {
-    if (_sending) return;
-    setState(() {
-      _messages = [];
-      _conversationId = null;
-      _sendError = null;
-    });
-  }
-
   void _send() {
     final text = _inputController.text.trim();
     final model = _defaultModel;
@@ -281,14 +282,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
 
     return PolyRoutePage(
       title: l10n.chatTitle,
-      actions: [
-        if (_messages.isNotEmpty)
-          IconButton(
-            tooltip: l10n.chatNewAction,
-            onPressed: _sending ? null : _startNewConversation,
-            icon: const Icon(LucideIcons.plus, size: 20),
-          ),
-      ],
+      footer: _loading || _loadError != null
+          ? null
+          : _buildComposer(context, l10n),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -330,14 +326,6 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                   ),
                 ),
               ),
-            SizedBox(height: tokens.spacing.s8),
-            _buildModelSelector(context, l10n),
-            if (_selectedGroup != null) ...[
-              SizedBox(height: tokens.spacing.s8),
-              _buildThinkingSelector(context, l10n, _selectedGroup!),
-            ],
-            SizedBox(height: tokens.spacing.s8),
-            _buildComposer(context, l10n),
           ],
         ],
       ),
@@ -389,41 +377,50 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     final content = message.content.isEmpty && isAssistant
         ? l10n.chatSending
         : message.content;
-    return Padding(
-      padding: EdgeInsets.only(bottom: tokens.spacing.s8),
-      child: Container(
-        padding: EdgeInsets.all(tokens.spacing.s12),
-        decoration: BoxDecoration(
-          color: isAssistant ? colors.surface1 : colors.surface2,
-          borderRadius: BorderRadius.circular(tokens.radii.card),
-          border: Border.all(color: colors.hairline),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              isAssistant ? l10n.chatAssistantRole : l10n.chatYouRole,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: colors.inkSubtle,
+    return RepaintBoundary(
+      key: ObjectKey(message),
+      child: Padding(
+        padding: EdgeInsets.only(bottom: tokens.spacing.s8),
+        child: Container(
+          padding: EdgeInsets.all(tokens.spacing.s12),
+          decoration: BoxDecoration(
+            color: isAssistant ? colors.surface1 : colors.surface2,
+            borderRadius: BorderRadius.circular(tokens.radii.card),
+            border: Border.all(color: colors.hairline),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                isAssistant ? l10n.chatAssistantRole : l10n.chatYouRole,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: colors.inkSubtle,
+                ),
               ),
-            ),
-            SizedBox(height: tokens.spacing.s4),
-            SelectableText(
-              content,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: message.content.isEmpty && isAssistant
-                    ? colors.inkSubtle
-                    : colors.ink,
-              ),
-            ),
-          ],
+              SizedBox(height: tokens.spacing.s4),
+              if (isAssistant && message.content.isNotEmpty)
+                ChatMarkdown(
+                  data: message.content,
+                  onOpenLink: (uri) =>
+                      unawaited(ref.read(externalBrowserProvider)(uri)),
+                )
+              else
+                SelectableText(
+                  content,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: message.content.isEmpty && isAssistant
+                        ? colors.inkSubtle
+                        : colors.ink,
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildModelSelector(BuildContext context, AppLocalizations l10n) {
-    final theme = Theme.of(context);
     final tokens = context.tokens;
     final colors = tokens.colors;
     final groups = groupModels(_models);
@@ -437,60 +434,166 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       );
     }
 
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: tokens.spacing.s12),
-      decoration: BoxDecoration(
-        color: colors.surface1,
-        borderRadius: BorderRadius.circular(tokens.radii.control),
-        border: Border.all(color: colors.hairline),
-      ),
-      child: Row(
-        children: [
-          Text(
-            l10n.chatModelSelectorLabel,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: colors.inkSubtle,
-            ),
+    final selected = groups
+        .where((group) => group.key == selectedKey)
+        .firstOrNull;
+    final selectedLabel = selected == null
+        ? l10n.chatPlaceholderModel
+        : modelLabel(selected);
+
+    const menuWidth = 232.0;
+    return _selectorAnchor(
+      context: context,
+      key: const ValueKey('chat_model_selector'),
+      tooltip: l10n.chatModelSelectorLabel,
+      enabled: !_sending && groups.isNotEmpty,
+      menuWidth: menuWidth,
+      label: selectedLabel,
+      labelColor: selected == null ? colors.inkSubtle : colors.ink,
+      menuChildren: [
+        for (final group in groups)
+          _selectorMenuItem(
+            context: context,
+            label: modelLabel(group),
+            selected: group.key == selectedKey,
+            width: menuWidth,
+            onPressed: () => unawaited(_selectModel(group.key)),
           ),
-          SizedBox(width: tokens.spacing.s8),
-          Expanded(
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                key: const ValueKey('chat_model_selector'),
-                isExpanded: true,
-                dropdownColor: colors.surface2,
-                value: selectedKey,
-                hint: Text(
-                  l10n.chatPlaceholderModel,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: colors.inkSubtle,
-                    fontFamily: 'JetBrainsMono',
-                  ),
+      ],
+    );
+  }
+
+  Widget _selectorAnchor({
+    required BuildContext context,
+    required Key key,
+    required String tooltip,
+    required bool enabled,
+    required double menuWidth,
+    required String label,
+    required Color labelColor,
+    required List<Widget> menuChildren,
+  }) {
+    final theme = Theme.of(context);
+    final tokens = context.tokens;
+    final colors = tokens.colors;
+    return MenuAnchor(
+      alignmentOffset: Offset(0, tokens.spacing.s4),
+      consumeOutsideTap: true,
+      style: MenuStyle(
+        alignment: Alignment.bottomLeft,
+        backgroundColor: WidgetStatePropertyAll(colors.surface2),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        shadowColor: const WidgetStatePropertyAll(Colors.transparent),
+        elevation: const WidgetStatePropertyAll(0),
+        padding: WidgetStatePropertyAll(
+          EdgeInsets.symmetric(vertical: tokens.spacing.s8),
+        ),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(tokens.radii.card),
+            side: BorderSide(color: colors.borderControl),
+          ),
+        ),
+        minimumSize: WidgetStatePropertyAll(Size(menuWidth, 0)),
+        maximumSize: WidgetStatePropertyAll(Size(menuWidth, 320)),
+      ),
+      menuChildren: menuChildren,
+      builder: (context, controller, child) => Tooltip(
+        message: tooltip,
+        child: InkWell(
+          key: key,
+          borderRadius: BorderRadius.circular(tokens.radii.control),
+          onTap: enabled
+              ? () {
+                  if (controller.isOpen) {
+                    controller.close();
+                  } else {
+                    controller.open();
+                  }
+                }
+              : null,
+          child: child,
+        ),
+      ),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 40),
+        padding: EdgeInsets.symmetric(horizontal: tokens.spacing.s8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: labelColor,
+                  fontFamily: 'JetBrainsMono',
                 ),
-                items: [
-                  for (final group in groups)
-                    DropdownMenuItem<String>(
-                      value: group.key,
-                      child: Text(
-                        modelLabel(group),
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: colors.ink,
-                          fontFamily: 'JetBrainsMono',
-                        ),
-                      ),
-                    ),
-                ],
-                onChanged: _sending || groups.isEmpty
-                    ? null
-                    : (value) {
-                        if (value != null) unawaited(_selectModel(value));
-                      },
               ),
             ),
+            SizedBox(width: tokens.spacing.s4),
+            Icon(LucideIcons.chevronDown, size: 16, color: colors.inkSubtle),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _selectorMenuItem({
+    required BuildContext context,
+    required String label,
+    required bool selected,
+    required double width,
+    required VoidCallback onPressed,
+  }) {
+    final theme = Theme.of(context);
+    final tokens = context.tokens;
+    final colors = tokens.colors;
+    return MenuItemButton(
+      onPressed: onPressed,
+      style: ButtonStyle(
+        minimumSize: WidgetStatePropertyAll(Size(width, 44)),
+        padding: WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: tokens.spacing.s12),
+        ),
+        backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
+        overlayColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.pressed) ||
+              states.contains(WidgetState.hovered) ||
+              states.contains(WidgetState.focused)) {
+            return colors.hairline;
+          }
+          return Colors.transparent;
+        }),
+        foregroundColor: WidgetStatePropertyAll(colors.ink),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(tokens.radii.control),
           ),
-        ],
+        ),
+      ),
+      child: SizedBox(
+        width: width - tokens.spacing.s12 * 2,
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: colors.ink,
+                  fontFamily: 'JetBrainsMono',
+                ),
+              ),
+            ),
+            if (selected) ...[
+              SizedBox(width: tokens.spacing.s8),
+              Icon(LucideIcons.check, size: 16, color: colors.primaryText),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -500,7 +603,6 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     AppLocalizations l10n,
     ModelGroup group,
   ) {
-    final theme = Theme.of(context);
     final tokens = context.tokens;
     final colors = tokens.colors;
     final efforts = group.availableEfforts;
@@ -510,49 +612,25 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         : group.defaultEffort;
     final enabled = !_sending && efforts.length > 1;
 
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: tokens.spacing.s12),
-      decoration: BoxDecoration(
-        color: colors.surface1,
-        borderRadius: BorderRadius.circular(tokens.radii.control),
-        border: Border.all(color: colors.hairline),
-      ),
-      child: Row(
-        children: [
-          Text(
-            l10n.chatThinkingSelectorLabel,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: colors.inkSubtle,
-            ),
+    const menuWidth = 176.0;
+    return _selectorAnchor(
+      context: context,
+      key: const ValueKey('chat_thinking_selector'),
+      tooltip: l10n.chatThinkingSelectorLabel,
+      enabled: enabled,
+      menuWidth: menuWidth,
+      label: _thinkingLabel(l10n, selected),
+      labelColor: enabled ? colors.ink : colors.inkSubtle,
+      menuChildren: [
+        for (final effort in efforts)
+          _selectorMenuItem(
+            context: context,
+            label: _thinkingLabel(l10n, effort),
+            selected: effort == selected,
+            width: menuWidth,
+            onPressed: () => _selectThinking(effort),
           ),
-          SizedBox(width: tokens.spacing.s8),
-          Expanded(
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<ThinkingEffort>(
-                key: const ValueKey('chat_thinking_selector'),
-                isExpanded: true,
-                dropdownColor: colors.surface2,
-                value: selected,
-                items: [
-                  for (final effort in efforts)
-                    DropdownMenuItem<ThinkingEffort>(
-                      value: effort,
-                      child: Text(
-                        _thinkingLabel(l10n, effort),
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: colors.ink,
-                          fontFamily: 'JetBrainsMono',
-                        ),
-                      ),
-                    ),
-                ],
-                onChanged: enabled ? _selectThinking : null,
-              ),
-            ),
-          ),
-        ],
-      ),
+      ],
     );
   }
 
@@ -570,62 +648,154 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   }
 
   Widget _buildComposer(BuildContext context, AppLocalizations l10n) {
+    final theme = Theme.of(context);
     final tokens = context.tokens;
     final colors = tokens.colors;
+    final motion = context.motion;
+    final selectedGroup = _selectedGroup;
+    final focused = _inputFocusNode.hasFocus;
     final canSend =
         !_sending &&
         _defaultModel != null &&
         _inputController.text.trim().isNotEmpty;
-    return Container(
-      padding: EdgeInsets.all(tokens.spacing.s8),
+    return AnimatedContainer(
+      key: const ValueKey('chat_composer'),
+      duration: context.reduceMotion ? motion.instant : motion.fast,
+      curve: motion.standard,
+      padding: EdgeInsets.fromLTRB(
+        tokens.spacing.s12,
+        tokens.spacing.s12,
+        tokens.spacing.s8,
+        tokens.spacing.s8,
+      ),
       decoration: BoxDecoration(
         color: colors.surface1,
         borderRadius: BorderRadius.circular(tokens.radii.card),
-        border: Border.all(color: colors.hairline),
+        border: Border.all(
+          color: focused ? colors.primaryFocus : colors.borderControl,
+          width: focused ? 2 : 1,
+        ),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: TextField(
-              key: const ValueKey('chat_composer_input'),
-              controller: _inputController,
-              enabled: !_sending,
-              minLines: 1,
-              maxLines: 4,
-              textInputAction: TextInputAction.send,
-              onSubmitted: (_) => _send(),
-              onChanged: (_) => setState(() {}),
-              style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(color: colors.ink),
-              decoration: InputDecoration(
-                isDense: true,
-                border: InputBorder.none,
-                hintText: _defaultModel == null
-                    ? l10n.chatPlaceholderModel
-                    : l10n.chatComposerHint,
-                hintStyle: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: colors.inkSubtle),
+          TextField(
+            key: const ValueKey('chat_composer_input'),
+            controller: _inputController,
+            focusNode: _inputFocusNode,
+            enabled: !_sending,
+            minLines: 1,
+            maxLines: 6,
+            textInputAction: TextInputAction.send,
+            onSubmitted: (_) => _send(),
+            onChanged: (_) => setState(() {}),
+            style: theme.textTheme.bodyMedium?.copyWith(color: colors.ink),
+            cursorColor: colors.primaryFocus,
+            decoration: InputDecoration(
+              isDense: true,
+              contentPadding: EdgeInsets.zero,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              disabledBorder: InputBorder.none,
+              errorBorder: InputBorder.none,
+              focusedErrorBorder: InputBorder.none,
+              hintText: _defaultModel == null
+                  ? l10n.chatPlaceholderModel
+                  : l10n.chatComposerHint,
+              hintStyle: theme.textTheme.bodySmall?.copyWith(
+                color: colors.inkSubtle,
               ),
             ),
           ),
-          SizedBox(width: tokens.spacing.s4),
-          if (_sending)
-            Padding(
-              padding: EdgeInsets.all(tokens.spacing.s8),
-              child: SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
+          SizedBox(height: tokens.spacing.s8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 360),
+                    child: Row(
+                      children: [
+                        Flexible(
+                          flex: 3,
+                          child: _buildModelSelector(context, l10n),
+                        ),
+                        if (selectedGroup != null) ...[
+                          SizedBox(width: tokens.spacing.s8),
+                          Flexible(
+                            flex: 2,
+                            child: _buildThinkingSelector(
+                              context,
+                              l10n,
+                              selectedGroup,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
               ),
-            )
-          else
-            IconButton(
-              key: const ValueKey('chat_send_button'),
-              tooltip: l10n.chatSendButton,
-              onPressed: canSend ? _send : null,
-              icon: const Icon(LucideIcons.arrowUp, size: 20),
-            ),
+              SizedBox(width: tokens.spacing.s8),
+              if (_sending)
+                SizedBox(
+                  width: tokens.spacing.touchTarget,
+                  height: tokens.spacing.touchTarget,
+                  child: const Center(
+                    child: SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ),
+                )
+              else
+                SizedBox(
+                  width: tokens.spacing.touchTarget,
+                  height: tokens.spacing.touchTarget,
+                  child: Tooltip(
+                    message: l10n.chatSendButton,
+                    child: Semantics(
+                      button: true,
+                      enabled: canSend,
+                      label: l10n.chatSendButton,
+                      child: InkResponse(
+                        key: const ValueKey('chat_send_button'),
+                        onTap: canSend ? _send : null,
+                        radius: tokens.spacing.s24,
+                        containedInkWell: false,
+                        child: Center(
+                          child: AnimatedContainer(
+                            duration: context.reduceMotion
+                                ? motion.instant
+                                : motion.fast,
+                            curve: motion.standard,
+                            width: tokens.spacing.s32,
+                            height: tokens.spacing.s32,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: canSend ? colors.primary : colors.surface2,
+                            ),
+                            alignment: Alignment.center,
+                            child: Icon(
+                              LucideIcons.arrowUp,
+                              size: 16,
+                              color: canSend
+                                  ? colors.onPrimary
+                                  : colors.inkSubtle,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ],
       ),
     );

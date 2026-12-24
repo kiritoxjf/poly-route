@@ -102,9 +102,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatEmptyMessage => '选择默认模型后即可在这里对话，历史消息会自动保存。';
 
   @override
-  String get chatNewAction => '新建对话';
-
-  @override
   String get chatComposerHint => '输入消息…';
 
   @override
@@ -462,4 +459,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get chatThinkingMax => '最高';
+
+  @override
+  String get chatCodeBlockLabel => '代码';
+
+  @override
+  String get chatCopyCode => '复制代码';
+
+  @override
+  String get chatCodeCopied => '已复制';
 }

@@ -21,6 +21,7 @@ class PolyRouteBottomNavBar extends StatelessWidget {
   });
 
   static const pillKey = ValueKey('polyroute_nav_pill');
+  static const zoneKey = ValueKey('polyroute_nav_zone');
 
   final int currentIndex;
   final ValueChanged<int> onSelected;
@@ -33,55 +34,62 @@ class PolyRouteBottomNavBar extends StatelessWidget {
     final nav = tokens.navigation;
     final radius = BorderRadius.circular(tokens.radii.pill);
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        nav.horizontalInset,
-        0,
-        nav.horizontalInset,
-        nav.bottomInset,
+    return DecoratedBox(
+      key: zoneKey,
+      decoration: BoxDecoration(
+        color: colors.canvas,
+        border: Border(top: BorderSide(color: colors.hairline)),
       ),
-      child: SafeArea(
-        top: false,
-        child: Center(
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: nav.maxWidth),
-            child: ClipRRect(
-              key: pillKey,
-              borderRadius: radius,
-              child: BackdropFilter(
-                filter: ImageFilter.blur(
-                  sigmaX: nav.blurSigma,
-                  sigmaY: nav.blurSigma,
-                ),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: colors.navSurface,
-                    borderRadius: radius,
-                    border: Border.all(color: colors.navBorder),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          nav.horizontalInset,
+          nav.topInset,
+          nav.horizontalInset,
+          nav.bottomInset,
+        ),
+        child: SafeArea(
+          top: false,
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: nav.maxWidth),
+              child: ClipRRect(
+                key: pillKey,
+                borderRadius: radius,
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(
+                    sigmaX: nav.blurSigma,
+                    sigmaY: nav.blurSigma,
                   ),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: tokens.spacing.s4,
-                      vertical: tokens.spacing.s4 / 2,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: colors.navSurface,
+                      borderRadius: radius,
+                      border: Border.all(color: colors.navBorder),
                     ),
-                    child: Row(
-                      children: [
-                        for (
-                          var index = 0;
-                          index < AppTab.values.length;
-                          index++
-                        )
-                          Expanded(
-                            child: _NavItem(
-                              destination: AppTab.values[index],
-                              label: AppTab.values[index].label(l10n),
-                              selected: index == currentIndex,
-                              layout: _NavItemLayout.bottom,
-                              onTap: () => onSelected(index),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: tokens.spacing.s4,
+                        vertical: tokens.spacing.s4 / 2,
+                      ),
+                      child: Row(
+                        children: [
+                          for (
+                            var index = 0;
+                            index < AppTab.values.length;
+                            index++
+                          )
+                            Expanded(
+                              child: _NavItem(
+                                destination: AppTab.values[index],
+                                label: AppTab.values[index].label(l10n),
+                                selected: index == currentIndex,
+                                layout: _NavItemLayout.bottom,
+                                onTap: () => onSelected(index),
+                              ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),

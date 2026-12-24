@@ -1,13 +1,17 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:polyroute/app.dart';
 import 'package:polyroute/core/ffi/core_bridge.dart';
 import 'package:polyroute/core/ffi/core_providers.dart';
 import 'package:polyroute/core/platform/external_browser.dart';
+import 'package:polyroute/core/shell/polyroute_navigation.dart';
+import 'package:polyroute/core/widgets/polyroute_page.dart';
 import 'package:polyroute/l10n/generated/app_localizations.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -24,6 +28,7 @@ class _FakeCoreBridge implements CoreBridge {
   final Set<String> disabledModelIds = {};
   final List<String> sentTexts = [];
   final List<String> sentModelIds = [];
+  List<String>? replyDeltas;
   final List<ConversationView> conversations = [];
   final Map<String, List<ChatMessageView>> storedMessages = {};
   static const providerId = 'prov-cursor';
@@ -226,7 +231,8 @@ class _FakeCoreBridge implements CoreBridge {
         ),
       );
     }
-    final reply = 'Hello from $modelId';
+    final parts = replyDeltas ?? ['Hello from ', modelId];
+    final reply = parts.join();
     storedMessages.putIfAbsent(id, () => []).addAll([
       ChatMessageView(
         seq: 1,
@@ -243,16 +249,22 @@ class _FakeCoreBridge implements CoreBridge {
         createdAtMs: 2,
       ),
     ]);
-    return Stream<ChatEventView>.fromIterable([
+    final events = <ChatEventView>[
+      for (var i = 0; i < parts.length; i++)
+        ChatEventView(
+          seq: i + 1,
+          conversationId: id,
+          delta: parts[i],
+          done: false,
+        ),
       ChatEventView(
-        seq: 1,
+        seq: parts.length + 1,
         conversationId: id,
-        delta: 'Hello from ',
-        done: false,
+        delta: '',
+        done: true,
       ),
-      ChatEventView(seq: 2, conversationId: id, delta: modelId, done: false),
-      ChatEventView(seq: 3, conversationId: id, delta: '', done: true),
-    ]);
+    ];
+    return Stream<ChatEventView>.fromIterable(events);
   }
 
   @override
@@ -565,6 +577,59 @@ void main() {
     expect(bridge.sentModelIds, ['claude-4-sonnet']);
     expect(find.textContaining('Hello from claude-4-sonnet'), findsOneWidget);
     expect(find.text(l10n.chatAssistantRole), findsOneWidget);
+    expect(find.byIcon(LucideIcons.plus), findsNothing);
+  });
+
+  testWidgets('renders assistant markdown with code blocks and links', (
+    tester,
+  ) async {
+    final bridge = _FakeCoreBridge()
+      ..connected = true
+      ..fetchCalls = 1
+      ..replyDeltas = [
+        '## Summary\n\n',
+        'This is **bold** and `inline`.\n\n',
+        '```dart\nvoid main() {}\n```\n\n',
+        '[Docs](https://example.com)\n',
+      ]
+      ..defaultModel = ModelView(
+        providerId: _FakeCoreBridge.providerId,
+        modelId: 'claude-4-sonnet',
+        displayName: 'Claude 4 Sonnet',
+        supportsThinking: true,
+        supportsImages: true,
+        updatedAtMs: 2,
+      );
+    final openedUrls = <Uri>[];
+    await tester.pumpWidget(_buildApp(bridge, openedUrls: openedUrls));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('chat_composer_input')),
+      'Render markdown',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('chat_send_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MarkdownBody), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('chat_markdown_code_block')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('chat_markdown_copy_code')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('**bold**'), findsNothing);
+    expect(find.textContaining('This is bold and inline.'), findsOneWidget);
+    expect(find.textContaining('void main() {}'), findsOneWidget);
+
+    final docs = find.textContaining('Docs');
+    expect(docs, findsOneWidget);
+    await tester.tap(docs);
+    await tester.pump();
+    expect(openedUrls, [Uri.parse('https://example.com')]);
   });
 
   testWidgets('groups model variants and adjusts thinking level in chat', (
@@ -598,6 +663,71 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(bridge.sentModelIds, ['claude-4-sonnet-high-thinking']);
+  });
+
+  testWidgets('keeps chat selectors and send action inside one input bar', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final bridge = _FakeCoreBridge()
+      ..connected = true
+      ..fetchCalls = 1
+      ..defaultModel = ModelView(
+        providerId: _FakeCoreBridge.providerId,
+        modelId: 'claude-4-sonnet',
+        displayName: 'Claude 4 Sonnet',
+        supportsThinking: true,
+        supportsImages: true,
+        updatedAtMs: 2,
+      );
+    await tester.pumpWidget(_buildApp(bridge));
+    await tester.pumpAndSettle();
+
+    final composer = find.byKey(const ValueKey('chat_composer'));
+    expect(composer, findsOneWidget);
+    for (final key in const [
+      'chat_composer_input',
+      'chat_model_selector',
+      'chat_thinking_selector',
+      'chat_send_button',
+    ]) {
+      expect(
+        find.descendant(of: composer, matching: find.byKey(ValueKey(key))),
+        findsOneWidget,
+      );
+    }
+
+    final scroll = find.descendant(
+      of: find.byType(PolyRoutePage),
+      matching: find.byType(SingleChildScrollView),
+    );
+    final composerRect = tester.getRect(composer);
+    expect(tester.getRect(scroll).bottom, lessThanOrEqualTo(composerRect.top));
+    expect(
+      composerRect.bottom,
+      lessThanOrEqualTo(
+        tester.getRect(find.byKey(PolyRouteBottomNavBar.zoneKey)).top,
+      ),
+    );
+
+    for (final key in const ['chat_model_selector', 'chat_thinking_selector']) {
+      final trigger = find.byKey(ValueKey(key));
+      final triggerRect = tester.getRect(trigger);
+      await tester.tap(trigger);
+      await tester.pumpAndSettle();
+      final items = find.byType(MenuItemButton);
+      expect(items, findsWidgets);
+      for (final element in items.evaluate()) {
+        final box = element.renderObject! as RenderBox;
+        final rect = box.localToGlobal(Offset.zero) & box.size;
+        expect(rect.overlaps(triggerRect), isFalse);
+      }
+      await tester.tapAt(const Offset(380, 80));
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('directs users to Providers when no models are available', (

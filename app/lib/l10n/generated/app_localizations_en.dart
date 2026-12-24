@@ -105,9 +105,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Choose a default model to chat here. History is saved automatically.';
 
   @override
-  String get chatNewAction => 'New chat';
-
-  @override
   String get chatComposerHint => 'Type a message…';
 
   @override
@@ -493,4 +490,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatThinkingMax => 'Max';
+
+  @override
+  String get chatCodeBlockLabel => 'Code';
+
+  @override
+  String get chatCopyCode => 'Copy code';
+
+  @override
+  String get chatCodeCopied => 'Copied';
 }

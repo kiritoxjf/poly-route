@@ -263,12 +263,6 @@ abstract class AppLocalizations {
   /// **'Choose a default model to chat here. History is saved automatically.'**
   String get chatEmptyMessage;
 
-  /// Button that starts a new chat.
-  ///
-  /// In en, this message translates to:
-  /// **'New chat'**
-  String get chatNewAction;
-
   /// Type a message…
   ///
   /// In en, this message translates to:
@@ -970,6 +964,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Max'**
   String get chatThinkingMax;
+
+  /// Fallback code block language label
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get chatCodeBlockLabel;
+
+  /// Copy code block action
+  ///
+  /// In en, this message translates to:
+  /// **'Copy code'**
+  String get chatCopyCode;
+
+  /// Code copied confirmation
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get chatCodeCopied;
 }
 
 class _AppLocalizationsDelegate

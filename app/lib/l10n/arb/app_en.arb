@@ -117,10 +117,6 @@
   "@chatEmptyMessage": {
     "description": "Choose a default model to chat here. History is saved automatically."
   },
-  "chatNewAction": "New chat",
-  "@chatNewAction": {
-    "description": "Button that starts a new chat."
-  },
   "chatComposerHint": "Type a message…",
   "@chatComposerHint": {
     "description": "Type a message…"
@@ -565,5 +561,17 @@
   "chatThinkingMax": "Max",
   "@chatThinkingMax": {
     "description": "Max thinking level"
+  },
+  "chatCodeBlockLabel": "Code",
+  "@chatCodeBlockLabel": {
+    "description": "Fallback code block language label"
+  },
+  "chatCopyCode": "Copy code",
+  "@chatCopyCode": {
+    "description": "Copy code block action"
+  },
+  "chatCodeCopied": "Copied",
+  "@chatCodeCopied": {
+    "description": "Code copied confirmation"
   }
 }

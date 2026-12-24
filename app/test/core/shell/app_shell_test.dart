@@ -6,6 +6,7 @@ import 'package:polyroute/core/ffi/core_bridge.dart';
 import 'package:polyroute/core/ffi/core_providers.dart';
 import 'package:polyroute/core/shell/polyroute_navigation.dart';
 import 'package:polyroute/core/theme/polyroute_tokens.dart';
+import 'package:polyroute/core/widgets/polyroute_page.dart';
 import 'package:polyroute/l10n/generated/app_localizations.dart';
 
 class _EmptyBridge implements CoreBridge {
@@ -163,6 +164,33 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text(l10n.routingEmptyTitle), findsOneWidget);
+  });
+
+  testWidgets('main content and bottom navigation occupy separate zones', (
+    tester,
+  ) async {
+    await _pumpAppAt(tester, const Size(400, 800));
+
+    final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
+    expect(scaffold.extendBody, isFalse);
+
+    final pageRect = tester.getRect(find.byType(PolyRoutePage));
+    final zone = find.byKey(PolyRouteBottomNavBar.zoneKey);
+    final pill = find.byKey(PolyRouteBottomNavBar.pillKey);
+    final zoneRect = tester.getRect(zone);
+    final pillRect = tester.getRect(pill);
+
+    expect(pageRect.bottom, lessThanOrEqualTo(zoneRect.top));
+    expect(pillRect.top, greaterThan(zoneRect.top));
+
+    final zoneBox = tester.widget<DecoratedBox>(zone);
+    final decoration = zoneBox.decoration as BoxDecoration;
+    final tokens = Theme.of(tester.element(zone)).extension<PolyRouteTokens>()!;
+    expect(decoration.color, tokens.colors.canvas);
+    expect(
+      decoration.border,
+      Border(top: BorderSide(color: tokens.colors.hairline)),
+    );
   });
 
   testWidgets('short wide window keeps rail labels readable', (tester) async {
