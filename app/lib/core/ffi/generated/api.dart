@@ -221,6 +221,10 @@ class ChatEventDto {
   final String delta;
   final bool done;
   final String? errorCode;
+  final String? modelId;
+  final BigInt? durationMs;
+  final BigInt? inputTokens;
+  final BigInt? outputTokens;
 
   const ChatEventDto({
     required this.seq,
@@ -228,6 +232,10 @@ class ChatEventDto {
     required this.delta,
     required this.done,
     this.errorCode,
+    this.modelId,
+    this.durationMs,
+    this.inputTokens,
+    this.outputTokens,
   });
 
   @override
@@ -236,7 +244,11 @@ class ChatEventDto {
       conversationId.hashCode ^
       delta.hashCode ^
       done.hashCode ^
-      errorCode.hashCode;
+      errorCode.hashCode ^
+      modelId.hashCode ^
+      durationMs.hashCode ^
+      inputTokens.hashCode ^
+      outputTokens.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -247,7 +259,11 @@ class ChatEventDto {
           conversationId == other.conversationId &&
           delta == other.delta &&
           done == other.done &&
-          errorCode == other.errorCode;
+          errorCode == other.errorCode &&
+          modelId == other.modelId &&
+          durationMs == other.durationMs &&
+          inputTokens == other.inputTokens &&
+          outputTokens == other.outputTokens;
 }
 
 /// Persisted chat message.
@@ -257,6 +273,10 @@ class ChatMessageDto {
   final String role;
   final String content;
   final PlatformInt64 createdAtMs;
+  final String? modelId;
+  final BigInt? durationMs;
+  final BigInt? inputTokens;
+  final BigInt? outputTokens;
 
   const ChatMessageDto({
     required this.seq,
@@ -264,6 +284,10 @@ class ChatMessageDto {
     required this.role,
     required this.content,
     required this.createdAtMs,
+    this.modelId,
+    this.durationMs,
+    this.inputTokens,
+    this.outputTokens,
   });
 
   @override
@@ -272,7 +296,11 @@ class ChatMessageDto {
       conversationId.hashCode ^
       role.hashCode ^
       content.hashCode ^
-      createdAtMs.hashCode;
+      createdAtMs.hashCode ^
+      modelId.hashCode ^
+      durationMs.hashCode ^
+      inputTokens.hashCode ^
+      outputTokens.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -283,7 +311,11 @@ class ChatMessageDto {
           conversationId == other.conversationId &&
           role == other.role &&
           content == other.content &&
-          createdAtMs == other.createdAtMs;
+          createdAtMs == other.createdAtMs &&
+          modelId == other.modelId &&
+          durationMs == other.durationMs &&
+          inputTokens == other.inputTokens &&
+          outputTokens == other.outputTokens;
 }
 
 /// Request for one streamed chat turn.

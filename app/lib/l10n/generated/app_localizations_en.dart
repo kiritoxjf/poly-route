@@ -499,4 +499,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatCodeCopied => 'Copied';
+
+  @override
+  String chatTurnDuration(String seconds) {
+    return '${seconds}s';
+  }
+
+  @override
+  String chatTurnTokens(int input, int output) {
+    return '$input in · $output out';
+  }
+
+  @override
+  String chatTurnInputTokens(int input) {
+    return '$input in';
+  }
+
+  @override
+  String chatTurnOutputTokens(int output) {
+    return '$output out';
+  }
 }

@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 ///
 /// Must be compatible with the Rust Core `CONTRACT_VERSION`: equal major and
 /// client minor not newer than Core minor.
-const String kCoreContractVersion = '1.2.0';
+const String kCoreContractVersion = '1.3.0';
 
 /// App version shown in About and sent during Core initialization.
 const String kAppVersion = '0.1.0';
@@ -174,6 +174,10 @@ class ChatMessageView {
     required this.role,
     required this.content,
     required this.createdAtMs,
+    this.modelId,
+    this.durationMs,
+    this.inputTokens,
+    this.outputTokens,
   });
 
   final int seq;
@@ -181,6 +185,10 @@ class ChatMessageView {
   final String role;
   final String content;
   final int createdAtMs;
+  final String? modelId;
+  final int? durationMs;
+  final int? inputTokens;
+  final int? outputTokens;
 }
 
 /// Event from a chat stream; `done` is always the terminal event.
@@ -191,6 +199,10 @@ class ChatEventView {
     required this.delta,
     required this.done,
     this.errorCode,
+    this.modelId,
+    this.durationMs,
+    this.inputTokens,
+    this.outputTokens,
   });
 
   final int seq;
@@ -198,6 +210,10 @@ class ChatEventView {
   final String delta;
   final bool done;
   final String? errorCode;
+  final String? modelId;
+  final int? durationMs;
+  final int? inputTokens;
+  final int? outputTokens;
 }
 
 /// One event from the M1 development echo stream.

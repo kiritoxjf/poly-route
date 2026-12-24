@@ -573,5 +573,34 @@
   "chatCodeCopied": "Copied",
   "@chatCodeCopied": {
     "description": "Code copied confirmation"
+  },
+  "chatTurnDuration": "{seconds}s",
+  "@chatTurnDuration": {
+    "description": "Assistant turn duration",
+    "placeholders": {
+      "seconds": {"type": "String"}
+    }
+  },
+  "chatTurnTokens": "{input} in · {output} out",
+  "@chatTurnTokens": {
+    "description": "Assistant turn token usage",
+    "placeholders": {
+      "input": {"type": "int"},
+      "output": {"type": "int"}
+    }
+  },
+  "chatTurnInputTokens": "{input} in",
+  "@chatTurnInputTokens": {
+    "description": "Assistant turn input tokens",
+    "placeholders": {
+      "input": {"type": "int"}
+    }
+  },
+  "chatTurnOutputTokens": "{output} out",
+  "@chatTurnOutputTokens": {
+    "description": "Assistant turn output tokens",
+    "placeholders": {
+      "output": {"type": "int"}
+    }
   }
 }

@@ -20,7 +20,7 @@ use thiserror::Error;
 use zeroize::Zeroize;
 
 /// Current schema version. Bump only by appending a migration.
-pub const SCHEMA_VERSION: u32 = 3;
+pub const SCHEMA_VERSION: u32 = 4;
 
 /// Storage failure mapped to a stable Core error at the FFI boundary.
 #[derive(Debug, Error)]
@@ -96,6 +96,19 @@ pub struct ChatMessageRecord {
     pub role: String,
     pub content: String,
     pub created_at_ms: i64,
+    pub model_id: Option<String>,
+    pub duration_ms: Option<u64>,
+    pub input_tokens: Option<u64>,
+    pub output_tokens: Option<u64>,
+}
+
+/// Usage recorded for one completed assistant turn. Missing upstream values stay unset.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AssistantTurnMeta {
+    pub model_id: Option<String>,
+    pub duration_ms: Option<u64>,
+    pub input_tokens: Option<u64>,
+    pub output_tokens: Option<u64>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -581,10 +594,39 @@ impl Storage {
         content: &str,
         now_ms: i64,
     ) -> Result<ChatMessageRecord, StorageError> {
+        self.append_message_with_meta(
+            conversation_id,
+            role,
+            content,
+            now_ms,
+            AssistantTurnMeta::default(),
+        )
+    }
+
+    /// Appends a message with optional assistant-turn usage and returns the stored row.
+    pub fn append_message_with_meta(
+        &mut self,
+        conversation_id: &str,
+        role: &str,
+        content: &str,
+        now_ms: i64,
+        meta: AssistantTurnMeta,
+    ) -> Result<ChatMessageRecord, StorageError> {
         self.connection.execute(
-            "INSERT INTO messages (conversation_id, role, content, created_at_ms)
-             VALUES (?1, ?2, ?3, ?4)",
-            params![conversation_id, role, content, now_ms],
+            "INSERT INTO messages (
+                conversation_id, role, content, created_at_ms,
+                model_id, duration_ms, input_tokens, output_tokens
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![
+                conversation_id,
+                role,
+                content,
+                now_ms,
+                meta.model_id,
+                meta.duration_ms.map(|value| value as i64),
+                meta.input_tokens.map(|value| value as i64),
+                meta.output_tokens.map(|value| value as i64),
+            ],
         )?;
         let seq = self.connection.last_insert_rowid() as u32;
         self.connection.execute(
@@ -597,6 +639,10 @@ impl Storage {
             role: role.to_string(),
             content: content.to_string(),
             created_at_ms: now_ms,
+            model_id: meta.model_id,
+            duration_ms: meta.duration_ms,
+            input_tokens: meta.input_tokens,
+            output_tokens: meta.output_tokens,
         })
     }
 
@@ -629,7 +675,8 @@ impl Storage {
         conversation_id: &str,
     ) -> Result<Vec<ChatMessageRecord>, StorageError> {
         let mut statement = self.connection.prepare(
-            "SELECT seq, conversation_id, role, content, created_at_ms
+            "SELECT seq, conversation_id, role, content, created_at_ms,
+                    model_id, duration_ms, input_tokens, output_tokens
              FROM messages WHERE conversation_id = ?1 ORDER BY seq ASC",
         )?;
         let rows = statement.query_map(params![conversation_id], |row| {
@@ -639,6 +686,10 @@ impl Storage {
                 role: row.get(2)?,
                 content: row.get(3)?,
                 created_at_ms: row.get(4)?,
+                model_id: row.get(5)?,
+                duration_ms: row.get::<_, Option<i64>>(6)?.map(|value| value as u64),
+                input_tokens: row.get::<_, Option<i64>>(7)?.map(|value| value as u64),
+                output_tokens: row.get::<_, Option<i64>>(8)?.map(|value| value as u64),
             })
         })?;
         let mut messages = Vec::new();
@@ -730,6 +781,17 @@ fn migrate(connection: &Connection) -> Result<(), StorageError> {
                PRIMARY KEY (provider_id, model_id)
              );
              PRAGMA user_version = 3;
+             COMMIT;",
+        )?;
+    }
+    if current < 4 {
+        connection.execute_batch(
+            "BEGIN;
+             ALTER TABLE messages ADD COLUMN model_id TEXT;
+             ALTER TABLE messages ADD COLUMN duration_ms INTEGER;
+             ALTER TABLE messages ADD COLUMN input_tokens INTEGER;
+             ALTER TABLE messages ADD COLUMN output_tokens INTEGER;
+             PRAGMA user_version = 4;
              COMMIT;",
         )?;
     }
@@ -845,7 +907,14 @@ mod tests {
         // Recreate a v2 database (v3 only adds the availability table).
         storage
             .connection
-            .execute_batch("DROP TABLE disabled_models; PRAGMA user_version = 2;")
+            .execute_batch(
+                "DROP TABLE disabled_models;
+                 ALTER TABLE messages DROP COLUMN model_id;
+                 ALTER TABLE messages DROP COLUMN duration_ms;
+                 ALTER TABLE messages DROP COLUMN input_tokens;
+                 ALTER TABLE messages DROP COLUMN output_tokens;
+                 PRAGMA user_version = 2;",
+            )
             .unwrap();
         drop(storage);
         let mut storage = Storage::open(&dir, &[3u8; 32]).unwrap();
@@ -931,7 +1000,57 @@ mod tests {
         assert_eq!(messages.len(), 2);
         assert_eq!(messages[0].role, "user");
         assert_eq!(messages[1].content, "Hi");
+        assert!(messages[1].model_id.is_none());
         assert_eq!(storage.list_conversations().unwrap().len(), 1);
+
+        storage
+            .append_message_with_meta(
+                &conversation.id,
+                "assistant",
+                "Done",
+                13,
+                AssistantTurnMeta {
+                    model_id: Some("claude-4-sonnet".into()),
+                    duration_ms: Some(1500),
+                    input_tokens: Some(12),
+                    output_tokens: Some(34),
+                },
+            )
+            .unwrap();
+        let messages = storage.list_messages(&conversation.id).unwrap();
+        assert_eq!(messages[2].model_id.as_deref(), Some("claude-4-sonnet"));
+        assert_eq!(messages[2].duration_ms, Some(1500));
+        assert_eq!(messages[2].input_tokens, Some(12));
+        assert_eq!(messages[2].output_tokens, Some(34));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn message_usage_columns_survive_v3_migration() {
+        let dir = temp_dir("usage");
+        let mut storage = Storage::open(&dir, &[9u8; 32]).unwrap();
+        let conversation = storage
+            .create_conversation("provider-1", "claude-4-sonnet", "Hello", 10)
+            .unwrap();
+        storage
+            .connection
+            .execute_batch(
+                "ALTER TABLE messages DROP COLUMN model_id;
+                 ALTER TABLE messages DROP COLUMN duration_ms;
+                 ALTER TABLE messages DROP COLUMN input_tokens;
+                 ALTER TABLE messages DROP COLUMN output_tokens;
+                 PRAGMA user_version = 3;",
+            )
+            .unwrap();
+        drop(storage);
+        let mut storage = Storage::open(&dir, &[9u8; 32]).unwrap();
+        assert_eq!(storage.schema_version().unwrap(), SCHEMA_VERSION);
+        storage
+            .append_message(&conversation.id, "user", "Hello", 11)
+            .unwrap();
+        let messages = storage.list_messages(&conversation.id).unwrap();
+        assert_eq!(messages.len(), 1);
+        assert!(messages[0].duration_ms.is_none());
         let _ = std::fs::remove_dir_all(dir);
     }
 }

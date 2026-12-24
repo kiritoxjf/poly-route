@@ -45,7 +45,7 @@ class _FakeCoreBridge implements CoreBridge {
     return const HandshakeView(
       contractVersion: kCoreContractVersion,
       coreVersion: '0.1.0',
-      schemaVersion: 3,
+      schemaVersion: 4,
       capabilities: ['dev.echo', 'provider.subscription.cursor', 'chat.cursor'],
       initializedAtMs: 0,
     );
@@ -268,6 +268,10 @@ class _FakeCoreBridge implements CoreBridge {
         role: 'assistant',
         content: reply,
         createdAtMs: 2,
+        modelId: modelId,
+        durationMs: 1200,
+        inputTokens: 8,
+        outputTokens: 16,
       ),
     ]);
     final events = <ChatEventView>[
@@ -283,6 +287,10 @@ class _FakeCoreBridge implements CoreBridge {
         conversationId: id,
         delta: '',
         done: true,
+        modelId: modelId,
+        durationMs: 1200,
+        inputTokens: 8,
+        outputTokens: 16,
       ),
     ];
     return Stream<ChatEventView>.fromIterable(events);
@@ -607,6 +615,11 @@ void main() {
       findsNothing,
     );
     expect(find.byIcon(LucideIcons.plus), findsNothing);
+    expect(find.byKey(const ValueKey('chat_message_meta')), findsOneWidget);
+    expect(find.textContaining('Claude 4 Sonnet·Cursor'), findsWidgets);
+    expect(find.textContaining('1.2s'), findsOneWidget);
+    expect(find.textContaining('8 in'), findsOneWidget);
+    expect(find.textContaining('16 out'), findsOneWidget);
   });
 
   testWidgets('renders assistant markdown with code blocks and links', (

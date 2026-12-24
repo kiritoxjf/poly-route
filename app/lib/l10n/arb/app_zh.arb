@@ -147,5 +147,9 @@
   "chatThinkingMax": "最高",
   "chatCodeBlockLabel": "代码",
   "chatCopyCode": "复制代码",
-  "chatCodeCopied": "已复制"
+  "chatCodeCopied": "已复制",
+  "chatTurnDuration": "{seconds} 秒",
+  "chatTurnTokens": "输入 {input} · 输出 {output}",
+  "chatTurnInputTokens": "输入 {input}",
+  "chatTurnOutputTokens": "输出 {output}"
 }

@@ -24,7 +24,9 @@ use polyroute_core::{
 use polyroute_provider::{
     generate_pkce, generate_uuid, ChatDelta, ChatMessage, CursorClient, PollOutcome,
 };
-use polyroute_storage::{ChatMessageRecord, ConversationRecord, ModelRecord, Storage};
+use polyroute_storage::{
+    AssistantTurnMeta, ChatMessageRecord, ConversationRecord, ModelRecord, Storage,
+};
 use sha2::{Digest, Sha256};
 use zeroize::{Zeroize, Zeroizing};
 
@@ -623,6 +625,10 @@ pub struct ChatMessageDto {
     pub role: String,
     pub content: String,
     pub created_at_ms: i64,
+    pub model_id: Option<String>,
+    pub duration_ms: Option<u64>,
+    pub input_tokens: Option<u64>,
+    pub output_tokens: Option<u64>,
 }
 
 /// Request for one streamed chat turn.
@@ -643,6 +649,10 @@ pub struct ChatEventDto {
     pub delta: String,
     pub done: bool,
     pub error_code: Option<String>,
+    pub model_id: Option<String>,
+    pub duration_ms: Option<u64>,
+    pub input_tokens: Option<u64>,
+    pub output_tokens: Option<u64>,
 }
 
 impl CoreEngine {
@@ -959,10 +969,11 @@ impl CoreEngine {
         &mut self,
         conversation_id: &str,
         content: &str,
+        meta: AssistantTurnMeta,
     ) -> Result<ChatMessageDto, CoreError> {
         let row = self
             .storage
-            .append_message(conversation_id, "assistant", content, now_ms())
+            .append_message_with_meta(conversation_id, "assistant", content, now_ms(), meta)
             .map_err(CoreError::from)?;
         Ok(chat_message_dto(&row))
     }
@@ -994,6 +1005,10 @@ fn chat_message_dto(row: &ChatMessageRecord) -> ChatMessageDto {
         role: row.role.clone(),
         content: row.content.clone(),
         created_at_ms: row.created_at_ms,
+        model_id: row.model_id.clone(),
+        duration_ms: row.duration_ms,
+        input_tokens: row.input_tokens,
+        output_tokens: row.output_tokens,
     }
 }
 
@@ -1129,6 +1144,10 @@ pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
                 delta: String::new(),
                 done: true,
                 error_code: Some(error.code),
+                model_id: None,
+                duration_ms: None,
+                input_tokens: None,
+                output_tokens: None,
             });
             return;
         }
@@ -1137,13 +1156,16 @@ pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
     thread::spawn(move || {
         let mut seq = 1u32;
         let mut assistant = String::new();
+        let mut input_tokens = None;
+        let mut output_tokens = None;
+        let started = std::time::Instant::now();
         let result = start.client.stream_chat(
             &start.access_token,
             &start.model_id,
             &start.conversation_id,
             &start.messages,
-            &mut |delta| {
-                if let ChatDelta::Text(text) = delta {
+            &mut |delta| match delta {
+                ChatDelta::Text(text) => {
                     assistant.push_str(&text);
                     let _ = sink.add(ChatEventDto {
                         seq,
@@ -1151,20 +1173,43 @@ pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
                         delta: text,
                         done: false,
                         error_code: None,
+                        model_id: None,
+                        duration_ms: None,
+                        input_tokens: None,
+                        output_tokens: None,
                     });
                     seq = seq.saturating_add(1);
                 }
+                ChatDelta::TurnUsage {
+                    input_tokens: reported_input,
+                    output_tokens: reported_output,
+                } => {
+                    if reported_input.is_some() {
+                        input_tokens = reported_input;
+                    }
+                    if reported_output.is_some() {
+                        output_tokens = reported_output;
+                    }
+                }
+                ChatDelta::Thinking(_) => {}
             },
         );
+        let duration_ms = Some(started.elapsed().as_millis() as u64);
         match result {
             Ok(full_text) => {
+                let meta = AssistantTurnMeta {
+                    model_id: Some(start.model_id.clone()),
+                    duration_ms,
+                    input_tokens,
+                    output_tokens,
+                };
                 let persisted = if full_text.is_empty() {
                     Ok(())
                 } else {
                     with_runtime(|runtime| {
                         runtime
                             .engine_mut()?
-                            .append_assistant_message(&conversation_id, &full_text)
+                            .append_assistant_message(&conversation_id, &full_text, meta.clone())
                             .map(|_| ())
                     })
                     .map_err(|error| error.code)
@@ -1176,6 +1221,10 @@ pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
                     delta: String::new(),
                     done: true,
                     error_code,
+                    model_id: meta.model_id,
+                    duration_ms: meta.duration_ms,
+                    input_tokens: meta.input_tokens,
+                    output_tokens: meta.output_tokens,
                 });
             }
             Err(error) => {
@@ -1183,7 +1232,16 @@ pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
                     let _ = with_runtime(|runtime| {
                         runtime
                             .engine_mut()?
-                            .append_assistant_message(&conversation_id, &assistant)
+                            .append_assistant_message(
+                                &conversation_id,
+                                &assistant,
+                                AssistantTurnMeta {
+                                    model_id: Some(start.model_id.clone()),
+                                    duration_ms,
+                                    input_tokens,
+                                    output_tokens,
+                                },
+                            )
                             .map(|_| ())
                     });
                 }
@@ -1193,6 +1251,10 @@ pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
                     delta: String::new(),
                     done: true,
                     error_code: Some(error.code),
+                    model_id: None,
+                    duration_ms: None,
+                    input_tokens: None,
+                    output_tokens: None,
                 });
             }
         }

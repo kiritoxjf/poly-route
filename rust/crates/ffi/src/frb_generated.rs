@@ -764,12 +764,20 @@ impl SseDecode for crate::api::ChatEventDto {
         let mut var_delta = <String>::sse_decode(deserializer);
         let mut var_done = <bool>::sse_decode(deserializer);
         let mut var_errorCode = <Option<String>>::sse_decode(deserializer);
+        let mut var_modelId = <Option<String>>::sse_decode(deserializer);
+        let mut var_durationMs = <Option<u64>>::sse_decode(deserializer);
+        let mut var_inputTokens = <Option<u64>>::sse_decode(deserializer);
+        let mut var_outputTokens = <Option<u64>>::sse_decode(deserializer);
         return crate::api::ChatEventDto {
             seq: var_seq,
             conversation_id: var_conversationId,
             delta: var_delta,
             done: var_done,
             error_code: var_errorCode,
+            model_id: var_modelId,
+            duration_ms: var_durationMs,
+            input_tokens: var_inputTokens,
+            output_tokens: var_outputTokens,
         };
     }
 }
@@ -782,12 +790,20 @@ impl SseDecode for crate::api::ChatMessageDto {
         let mut var_role = <String>::sse_decode(deserializer);
         let mut var_content = <String>::sse_decode(deserializer);
         let mut var_createdAtMs = <i64>::sse_decode(deserializer);
+        let mut var_modelId = <Option<String>>::sse_decode(deserializer);
+        let mut var_durationMs = <Option<u64>>::sse_decode(deserializer);
+        let mut var_inputTokens = <Option<u64>>::sse_decode(deserializer);
+        let mut var_outputTokens = <Option<u64>>::sse_decode(deserializer);
         return crate::api::ChatMessageDto {
             seq: var_seq,
             conversation_id: var_conversationId,
             role: var_role,
             content: var_content,
             created_at_ms: var_createdAtMs,
+            model_id: var_modelId,
+            duration_ms: var_durationMs,
+            input_tokens: var_inputTokens,
+            output_tokens: var_outputTokens,
         };
     }
 }
@@ -1476,6 +1492,10 @@ impl flutter_rust_bridge::IntoDart for crate::api::ChatEventDto {
             self.delta.into_into_dart().into_dart(),
             self.done.into_into_dart().into_dart(),
             self.error_code.into_into_dart().into_dart(),
+            self.model_id.into_into_dart().into_dart(),
+            self.duration_ms.into_into_dart().into_dart(),
+            self.input_tokens.into_into_dart().into_dart(),
+            self.output_tokens.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -1495,6 +1515,10 @@ impl flutter_rust_bridge::IntoDart for crate::api::ChatMessageDto {
             self.role.into_into_dart().into_dart(),
             self.content.into_into_dart().into_dart(),
             self.created_at_ms.into_into_dart().into_dart(),
+            self.model_id.into_into_dart().into_dart(),
+            self.duration_ms.into_into_dart().into_dart(),
+            self.input_tokens.into_into_dart().into_dart(),
+            self.output_tokens.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -1994,6 +2018,10 @@ impl SseEncode for crate::api::ChatEventDto {
         <String>::sse_encode(self.delta, serializer);
         <bool>::sse_encode(self.done, serializer);
         <Option<String>>::sse_encode(self.error_code, serializer);
+        <Option<String>>::sse_encode(self.model_id, serializer);
+        <Option<u64>>::sse_encode(self.duration_ms, serializer);
+        <Option<u64>>::sse_encode(self.input_tokens, serializer);
+        <Option<u64>>::sse_encode(self.output_tokens, serializer);
     }
 }
 
@@ -2005,6 +2033,10 @@ impl SseEncode for crate::api::ChatMessageDto {
         <String>::sse_encode(self.role, serializer);
         <String>::sse_encode(self.content, serializer);
         <i64>::sse_encode(self.created_at_ms, serializer);
+        <Option<String>>::sse_encode(self.model_id, serializer);
+        <Option<u64>>::sse_encode(self.duration_ms, serializer);
+        <Option<u64>>::sse_encode(self.input_tokens, serializer);
+        <Option<u64>>::sse_encode(self.output_tokens, serializer);
     }
 }
 

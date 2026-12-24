@@ -239,6 +239,10 @@ class FrbCoreBridge implements CoreBridge {
             role: dto.role,
             content: dto.content,
             createdAtMs: dto.createdAtMs.toInt(),
+            modelId: dto.modelId,
+            durationMs: dto.durationMs?.toInt(),
+            inputTokens: dto.inputTokens?.toInt(),
+            outputTokens: dto.outputTokens?.toInt(),
           ),
         ),
       );
@@ -269,6 +273,10 @@ class FrbCoreBridge implements CoreBridge {
             delta: event.delta,
             done: event.done,
             errorCode: event.errorCode,
+            modelId: event.modelId,
+            durationMs: event.durationMs?.toInt(),
+            inputTokens: event.inputTokens?.toInt(),
+            outputTokens: event.outputTokens?.toInt(),
           ),
         );
   }

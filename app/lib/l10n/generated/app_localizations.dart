@@ -982,6 +982,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Copied'**
   String get chatCodeCopied;
+
+  /// Assistant turn duration
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds}s'**
+  String chatTurnDuration(String seconds);
+
+  /// Assistant turn token usage
+  ///
+  /// In en, this message translates to:
+  /// **'{input} in · {output} out'**
+  String chatTurnTokens(int input, int output);
+
+  /// Assistant turn input tokens
+  ///
+  /// In en, this message translates to:
+  /// **'{input} in'**
+  String chatTurnInputTokens(int input);
+
+  /// Assistant turn output tokens
+  ///
+  /// In en, this message translates to:
+  /// **'{output} out'**
+  String chatTurnOutputTokens(int output);
 }
 
 class _AppLocalizationsDelegate

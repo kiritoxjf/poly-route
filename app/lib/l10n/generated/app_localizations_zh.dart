@@ -468,4 +468,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get chatCodeCopied => '已复制';
+
+  @override
+  String chatTurnDuration(String seconds) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String chatTurnTokens(int input, int output) {
+    return '输入 $input · 输出 $output';
+  }
+
+  @override
+  String chatTurnInputTokens(int input) {
+    return '输入 $input';
+  }
+
+  @override
+  String chatTurnOutputTokens(int output) {
+    return '输出 $output';
+  }
 }

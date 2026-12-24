@@ -16,10 +16,21 @@ import 'package:polyroute/features/chat/presentation/chat_markdown.dart';
 import 'package:polyroute/l10n/generated/app_localizations.dart';
 
 class _UiMessage {
-  _UiMessage({required this.role, required this.content});
+  _UiMessage({
+    required this.role,
+    required this.content,
+    this.modelId,
+    this.durationMs,
+    this.inputTokens,
+    this.outputTokens,
+  });
 
   final String role;
   String content;
+  String? modelId;
+  int? durationMs;
+  int? inputTokens;
+  int? outputTokens;
 }
 
 class ChatPage extends ConsumerStatefulWidget {
@@ -113,7 +124,16 @@ class _ChatPageState extends ConsumerState<ChatPage> {
           conversationId: conversationId,
         );
         messages.addAll(
-          rows.map((row) => _UiMessage(role: row.role, content: row.content)),
+          rows.map(
+            (row) => _UiMessage(
+              role: row.role,
+              content: row.content,
+              modelId: row.modelId,
+              durationMs: row.durationMs,
+              inputTokens: row.inputTokens,
+              outputTokens: row.outputTokens,
+            ),
+          ),
         );
       }
       if (!mounted) return;
@@ -279,6 +299,13 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               }
               if (event.done) {
                 _sending = false;
+                if (_messages.isNotEmpty) {
+                  final last = _messages.last;
+                  last.modelId = event.modelId;
+                  last.durationMs = event.durationMs;
+                  last.inputTokens = event.inputTokens;
+                  last.outputTokens = event.outputTokens;
+                }
               }
             });
           },
@@ -443,6 +470,12 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                   : colors.ink,
             ),
           ),
+        if (isAssistant && message.content.isNotEmpty) ...[
+          if (_messageMeta(context, l10n, message) case final meta?) ...[
+            SizedBox(height: tokens.spacing.s4),
+            meta,
+          ],
+        ],
       ],
     );
     return RepaintBoundary(
@@ -469,6 +502,64 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 ),
               ),
       ),
+    );
+  }
+
+  Widget? _messageMeta(
+    BuildContext context,
+    AppLocalizations l10n,
+    _UiMessage message,
+  ) {
+    final parts = <String>[];
+    final modelId = message.modelId?.trim();
+    if (modelId != null && modelId.isNotEmpty) {
+      ModelView? matched;
+      for (final model in _models) {
+        if (model.modelId == modelId) {
+          matched = model;
+          break;
+        }
+      }
+      final name = matched == null
+          ? modelId
+          : groupForModel(_models, matched).displayLabel;
+      final providerId = matched?.providerId ?? _defaultModel?.providerId;
+      final provider = providerId == null ? null : _providerNames[providerId];
+      parts.add(
+        l10n.chatModelWithProvider(
+          name,
+          provider == null || provider.isEmpty
+              ? (providerId ?? modelId)
+              : provider,
+        ),
+      );
+    }
+    final durationMs = message.durationMs;
+    if (durationMs != null) {
+      final seconds = durationMs / 1000;
+      parts.add(
+        l10n.chatTurnDuration(
+          seconds >= 10
+              ? seconds.toStringAsFixed(0)
+              : seconds.toStringAsFixed(1),
+        ),
+      );
+    }
+    final inputTokens = message.inputTokens;
+    final outputTokens = message.outputTokens;
+    if (inputTokens != null && outputTokens != null) {
+      parts.add(l10n.chatTurnTokens(inputTokens, outputTokens));
+    } else if (inputTokens != null) {
+      parts.add(l10n.chatTurnInputTokens(inputTokens));
+    } else if (outputTokens != null) {
+      parts.add(l10n.chatTurnOutputTokens(outputTokens));
+    }
+    if (parts.isEmpty) return null;
+    final colors = context.tokens.colors;
+    return Text(
+      parts.join(' · '),
+      key: const ValueKey('chat_message_meta'),
+      style: context.monoText(color: colors.inkSubtle, fontSize: 11),
     );
   }
 

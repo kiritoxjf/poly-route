@@ -582,6 +582,11 @@ pub struct ChatMessage {
 pub enum ChatDelta {
     Text(String),
     Thinking(String),
+    /// Authoritative turn usage reported when the server ends the turn.
+    TurnUsage {
+        input_tokens: Option<u64>,
+        output_tokens: Option<u64>,
+    },
 }
 
 impl CursorClient {
@@ -749,7 +754,7 @@ impl CursorClient {
                     for delta in decoded.deltas {
                         match &delta {
                             ChatDelta::Text(text) => full_text.push_str(text),
-                            ChatDelta::Thinking(_) => {}
+                            ChatDelta::Thinking(_) | ChatDelta::TurnUsage { .. } => {}
                         }
                         on_delta(delta);
                     }
@@ -1439,7 +1444,12 @@ fn decode_interaction_update(
                         }
                     }
                 } else if field == 14 {
+                    let (input_tokens, output_tokens) = decode_turn_usage(sub)?;
                     decoded.turn_ended = true;
+                    decoded.deltas.push(ChatDelta::TurnUsage {
+                        input_tokens,
+                        output_tokens,
+                    });
                 }
             }
             5 => {
@@ -1452,6 +1462,49 @@ fn decode_interaction_update(
         }
     }
     Ok(())
+}
+
+fn decode_turn_usage(data: &[u8]) -> Result<(Option<u64>, Option<u64>), CoreError> {
+    let mut pos = 0usize;
+    let mut input_tokens = None;
+    let mut output_tokens = None;
+    while pos < data.len() {
+        let key = decode_varint(data, &mut pos).ok_or_else(protocol_error)?;
+        let field = (key >> 3) as u32;
+        let wire = (key & 7) as u8;
+        match wire {
+            0 => {
+                let value = decode_varint(data, &mut pos).ok_or_else(protocol_error)?;
+                if field == 1 {
+                    input_tokens = Some(value);
+                } else if field == 2 {
+                    output_tokens = Some(value);
+                }
+            }
+            1 => {
+                pos = pos.checked_add(8).ok_or_else(protocol_error)?;
+                if pos > data.len() {
+                    return Err(protocol_error());
+                }
+            }
+            2 => {
+                let len = decode_varint(data, &mut pos).ok_or_else(protocol_error)? as usize;
+                let end = pos.checked_add(len).ok_or_else(protocol_error)?;
+                if end > data.len() {
+                    return Err(protocol_error());
+                }
+                pos = end;
+            }
+            5 => {
+                pos = pos.checked_add(4).ok_or_else(protocol_error)?;
+                if pos > data.len() {
+                    return Err(protocol_error());
+                }
+            }
+            _ => return Err(protocol_error()),
+        }
+    }
+    Ok((input_tokens, output_tokens))
 }
 
 fn decode_nested_string(data: &[u8], wanted: u32) -> Result<Option<String>, CoreError> {
@@ -1778,6 +1831,30 @@ mod tests {
         pb_message(&mut outer, 1, &interaction);
         let decoded = decode_chat_payload(&outer).expect("turn end");
         assert!(decoded.turn_ended);
+        assert_eq!(
+            decoded.deltas,
+            vec![ChatDelta::TurnUsage {
+                input_tokens: None,
+                output_tokens: None,
+            }]
+        );
+
+        let mut usage = Vec::new();
+        pb_varint(&mut usage, 1, 12);
+        pb_varint(&mut usage, 2, 34);
+        let mut interaction = Vec::new();
+        pb_message(&mut interaction, 14, &usage);
+        let mut outer = Vec::new();
+        pb_message(&mut outer, 1, &interaction);
+        let decoded = decode_chat_payload(&outer).expect("turn usage");
+        assert!(decoded.turn_ended);
+        assert_eq!(
+            decoded.deltas,
+            vec![ChatDelta::TurnUsage {
+                input_tokens: Some(12),
+                output_tokens: Some(34),
+            }]
+        );
     }
 
     #[test]
