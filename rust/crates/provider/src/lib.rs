@@ -717,6 +717,22 @@ impl CursorClient {
                             .await
                             .map_err(|_| protocol_error())?;
                     }
+                    for request in &decoded.tool_requests {
+                        if let Some(response_frame) = exec_response_frame(request)? {
+                            body_sender
+                                .send(response_frame)
+                                .await
+                                .map_err(|_| protocol_error())?;
+                        }
+                    }
+                    for query in &decoded.interaction_queries {
+                        if let Some(response_frame) = interaction_response_frame(query) {
+                            body_sender
+                                .send(response_frame)
+                                .await
+                                .map_err(|_| protocol_error())?;
+                        }
+                    }
                     for request in &decoded.kv_requests {
                         if let KvRequest::Set {
                             blob_id, blob_data, ..
@@ -921,8 +937,22 @@ fn decode_varint(data: &[u8], pos: &mut usize) -> Option<u64> {
 struct DecodedAgentPayload {
     deltas: Vec<ChatDelta>,
     respond_request_context: bool,
+    tool_requests: Vec<ToolRequest>,
+    interaction_queries: Vec<InteractionQuery>,
     kv_requests: Vec<KvRequest>,
     turn_ended: bool,
+}
+
+struct ToolRequest {
+    id: u64,
+    exec_id: String,
+    field: u32,
+    args: Vec<u8>,
+}
+
+struct InteractionQuery {
+    id: u64,
+    field: u32,
 }
 
 enum KvRequest {
@@ -955,6 +985,115 @@ fn request_context_response_frame() -> Vec<u8> {
     let mut client_message = Vec::new();
     pb_message(&mut client_message, 2, &exec_client_message);
     connect_frame(client_message)
+}
+
+fn exec_response_frame(request: &ToolRequest) -> Result<Option<Vec<u8>>, CoreError> {
+    const UNAVAILABLE: &str = "This tool is not available in the mobile client.";
+    let args = request.args.as_slice();
+    let result = match request.field {
+        2 => {
+            let command = bytes_as_string(parse_bytes_field(args, 1)?.as_deref());
+            let working_directory = bytes_as_string(parse_bytes_field(args, 2)?.as_deref());
+            let mut rejected = Vec::new();
+            pb_string(&mut rejected, 1, &command);
+            pb_string(&mut rejected, 2, &working_directory);
+            pb_string(&mut rejected, 3, UNAVAILABLE);
+            let mut result = Vec::new();
+            pb_message(&mut result, 4, &rejected);
+            result
+        }
+        3 => {
+            let path = bytes_as_string(parse_bytes_field(args, 1)?.as_deref());
+            let mut error = Vec::new();
+            pb_string(&mut error, 1, &path);
+            pb_string(&mut error, 2, UNAVAILABLE);
+            let mut result = Vec::new();
+            pb_message(&mut result, 5, &error);
+            result
+        }
+        4 => {
+            let path = bytes_as_string(parse_bytes_field(args, 1)?.as_deref());
+            let mut error = Vec::new();
+            pb_string(&mut error, 1, &path);
+            pb_string(&mut error, 2, UNAVAILABLE);
+            let mut result = Vec::new();
+            pb_message(&mut result, 7, &error);
+            result
+        }
+        5 | 11 => {
+            let mut error = Vec::new();
+            pb_string(&mut error, 1, UNAVAILABLE);
+            let mut result = Vec::new();
+            pb_message(&mut result, 2, &error);
+            result
+        }
+        7 | 8 | 20 => {
+            let location = bytes_as_string(parse_bytes_field(args, 1)?.as_deref());
+            let mut error = Vec::new();
+            pb_string(&mut error, 1, &location);
+            pb_string(&mut error, 2, UNAVAILABLE);
+            let mut result = Vec::new();
+            pb_message(&mut result, 2, &error);
+            result
+        }
+        9 => {
+            let path = bytes_as_string(parse_bytes_field(args, 1)?.as_deref());
+            let mut rejected = Vec::new();
+            pb_string(&mut rejected, 1, &path);
+            pb_string(&mut rejected, 2, UNAVAILABLE);
+            let mut result = Vec::new();
+            pb_message(&mut result, 3, &rejected);
+            result
+        }
+        14 => {
+            let command = bytes_as_string(parse_bytes_field(args, 1)?.as_deref());
+            let working_directory = bytes_as_string(parse_bytes_field(args, 2)?.as_deref());
+            let mut rejected = Vec::new();
+            pb_string(&mut rejected, 1, &command);
+            pb_string(&mut rejected, 2, &working_directory);
+            pb_string(&mut rejected, 3, UNAVAILABLE);
+            pb_varint(&mut rejected, 4, 1);
+            let mut stream = Vec::new();
+            pb_message(&mut stream, 5, &rejected);
+            stream
+        }
+        _ => return Ok(None),
+    };
+    let mut exec_client_message = Vec::new();
+    pb_varint(&mut exec_client_message, 1, request.id);
+    if !request.exec_id.is_empty() {
+        pb_string(&mut exec_client_message, 15, &request.exec_id);
+    }
+    pb_message(&mut exec_client_message, request.field, &result);
+    let mut client_message = Vec::new();
+    pb_message(&mut client_message, 2, &exec_client_message);
+    Ok(Some(connect_frame(client_message)))
+}
+
+fn interaction_response_frame(query: &InteractionQuery) -> Option<Vec<u8>> {
+    if !matches!(query.field, 2 | 4 | 9) {
+        return None;
+    }
+    let mut rejected = Vec::new();
+    pb_string(
+        &mut rejected,
+        1,
+        "This interaction is not available in the mobile client.",
+    );
+    let mut response = Vec::new();
+    pb_message(&mut response, 2, &rejected);
+    let mut interaction_response = Vec::new();
+    pb_varint(&mut interaction_response, 1, query.id);
+    pb_message(&mut interaction_response, query.field, &response);
+    let mut client_message = Vec::new();
+    pb_message(&mut client_message, 6, &interaction_response);
+    Some(connect_frame(client_message))
+}
+
+fn bytes_as_string(value: Option<&[u8]>) -> String {
+    value
+        .map(|bytes| String::from_utf8_lossy(bytes).into_owned())
+        .unwrap_or_default()
 }
 
 fn kv_response_frame(
@@ -1024,10 +1163,12 @@ fn decode_agent_message(
                 pos = end;
                 if field == 1 {
                     decode_interaction_update(sub, decoded)?;
-                } else if field == 2 && contains_field(sub, 10)? {
-                    decoded.respond_request_context = true;
+                } else if field == 2 {
+                    decode_exec_server_message(sub, decoded)?;
                 } else if field == 4 {
                     decode_kv_server_message(sub, decoded)?;
+                } else if field == 7 {
+                    decode_interaction_query(sub, decoded)?;
                 }
             }
             5 => {
@@ -1038,6 +1179,119 @@ fn decode_agent_message(
             }
             _ => return Err(protocol_error()),
         }
+    }
+    Ok(())
+}
+
+fn decode_exec_server_message(
+    payload: &[u8],
+    decoded: &mut DecodedAgentPayload,
+) -> Result<(), CoreError> {
+    let mut id = 0u64;
+    let mut exec_id = String::new();
+    let mut tool_request: Option<(u32, Vec<u8>)> = None;
+    let mut pos = 0usize;
+    while pos < payload.len() {
+        let key = decode_varint(payload, &mut pos).ok_or_else(protocol_error)?;
+        let field = (key >> 3) as u32;
+        let wire = (key & 7) as u8;
+        match wire {
+            0 => {
+                let value = decode_varint(payload, &mut pos).ok_or_else(protocol_error)?;
+                if field == 1 {
+                    id = value;
+                }
+            }
+            1 => {
+                pos = pos.checked_add(8).ok_or_else(protocol_error)?;
+                if pos > payload.len() {
+                    return Err(protocol_error());
+                }
+            }
+            2 => {
+                let len = decode_varint(payload, &mut pos).ok_or_else(protocol_error)? as usize;
+                let end = pos.checked_add(len).ok_or_else(protocol_error)?;
+                if end > payload.len() {
+                    return Err(protocol_error());
+                }
+                let sub = &payload[pos..end];
+                pos = end;
+                if field == 15 {
+                    exec_id = String::from_utf8_lossy(sub).into_owned();
+                } else if field == 10 {
+                    decoded.respond_request_context = true;
+                } else if matches!(field, 2 | 3 | 4 | 5 | 7 | 8 | 9 | 11 | 14 | 20) {
+                    tool_request = Some((field, sub.to_vec()));
+                }
+            }
+            5 => {
+                pos = pos.checked_add(4).ok_or_else(protocol_error)?;
+                if pos > payload.len() {
+                    return Err(protocol_error());
+                }
+            }
+            _ => return Err(protocol_error()),
+        }
+    }
+    if let Some((field, args)) = tool_request {
+        decoded.tool_requests.push(ToolRequest {
+            id,
+            exec_id,
+            field,
+            args,
+        });
+    }
+    Ok(())
+}
+
+fn decode_interaction_query(
+    payload: &[u8],
+    decoded: &mut DecodedAgentPayload,
+) -> Result<(), CoreError> {
+    let mut id = 0u64;
+    let mut query_field = None;
+    let mut pos = 0usize;
+    while pos < payload.len() {
+        let key = decode_varint(payload, &mut pos).ok_or_else(protocol_error)?;
+        let field = (key >> 3) as u32;
+        let wire = (key & 7) as u8;
+        match wire {
+            0 => {
+                let value = decode_varint(payload, &mut pos).ok_or_else(protocol_error)?;
+                if field == 1 {
+                    id = value;
+                }
+            }
+            1 => {
+                pos = pos.checked_add(8).ok_or_else(protocol_error)?;
+                if pos > payload.len() {
+                    return Err(protocol_error());
+                }
+            }
+            2 => {
+                let len = decode_varint(payload, &mut pos).ok_or_else(protocol_error)? as usize;
+                let end = pos.checked_add(len).ok_or_else(protocol_error)?;
+                if end > payload.len() {
+                    return Err(protocol_error());
+                }
+                pos = end;
+                if field != 1 {
+                    query_field = Some(field);
+                }
+            }
+            5 => {
+                pos = pos.checked_add(4).ok_or_else(protocol_error)?;
+                if pos > payload.len() {
+                    return Err(protocol_error());
+                }
+            }
+            _ => return Err(protocol_error()),
+        }
+    }
+    if let Some(field) = query_field {
+        decoded
+            .interaction_queries
+            .push(InteractionQuery { id, field });
     }
     Ok(())
 }
@@ -1143,45 +1397,6 @@ fn decode_kv_server_message(
         });
     }
     Ok(())
-}
-
-fn contains_field(payload: &[u8], wanted: u32) -> Result<bool, CoreError> {
-    let mut pos = 0usize;
-    while pos < payload.len() {
-        let key = decode_varint(payload, &mut pos).ok_or_else(protocol_error)?;
-        let field = (key >> 3) as u32;
-        let wire = (key & 7) as u8;
-        match wire {
-            0 => {
-                decode_varint(payload, &mut pos).ok_or_else(protocol_error)?;
-            }
-            1 => {
-                pos = pos.checked_add(8).ok_or_else(protocol_error)?;
-                if pos > payload.len() {
-                    return Err(protocol_error());
-                }
-            }
-            2 => {
-                let len = decode_varint(payload, &mut pos).ok_or_else(protocol_error)? as usize;
-                let end = pos.checked_add(len).ok_or_else(protocol_error)?;
-                if end > payload.len() {
-                    return Err(protocol_error());
-                }
-                pos = end;
-                if field == wanted {
-                    return Ok(true);
-                }
-            }
-            5 => {
-                pos = pos.checked_add(4).ok_or_else(protocol_error)?;
-                if pos > payload.len() {
-                    return Err(protocol_error());
-                }
-            }
-            _ => return Err(protocol_error()),
-        }
-    }
-    Ok(false)
 }
 
 fn decode_interaction_update(
@@ -1563,6 +1778,95 @@ mod tests {
         pb_message(&mut outer, 1, &interaction);
         let decoded = decode_chat_payload(&outer).expect("turn end");
         assert!(decoded.turn_ended);
+    }
+
+    #[test]
+    fn unsupported_tool_and_web_search_queries_are_answered() {
+        let mut grep_args = Vec::new();
+        pb_string(&mut grep_args, 1, "PayGo");
+        let mut exec_server = Vec::new();
+        pb_varint(&mut exec_server, 1, 1);
+        pb_message(&mut exec_server, 5, &grep_args);
+        pb_string(&mut exec_server, 15, "exec-1");
+        let mut outer = Vec::new();
+        pb_message(&mut outer, 2, &exec_server);
+        let decoded = decode_chat_payload(&outer).expect("grep request");
+        assert_eq!(decoded.tool_requests.len(), 1);
+        let response = exec_response_frame(&decoded.tool_requests[0])
+            .expect("build grep response")
+            .expect("supported grep response");
+        assert_eq!(response[0], 0);
+        assert!(response
+            .windows(b"exec-1".len())
+            .any(|window| window == b"exec-1"));
+        assert!(response
+            .windows(b"This tool is not available".len())
+            .any(|window| window == b"This tool is not available"));
+
+        let mut web_search = Vec::new();
+        pb_message(&mut web_search, 1, &[]);
+        let mut query = Vec::new();
+        pb_varint(&mut query, 1, 7);
+        pb_message(&mut query, 2, &web_search);
+        let mut outer = Vec::new();
+        pb_message(&mut outer, 7, &query);
+        let decoded = decode_chat_payload(&outer).expect("web search query");
+        assert_eq!(decoded.interaction_queries.len(), 1);
+        assert_eq!(decoded.interaction_queries[0].id, 7);
+        assert_eq!(decoded.interaction_queries[0].field, 2);
+
+        let mut rejected = Vec::new();
+        pb_string(
+            &mut rejected,
+            1,
+            "This interaction is not available in the mobile client.",
+        );
+        let mut search_response = Vec::new();
+        pb_message(&mut search_response, 2, &rejected);
+        let mut interaction_response = Vec::new();
+        pb_varint(&mut interaction_response, 1, 7);
+        pb_message(&mut interaction_response, 2, &search_response);
+        let mut client_message = Vec::new();
+        pb_message(&mut client_message, 6, &interaction_response);
+        assert_eq!(
+            interaction_response_frame(&decoded.interaction_queries[0]),
+            Some(connect_frame(client_message))
+        );
+
+        let mut shell_args = Vec::new();
+        pb_string(&mut shell_args, 1, "echo hi");
+        pb_string(&mut shell_args, 2, "D:/project");
+        let mut exec_server = Vec::new();
+        pb_varint(&mut exec_server, 1, 3);
+        pb_message(&mut exec_server, 14, &shell_args);
+        pb_string(&mut exec_server, 15, "exec-shell");
+        let mut outer = Vec::new();
+        pb_message(&mut outer, 2, &exec_server);
+        let decoded = decode_chat_payload(&outer).expect("shell stream request");
+        assert_eq!(decoded.tool_requests[0].field, 14);
+        let response = exec_response_frame(&decoded.tool_requests[0])
+            .expect("build shell response")
+            .expect("supported shell response");
+        assert!(response
+            .windows(b"exec-shell".len())
+            .any(|w| w == b"exec-shell"));
+        assert!(response
+            .windows(b"This tool is not available".len())
+            .any(|w| w == b"This tool is not available"));
+
+        let mut diagnostics_args = Vec::new();
+        pb_string(&mut diagnostics_args, 1, "main.dart");
+        let mut exec_server = Vec::new();
+        pb_varint(&mut exec_server, 1, 4);
+        pb_message(&mut exec_server, 9, &diagnostics_args);
+        pb_string(&mut exec_server, 15, "exec-diagnostics");
+        let mut outer = Vec::new();
+        pb_message(&mut outer, 2, &exec_server);
+        let decoded = decode_chat_payload(&outer).expect("diagnostics request");
+        assert_eq!(decoded.tool_requests[0].field, 9);
+        assert!(exec_response_frame(&decoded.tool_requests[0])
+            .expect("build diagnostics response")
+            .is_some());
     }
 
     #[test]
