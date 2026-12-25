@@ -465,6 +465,7 @@ flutter run -d windows
 
 # Publish a GitHub Release from a version tag. The workflow builds the Android APK
 # and Windows zip, then creates a prerelease. The Android APK is debug-signed.
+# The Android job refreshes the release plugin registrant before the APK build.
 git tag v0.1.0
 git push origin v0.1.0
 

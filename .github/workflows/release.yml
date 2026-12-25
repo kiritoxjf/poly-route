@@ -53,6 +53,9 @@ jobs:
       - name: Generate localization
         run: flutter gen-l10n
 
+      - name: Refresh release plugin registrant
+        run: flutter build apk --release --config-only
+
       - name: Build release APK
         run: flutter build apk --release --no-pub
 

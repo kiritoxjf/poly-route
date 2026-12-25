@@ -464,6 +464,7 @@ flutter run -d windows
 
 # 推送版本标签后，由 GitHub Actions 构建 Android APK 与 Windows 压缩包并创建预发布。
 # Android APK 目前使用 debug 签名，仅供侧载测试。
+# Android 任务会在打包前刷新 release 插件注册。
 git tag v0.1.0
 git push origin v0.1.0
 
