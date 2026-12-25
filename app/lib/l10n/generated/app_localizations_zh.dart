@@ -637,6 +637,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatYouRole => '你';
 
   @override
+  String chatSentYesterday(String time) {
+    return '昨天 $time';
+  }
+
+  @override
   String get chatDefaultBadge => '默认';
 
   @override

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
@@ -19,6 +20,7 @@ class _UiMessage {
   _UiMessage({
     required this.role,
     required this.content,
+    this.createdAtMs,
     this.modelId,
     this.durationMs,
     this.inputTokens,
@@ -27,6 +29,7 @@ class _UiMessage {
 
   final String role;
   String content;
+  int? createdAtMs;
   String? modelId;
   int? durationMs;
   int? inputTokens;
@@ -128,6 +131,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
             (row) => _UiMessage(
               role: row.role,
               content: row.content,
+              createdAtMs: row.createdAtMs,
               modelId: row.modelId,
               durationMs: row.durationMs,
               inputTokens: row.inputTokens,
@@ -270,7 +274,13 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     setState(() {
       _sending = true;
       _sendError = null;
-      _messages.add(_UiMessage(role: 'user', content: text));
+      _messages.add(
+        _UiMessage(
+          role: 'user',
+          content: text,
+          createdAtMs: DateTime.now().millisecondsSinceEpoch,
+        ),
+      );
       _messages.add(_UiMessage(role: 'assistant', content: ''));
     });
     _scheduleFollowToBottom();
@@ -450,11 +460,15 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          isAssistant ? l10n.chatAssistantRole : l10n.chatYouRole,
-          style: theme.textTheme.labelSmall?.copyWith(color: colors.inkSubtle),
-        ),
-        SizedBox(height: tokens.spacing.s4),
+        if (isAssistant) ...[
+          Text(
+            l10n.chatAssistantRole,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: colors.inkSubtle,
+            ),
+          ),
+          SizedBox(height: tokens.spacing.s4),
+        ],
         if (isAssistant && message.content.isNotEmpty)
           ChatMarkdown(
             data: message.content,
@@ -486,23 +500,59 @@ class _ChatPageState extends ConsumerState<ChatPage> {
             ? body
             : Align(
                 alignment: Alignment.centerRight,
-                child: Container(
-                  key: const ValueKey('chat_message_bubble'),
-                  padding: EdgeInsets.all(tokens.spacing.s12),
-                  decoration: BoxDecoration(
-                    color: colors.surface2,
-                    borderRadius: BorderRadius.only(
-                      topLeft: Radius.circular(tokens.radii.card),
-                      topRight: Radius.circular(tokens.radii.card),
-                      bottomLeft: Radius.circular(tokens.radii.card),
-                      bottomRight: Radius.circular(tokens.radii.control),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Container(
+                      key: const ValueKey('chat_message_bubble'),
+                      padding: EdgeInsets.all(tokens.spacing.s12),
+                      decoration: BoxDecoration(
+                        color: colors.surface2,
+                        borderRadius: BorderRadius.only(
+                          topLeft: Radius.circular(tokens.radii.card),
+                          topRight: Radius.circular(tokens.radii.card),
+                          bottomLeft: Radius.circular(tokens.radii.card),
+                          bottomRight: Radius.circular(tokens.radii.control),
+                        ),
+                      ),
+                      child: body,
                     ),
-                  ),
-                  child: body,
+                    if (message.createdAtMs case final createdAtMs?) ...[
+                      SizedBox(height: tokens.spacing.s4),
+                      Text(
+                        _formatSentTime(context, l10n, createdAtMs),
+                        key: const ValueKey('chat_message_time'),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colors.inkSubtle,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
       ),
     );
+  }
+
+  String _formatSentTime(
+    BuildContext context,
+    AppLocalizations l10n,
+    int createdAtMs,
+  ) {
+    final local = DateTime.fromMillisecondsSinceEpoch(createdAtMs).toLocal();
+    final locale = Localizations.localeOf(context).toString();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(local.year, local.month, local.day);
+    final time = DateFormat.Hm(locale).format(local);
+    if (day == today) return time;
+    if (day == today.subtract(const Duration(days: 1))) {
+      return l10n.chatSentYesterday(time);
+    }
+    if (local.year == now.year) {
+      return DateFormat.MMMd(locale).add_Hm().format(local);
+    }
+    return DateFormat.yMMMd(locale).add_Hm().format(local);
   }
 
   Widget? _messageMeta(

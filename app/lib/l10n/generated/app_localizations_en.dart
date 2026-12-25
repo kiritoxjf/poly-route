@@ -674,6 +674,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatYouRole => 'You';
 
   @override
+  String chatSentYesterday(String time) {
+    return 'Yesterday $time';
+  }
+
+  @override
   String get chatDefaultBadge => 'Default';
 
   @override

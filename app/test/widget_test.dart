@@ -839,7 +839,9 @@ void main() {
     expect(bridge.sentModelIds, ['claude-4-sonnet']);
     expect(find.textContaining('Hello from claude-4-sonnet'), findsOneWidget);
     expect(find.text(l10n.chatAssistantRole), findsOneWidget);
+    expect(find.text(l10n.chatYouRole), findsNothing);
     expect(find.byKey(const ValueKey('chat_message_bubble')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat_message_time')), findsOneWidget);
     expect(
       find.ancestor(
         of: find.textContaining('Hello from claude-4-sonnet'),

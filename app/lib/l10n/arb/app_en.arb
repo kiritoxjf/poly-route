@@ -790,6 +790,15 @@
   "@chatYouRole": {
     "description": "You"
   },
+  "chatSentYesterday": "Yesterday {time}",
+  "@chatSentYesterday": {
+    "description": "Send time of a user message from yesterday.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "chatDefaultBadge": "Default",
   "@chatDefaultBadge": {
     "description": "Default"

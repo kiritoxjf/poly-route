@@ -1269,6 +1269,12 @@ abstract class AppLocalizations {
   /// **'You'**
   String get chatYouRole;
 
+  /// Send time of a user message from yesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday {time}'**
+  String chatSentYesterday(String time);
+
   /// Default
   ///
   /// In en, this message translates to:
