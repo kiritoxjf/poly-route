@@ -1125,7 +1125,7 @@ impl CursorClient {
                             .map_err(|_| protocol_error())?;
                     }
                     for request in &decoded.tool_requests {
-                        if let Some(response_frame) = exec_response_frame(request)? {
+                        for response_frame in exec_response_frames(request)? {
                             body_sender
                                 .send(response_frame)
                                 .await
@@ -1133,12 +1133,10 @@ impl CursorClient {
                         }
                     }
                     for query in &decoded.interaction_queries {
-                        if let Some(response_frame) = interaction_response_frame(query) {
-                            body_sender
-                                .send(response_frame)
-                                .await
-                                .map_err(|_| protocol_error())?;
-                        }
+                        body_sender
+                            .send(interaction_response_frame(query))
+                            .await
+                            .map_err(|_| protocol_error())?;
                     }
                     for request in &decoded.kv_requests {
                         if let KvRequest::Set {
@@ -1399,107 +1397,237 @@ fn request_context_response_frame() -> Vec<u8> {
     connect_frame(client_message)
 }
 
-fn exec_response_frame(request: &ToolRequest) -> Result<Option<Vec<u8>>, CoreError> {
-    const UNAVAILABLE: &str = "This tool is not available in the mobile client.";
+const TOOL_UNAVAILABLE: &str = "This tool is not available in the mobile client.";
+const INTERACTION_UNAVAILABLE: &str = "This interaction is not available in the mobile client.";
+
+fn exec_response_frames(request: &ToolRequest) -> Result<Vec<Vec<u8>>, CoreError> {
     let args = request.args.as_slice();
-    let result = match request.field {
-        2 => {
-            let command = bytes_as_string(parse_bytes_field(args, 1)?.as_deref());
-            let working_directory = bytes_as_string(parse_bytes_field(args, 2)?.as_deref());
-            let mut rejected = Vec::new();
-            pb_string(&mut rejected, 1, &command);
-            pb_string(&mut rejected, 2, &working_directory);
-            pb_string(&mut rejected, 3, UNAVAILABLE);
-            let mut result = Vec::new();
-            pb_message(&mut result, 4, &rejected);
-            result
-        }
-        3 => {
-            let path = bytes_as_string(parse_bytes_field(args, 1)?.as_deref());
-            let mut error = Vec::new();
-            pb_string(&mut error, 1, &path);
-            pb_string(&mut error, 2, UNAVAILABLE);
-            let mut result = Vec::new();
-            pb_message(&mut result, 5, &error);
-            result
-        }
-        4 => {
-            let path = bytes_as_string(parse_bytes_field(args, 1)?.as_deref());
-            let mut error = Vec::new();
-            pb_string(&mut error, 1, &path);
-            pb_string(&mut error, 2, UNAVAILABLE);
-            let mut result = Vec::new();
-            pb_message(&mut result, 7, &error);
-            result
-        }
-        5 | 11 => {
-            let mut error = Vec::new();
-            pb_string(&mut error, 1, UNAVAILABLE);
-            let mut result = Vec::new();
-            pb_message(&mut result, 2, &error);
-            result
-        }
-        7 | 8 | 20 => {
-            let location = bytes_as_string(parse_bytes_field(args, 1)?.as_deref());
-            let mut error = Vec::new();
-            pb_string(&mut error, 1, &location);
-            pb_string(&mut error, 2, UNAVAILABLE);
-            let mut result = Vec::new();
-            pb_message(&mut result, 2, &error);
-            result
-        }
-        9 => {
-            let path = bytes_as_string(parse_bytes_field(args, 1)?.as_deref());
-            let mut rejected = Vec::new();
-            pb_string(&mut rejected, 1, &path);
-            pb_string(&mut rejected, 2, UNAVAILABLE);
-            let mut result = Vec::new();
-            pb_message(&mut result, 3, &rejected);
-            result
-        }
-        14 => {
-            let command = bytes_as_string(parse_bytes_field(args, 1)?.as_deref());
-            let working_directory = bytes_as_string(parse_bytes_field(args, 2)?.as_deref());
-            let mut rejected = Vec::new();
-            pb_string(&mut rejected, 1, &command);
-            pb_string(&mut rejected, 2, &working_directory);
-            pb_string(&mut rejected, 3, UNAVAILABLE);
-            pb_varint(&mut rejected, 4, 1);
-            let mut stream = Vec::new();
-            pb_message(&mut stream, 5, &rejected);
-            stream
-        }
-        _ => return Ok(None),
+    let (result_field, result) = match request.field {
+        2 | 52 => (shell_result_field(request.field), shell_rejected(args)?),
+        3 => (3, path_error(args, 5)?),
+        4 => (4, path_error(args, 7)?),
+        5 | 11 | 17 | 36 | 38 | 53 | 54 => (request.field, message_error(2, TOOL_UNAVAILABLE)),
+        7 | 8 | 20 | 29 => (request.field, path_error(args, 2)?),
+        9 => (9, path_rejected(args)?),
+        14 => (14, shell_stream_rejected(args)?),
+        16 => (16, background_shell_error(args)?),
+        18 => (18, read_mcp_resource_rejected(args)?),
+        21..=23 => (
+            request.field,
+            message_error(error_field(request.field), TOOL_UNAVAILABLE),
+        ),
+        28 => (28, nested_error(2, 2, TOOL_UNAVAILABLE)),
+        37 => (37, nested_error(4, 2, TOOL_UNAVAILABLE)),
+        27 => (27, Vec::new()),
+        30 | 31 => (request.field, status_not_found()),
+        40 => (40, path_error(args, 2)?),
+        41..=43 => (request.field, Vec::new()),
+        44 => (44, Vec::new()),
+        45 => (46, message_error(2, TOOL_UNAVAILABLE)),
+        46 => (47, message_error(2, TOOL_UNAVAILABLE)),
+        47 => (48, message_error(2, TOOL_UNAVAILABLE)),
+        48 => (49, message_error(3, TOOL_UNAVAILABLE)),
+        49 => (50, message_error(2, TOOL_UNAVAILABLE)),
+        50 => (51, message_error(2, TOOL_UNAVAILABLE)),
+        51 => (52, message_error(2, TOOL_UNAVAILABLE)),
+        _ => return Ok(vec![exec_throw_frame(request.id, TOOL_UNAVAILABLE)]),
     };
+    let mut frames = vec![exec_client_frame(request, result_field, &result)];
+    if request.field == 14 {
+        frames.push(exec_stream_close_frame(request.id));
+    }
+    Ok(frames)
+}
+
+fn shell_result_field(request_field: u32) -> u32 {
+    if request_field == 52 {
+        55
+    } else {
+        request_field
+    }
+}
+
+fn error_field(request_field: u32) -> u32 {
+    match request_field {
+        21 | 37 => 4,
+        _ => 2,
+    }
+}
+
+fn shell_rejected(args: &[u8]) -> Result<Vec<u8>, CoreError> {
+    let command = bytes_as_string(parse_bytes_field(args, 1)?.as_deref());
+    let working_directory = bytes_as_string(parse_bytes_field(args, 2)?.as_deref());
+    let mut rejected = Vec::new();
+    pb_string(&mut rejected, 1, &command);
+    pb_string(&mut rejected, 2, &working_directory);
+    pb_string(&mut rejected, 3, TOOL_UNAVAILABLE);
+    let mut result = Vec::new();
+    pb_message(&mut result, 4, &rejected);
+    Ok(result)
+}
+
+fn shell_stream_rejected(args: &[u8]) -> Result<Vec<u8>, CoreError> {
+    let command = bytes_as_string(parse_bytes_field(args, 1)?.as_deref());
+    let working_directory = bytes_as_string(parse_bytes_field(args, 2)?.as_deref());
+    let mut rejected = Vec::new();
+    pb_string(&mut rejected, 1, &command);
+    pb_string(&mut rejected, 2, &working_directory);
+    pb_string(&mut rejected, 3, TOOL_UNAVAILABLE);
+    pb_varint(&mut rejected, 4, 1);
+    let mut stream = Vec::new();
+    pb_message(&mut stream, 5, &rejected);
+    Ok(stream)
+}
+
+fn path_error(args: &[u8], error_field: u32) -> Result<Vec<u8>, CoreError> {
+    let location = bytes_as_string(parse_bytes_field(args, 1)?.as_deref());
+    let mut error = Vec::new();
+    pb_string(&mut error, 1, &location);
+    pb_string(&mut error, 2, TOOL_UNAVAILABLE);
+    let mut result = Vec::new();
+    pb_message(&mut result, error_field, &error);
+    Ok(result)
+}
+
+fn path_rejected(args: &[u8]) -> Result<Vec<u8>, CoreError> {
+    let path = bytes_as_string(parse_bytes_field(args, 1)?.as_deref());
+    let mut rejected = Vec::new();
+    pb_string(&mut rejected, 1, &path);
+    pb_string(&mut rejected, 2, TOOL_UNAVAILABLE);
+    let mut result = Vec::new();
+    pb_message(&mut result, 3, &rejected);
+    Ok(result)
+}
+
+fn background_shell_error(args: &[u8]) -> Result<Vec<u8>, CoreError> {
+    let command = bytes_as_string(parse_bytes_field(args, 1)?.as_deref());
+    let working_directory = bytes_as_string(parse_bytes_field(args, 2)?.as_deref());
+    let mut error = Vec::new();
+    pb_string(&mut error, 1, &command);
+    pb_string(&mut error, 2, &working_directory);
+    pb_string(&mut error, 3, TOOL_UNAVAILABLE);
+    let mut result = Vec::new();
+    pb_message(&mut result, 2, &error);
+    Ok(result)
+}
+
+fn read_mcp_resource_rejected(args: &[u8]) -> Result<Vec<u8>, CoreError> {
+    let uri = bytes_as_string(parse_bytes_field(args, 2)?.as_deref());
+    let mut rejected = Vec::new();
+    pb_string(&mut rejected, 1, &uri);
+    pb_string(&mut rejected, 2, TOOL_UNAVAILABLE);
+    let mut result = Vec::new();
+    pb_message(&mut result, 3, &rejected);
+    Ok(result)
+}
+
+fn message_error(error_field: u32, message: &str) -> Vec<u8> {
+    nested_error(error_field, 1, message)
+}
+
+fn nested_error(result_field: u32, message_field: u32, message: &str) -> Vec<u8> {
+    let mut error = Vec::new();
+    pb_string(&mut error, message_field, message);
+    let mut result = Vec::new();
+    pb_message(&mut result, result_field, &error);
+    result
+}
+
+fn status_not_found() -> Vec<u8> {
+    let mut result = Vec::new();
+    pb_varint(&mut result, 1, 2);
+    result
+}
+
+fn exec_client_frame(request: &ToolRequest, result_field: u32, result: &[u8]) -> Vec<u8> {
     let mut exec_client_message = Vec::new();
     pb_varint(&mut exec_client_message, 1, request.id);
     if !request.exec_id.is_empty() {
         pb_string(&mut exec_client_message, 15, &request.exec_id);
     }
-    pb_message(&mut exec_client_message, request.field, &result);
+    pb_message(&mut exec_client_message, result_field, result);
     let mut client_message = Vec::new();
     pb_message(&mut client_message, 2, &exec_client_message);
-    Ok(Some(connect_frame(client_message)))
+    connect_frame(client_message)
 }
 
-fn interaction_response_frame(query: &InteractionQuery) -> Option<Vec<u8>> {
-    if !matches!(query.field, 2 | 4 | 9) {
-        return None;
-    }
-    let mut rejected = Vec::new();
-    pb_string(
-        &mut rejected,
-        1,
-        "This interaction is not available in the mobile client.",
-    );
-    let mut response = Vec::new();
-    pb_message(&mut response, 2, &rejected);
+fn exec_stream_close_frame(id: u64) -> Vec<u8> {
+    let mut close = Vec::new();
+    pb_varint(&mut close, 1, id);
+    let mut control = Vec::new();
+    pb_message(&mut control, 1, &close);
+    let mut client_message = Vec::new();
+    pb_message(&mut client_message, 5, &control);
+    connect_frame(client_message)
+}
+
+fn exec_throw_frame(id: u64, message: &str) -> Vec<u8> {
+    let mut thrown = Vec::new();
+    pb_varint(&mut thrown, 1, id);
+    pb_string(&mut thrown, 2, message);
+    let mut control = Vec::new();
+    pb_message(&mut control, 2, &thrown);
+    let mut client_message = Vec::new();
+    pb_message(&mut client_message, 5, &control);
+    connect_frame(client_message)
+}
+
+fn interaction_response_frame(query: &InteractionQuery) -> Vec<u8> {
+    let response = match query.field {
+        2 | 4 | 9 | 11 | 12 | 14 => rejected_interaction(2, INTERACTION_UNAVAILABLE),
+        10 => rejected_interaction(3, INTERACTION_UNAVAILABLE),
+        3 => ask_question_rejected(INTERACTION_UNAVAILABLE),
+        7 => create_plan_error(INTERACTION_UNAVAILABLE),
+        8 => {
+            let mut success = Vec::new();
+            pb_message(&mut success, 1, &[]);
+            success
+        }
+        13 => replace_env_failure(INTERACTION_UNAVAILABLE),
+        _ => rejected_interaction(2, INTERACTION_UNAVAILABLE),
+    };
     let mut interaction_response = Vec::new();
     pb_varint(&mut interaction_response, 1, query.id);
     pb_message(&mut interaction_response, query.field, &response);
     let mut client_message = Vec::new();
     pb_message(&mut client_message, 6, &interaction_response);
-    Some(connect_frame(client_message))
+    connect_frame(client_message)
+}
+
+fn rejected_interaction(rejected_field: u32, reason: &str) -> Vec<u8> {
+    let mut rejected = Vec::new();
+    pb_string(&mut rejected, 1, reason);
+    let mut response = Vec::new();
+    pb_message(&mut response, rejected_field, &rejected);
+    response
+}
+
+fn ask_question_rejected(reason: &str) -> Vec<u8> {
+    let mut rejected = Vec::new();
+    pb_string(&mut rejected, 1, reason);
+    let mut result = Vec::new();
+    pb_message(&mut result, 3, &rejected);
+    let mut response = Vec::new();
+    pb_message(&mut response, 1, &result);
+    response
+}
+
+fn create_plan_error(message: &str) -> Vec<u8> {
+    let mut error = Vec::new();
+    pb_string(&mut error, 1, message);
+    let mut result = Vec::new();
+    pb_message(&mut result, 2, &error);
+    let mut response = Vec::new();
+    pb_message(&mut response, 1, &result);
+    response
+}
+
+fn replace_env_failure(message: &str) -> Vec<u8> {
+    let mut failure = Vec::new();
+    pb_string(&mut failure, 1, message);
+    let mut response = Vec::new();
+    pb_message(&mut response, 2, &failure);
+    response
 }
 
 fn bytes_as_string(value: Option<&[u8]>) -> String {
@@ -1601,7 +1729,7 @@ fn decode_exec_server_message(
 ) -> Result<(), CoreError> {
     let mut id = 0u64;
     let mut exec_id = String::new();
-    let mut tool_request: Option<(u32, Vec<u8>)> = None;
+    let mut tool_requests: Vec<(u32, Vec<u8>)> = Vec::new();
     let mut pos = 0usize;
     while pos < payload.len() {
         let key = decode_varint(payload, &mut pos).ok_or_else(protocol_error)?;
@@ -1632,8 +1760,10 @@ fn decode_exec_server_message(
                     exec_id = String::from_utf8_lossy(sub).into_owned();
                 } else if field == 10 {
                     decoded.respond_request_context = true;
-                } else if matches!(field, 2 | 3 | 4 | 5 | 7 | 8 | 9 | 11 | 14 | 20) {
-                    tool_request = Some((field, sub.to_vec()));
+                } else if field != 19 && field != 57 {
+                    // Span context and machine id are metadata. Every other
+                    // length-delimited field is a tool request the server waits on.
+                    tool_requests.push((field, sub.to_vec()));
                 }
             }
             5 => {
@@ -1645,10 +1775,10 @@ fn decode_exec_server_message(
             _ => return Err(protocol_error()),
         }
     }
-    if let Some((field, args)) = tool_request {
+    for (field, args) in tool_requests {
         decoded.tool_requests.push(ToolRequest {
             id,
-            exec_id,
+            exec_id: exec_id.clone(),
             field,
             args,
         });
@@ -2495,14 +2625,14 @@ mod tests {
         pb_message(&mut outer, 2, &exec_server);
         let decoded = decode_chat_payload(&outer).expect("grep request");
         assert_eq!(decoded.tool_requests.len(), 1);
-        let response = exec_response_frame(&decoded.tool_requests[0])
-            .expect("build grep response")
-            .expect("supported grep response");
-        assert_eq!(response[0], 0);
-        assert!(response
+        let response =
+            exec_response_frames(&decoded.tool_requests[0]).expect("build grep response");
+        assert_eq!(response.len(), 1);
+        assert_eq!(response[0][0], 0);
+        assert!(response[0]
             .windows(b"exec-1".len())
             .any(|window| window == b"exec-1"));
-        assert!(response
+        assert!(response[0]
             .windows(b"This tool is not available".len())
             .any(|window| window == b"This tool is not available"));
 
@@ -2533,7 +2663,7 @@ mod tests {
         pb_message(&mut client_message, 6, &interaction_response);
         assert_eq!(
             interaction_response_frame(&decoded.interaction_queries[0]),
-            Some(connect_frame(client_message))
+            connect_frame(client_message)
         );
 
         let mut shell_args = Vec::new();
@@ -2547,13 +2677,13 @@ mod tests {
         pb_message(&mut outer, 2, &exec_server);
         let decoded = decode_chat_payload(&outer).expect("shell stream request");
         assert_eq!(decoded.tool_requests[0].field, 14);
-        let response = exec_response_frame(&decoded.tool_requests[0])
-            .expect("build shell response")
-            .expect("supported shell response");
-        assert!(response
+        let response =
+            exec_response_frames(&decoded.tool_requests[0]).expect("build shell response");
+        assert_eq!(response.len(), 2);
+        assert!(response[0]
             .windows(b"exec-shell".len())
             .any(|w| w == b"exec-shell"));
-        assert!(response
+        assert!(response[0]
             .windows(b"This tool is not available".len())
             .any(|w| w == b"This tool is not available"));
 
@@ -2567,9 +2697,91 @@ mod tests {
         pb_message(&mut outer, 2, &exec_server);
         let decoded = decode_chat_payload(&outer).expect("diagnostics request");
         assert_eq!(decoded.tool_requests[0].field, 9);
-        assert!(exec_response_frame(&decoded.tool_requests[0])
+        assert!(!exec_response_frames(&decoded.tool_requests[0])
             .expect("build diagnostics response")
-            .is_some());
+            .is_empty());
+    }
+
+    #[test]
+    fn conversation_search_and_ask_question_are_answered() {
+        let mut search_args = Vec::new();
+        pb_string(&mut search_args, 1, "WorkBuddy");
+        let mut exec_server = Vec::new();
+        pb_varint(&mut exec_server, 1, 8);
+        pb_message(&mut exec_server, 53, &search_args);
+        pb_string(&mut exec_server, 15, "exec-search");
+        let mut span = Vec::new();
+        pb_string(&mut span, 1, "trace");
+        pb_message(&mut exec_server, 19, &span);
+        let mut outer = Vec::new();
+        pb_message(&mut outer, 2, &exec_server);
+        let decoded = decode_chat_payload(&outer).expect("conversation search");
+        assert_eq!(decoded.tool_requests.len(), 1);
+        assert_eq!(decoded.tool_requests[0].field, 53);
+        let response = exec_response_frames(&decoded.tool_requests[0]).expect("search response");
+        assert_eq!(response.len(), 1);
+        assert!(response[0]
+            .windows(b"exec-search".len())
+            .any(|window| window == b"exec-search"));
+        assert!(response[0]
+            .windows(b"This tool is not available".len())
+            .any(|window| window == b"This tool is not available"));
+
+        let mut ask = Vec::new();
+        pb_message(&mut ask, 1, &[]);
+        let mut query = Vec::new();
+        pb_varint(&mut query, 1, 9);
+        pb_message(&mut query, 3, &ask);
+        let mut outer = Vec::new();
+        pb_message(&mut outer, 7, &query);
+        let decoded = decode_chat_payload(&outer).expect("ask question");
+        assert_eq!(decoded.interaction_queries[0].field, 3);
+
+        let mut rejected = Vec::new();
+        pb_string(
+            &mut rejected,
+            1,
+            "This interaction is not available in the mobile client.",
+        );
+        let mut result = Vec::new();
+        pb_message(&mut result, 3, &rejected);
+        let mut ask_response = Vec::new();
+        pb_message(&mut ask_response, 1, &result);
+        let mut interaction_response = Vec::new();
+        pb_varint(&mut interaction_response, 1, 9);
+        pb_message(&mut interaction_response, 3, &ask_response);
+        let mut client_message = Vec::new();
+        pb_message(&mut client_message, 6, &interaction_response);
+        assert_eq!(
+            interaction_response_frame(&decoded.interaction_queries[0]),
+            connect_frame(client_message)
+        );
+
+        let mut pr = Vec::new();
+        pb_message(&mut pr, 1, &[]);
+        let mut query = Vec::new();
+        pb_varint(&mut query, 1, 4);
+        pb_message(&mut query, 10, &pr);
+        let mut outer = Vec::new();
+        pb_message(&mut outer, 7, &query);
+        let decoded = decode_chat_payload(&outer).expect("pr management");
+        let mut rejected = Vec::new();
+        pb_string(
+            &mut rejected,
+            1,
+            "This interaction is not available in the mobile client.",
+        );
+        let mut pr_response = Vec::new();
+        pb_message(&mut pr_response, 3, &rejected);
+        let mut interaction_response = Vec::new();
+        pb_varint(&mut interaction_response, 1, 4);
+        pb_message(&mut interaction_response, 10, &pr_response);
+        let mut client_message = Vec::new();
+        pb_message(&mut client_message, 6, &interaction_response);
+        assert_eq!(
+            interaction_response_frame(&decoded.interaction_queries[0]),
+            connect_frame(client_message)
+        );
     }
 
     #[test]
