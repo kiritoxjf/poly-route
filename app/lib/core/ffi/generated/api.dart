@@ -7,9 +7,9 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `account_dto`, `append_assistant_message`, `cancel_auth`, `chat_message_dto`, `complete_cursor_auth`, `conversation_dto`, `engine_mut`, `fetch_cursor_models`, `get_default_model`, `handshake`, `initialize`, `list_accounts`, `list_chat_messages`, `list_conversations`, `list_models`, `list_providers`, `map_action`, `map_detail`, `map_field_error`, `model_dto`, `now_ms`, `require_enabled_model`, `run_guarded`, `runtime`, `sanitize_provider_error`, `set_default_model`, `set_lifecycle`, `set_models_enabled`, `start_chat`, `start_cursor_auth`, `with_runtime`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `ChatStart`, `CoreEngine`, `CoreRuntime`, `InitializedCore`, `PendingAuth`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`
+// These functions are ignored because they are not marked as `pub`: `account_dto`, `account_plan_usage`, `add_models`, `append_assistant_message`, `cancel_auth`, `catalog_records`, `chat_backend`, `chat_message_dto`, `complete_cursor_auth`, `conversation_dto`, `create_api_key_account`, `create_custom_provider`, `cursor_access_token`, `custom_protocol`, `delete_account`, `engine_mut`, `fetch_custom_models`, `fetch_models`, `get_default_model`, `handshake`, `initialize`, `list_accounts`, `list_chat_messages`, `list_conversations`, `list_models`, `list_providers`, `manual_records`, `map_action`, `map_detail`, `map_field_error`, `model_dto`, `normalize_model_ids`, `now_ms`, `provider_secret`, `refresh_plan`, `require_enabled_model`, `require_enabled_provider`, `run_guarded`, `runtime`, `sanitize_provider_error`, `set_default_model`, `set_lifecycle`, `set_models_enabled`, `set_provider_enabled`, `start_chat`, `start_cursor_auth`, `stream_started_chat`, `update_custom_provider`, `with_runtime`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `ChatBackend`, `ChatStart`, `CoreEngine`, `CoreRuntime`, `InitializedCore`, `PendingAuth`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`
 // These functions are ignored (category: IgnoreBecauseOwnerTyShouldIgnore): `default`
 
 /// Initializes the M1 Core runtime. Must be the first successful command.
@@ -44,9 +44,68 @@ Future<List<ProviderDto>> providerList() =>
 Future<List<AccountDto>> accountList({String? providerId}) =>
     RustLib.instance.api.crateApiAccountList(providerId: providerId);
 
+/// Adds another API key account to a custom provider. The key is write-only.
+Future<AccountDto> accountCreate({
+  required String providerId,
+  required String label,
+  required String apiKey,
+}) => RustLib.instance.api.crateApiAccountCreate(
+  providerId: providerId,
+  label: label,
+  apiKey: apiKey,
+);
+
+/// Deletes an account and its stored secret, keeping at least one per provider.
+Future<bool> accountDelete({required String accountId}) =>
+    RustLib.instance.api.crateApiAccountDelete(accountId: accountId);
+
 /// Fetches the remote model catalog and persists it atomically.
 Future<List<ModelDto>> providerFetchModels({required String providerId}) =>
     RustLib.instance.api.crateApiProviderFetchModels(providerId: providerId);
+
+/// Creates a custom API-key provider. The API key is write-only.
+Future<ProviderDto> providerCreate({required ProviderCreateDto request}) =>
+    RustLib.instance.api.crateApiProviderCreate(request: request);
+
+/// Updates an existing custom provider. The API key is optional and write-only.
+Future<ProviderDto> providerUpdate({required ProviderUpdateDto request}) =>
+    RustLib.instance.api.crateApiProviderUpdate(request: request);
+
+/// Adds model ids that were entered by hand.
+Future<List<ModelDto>> providerAddModels({
+  required String providerId,
+  required List<String> modelIds,
+}) => RustLib.instance.api.crateApiProviderAddModels(
+  providerId: providerId,
+  modelIds: modelIds,
+);
+
+/// Lists models from an endpoint before the provider is saved.
+Future<List<ModelDto>> providerProbeModels({
+  required ProviderProbeDto request,
+}) => RustLib.instance.api.crateApiProviderProbeModels(request: request);
+
+/// Sends one short request to check a model and key.
+Future<ProviderTestDto> providerTestModel({
+  required ProviderProbeDto request,
+}) => RustLib.instance.api.crateApiProviderTestModel(request: request);
+
+/// Enables or disables a provider. Disabling clears that provider's default model.
+Future<ProviderDto> providerSetEnabled({
+  required String providerId,
+  required bool enabled,
+}) => RustLib.instance.api.crateApiProviderSetEnabled(
+  providerId: providerId,
+  enabled: enabled,
+);
+
+/// Refreshes the stored subscription plan label when the upstream call succeeds.
+Future<ProviderDto> providerRefreshPlan({required String providerId}) =>
+    RustLib.instance.api.crateApiProviderRefreshPlan(providerId: providerId);
+
+/// Reads current subscription usage for one account. Non-Cursor accounts and failed reads return null.
+Future<PlanUsageDto?> accountPlanUsage({required String accountId}) =>
+    RustLib.instance.api.crateApiAccountPlanUsage(accountId: accountId);
 
 /// Lists the cached model catalog for a provider.
 Future<List<ModelDto>> modelList({required String providerId}) =>
@@ -109,6 +168,9 @@ class AccountDto {
   final String label;
   final String status;
   final bool hasSecret;
+
+  /// A short masked suffix for display; never the plaintext secret.
+  final String? secretHint;
   final PlatformInt64 createdAtMs;
   final PlatformInt64 updatedAtMs;
 
@@ -118,6 +180,7 @@ class AccountDto {
     required this.label,
     required this.status,
     required this.hasSecret,
+    this.secretHint,
     required this.createdAtMs,
     required this.updatedAtMs,
   });
@@ -129,6 +192,7 @@ class AccountDto {
       label.hashCode ^
       status.hashCode ^
       hasSecret.hashCode ^
+      secretHint.hashCode ^
       createdAtMs.hashCode ^
       updatedAtMs.hashCode;
 
@@ -142,6 +206,7 @@ class AccountDto {
           label == other.label &&
           status == other.status &&
           hasSecret == other.hasSecret &&
+          secretHint == other.secretHint &&
           createdAtMs == other.createdAtMs &&
           updatedAtMs == other.updatedAtMs;
 }
@@ -705,6 +770,15 @@ class ModelDto {
   final String displayName;
   final bool supportsThinking;
   final bool supportsImages;
+
+  /// Context window in tokens, when the catalog reports it.
+  final int? contextTokenLimit;
+
+  /// Max-mode context window, when it differs from the base window.
+  final int? contextTokenLimitMax;
+
+  /// Account-relative price multiplier in thousandths. `1000` means `1x`.
+  final int? priceMilli;
   final PlatformInt64 updatedAtMs;
   final bool? enabled;
 
@@ -714,6 +788,9 @@ class ModelDto {
     required this.displayName,
     required this.supportsThinking,
     required this.supportsImages,
+    this.contextTokenLimit,
+    this.contextTokenLimitMax,
+    this.priceMilli,
     required this.updatedAtMs,
     this.enabled,
   });
@@ -725,6 +802,9 @@ class ModelDto {
       displayName.hashCode ^
       supportsThinking.hashCode ^
       supportsImages.hashCode ^
+      contextTokenLimit.hashCode ^
+      contextTokenLimitMax.hashCode ^
+      priceMilli.hashCode ^
       updatedAtMs.hashCode ^
       enabled.hashCode;
 
@@ -738,8 +818,96 @@ class ModelDto {
           displayName == other.displayName &&
           supportsThinking == other.supportsThinking &&
           supportsImages == other.supportsImages &&
+          contextTokenLimit == other.contextTokenLimit &&
+          contextTokenLimitMax == other.contextTokenLimitMax &&
+          priceMilli == other.priceMilli &&
           updatedAtMs == other.updatedAtMs &&
           enabled == other.enabled;
+}
+
+/// Current subscription-period usage. Money fields are USD cents.
+/// Missing values stay unset instead of being reported as zero.
+class PlanUsageDto {
+  final PlatformInt64? spendCents;
+  final PlatformInt64? limitCents;
+  final PlatformInt64? remainingCents;
+  final double? totalPercent;
+  final double? autoPercent;
+  final double? apiPercent;
+  final PlatformInt64? cycleEndMs;
+
+  const PlanUsageDto({
+    this.spendCents,
+    this.limitCents,
+    this.remainingCents,
+    this.totalPercent,
+    this.autoPercent,
+    this.apiPercent,
+    this.cycleEndMs,
+  });
+
+  @override
+  int get hashCode =>
+      spendCents.hashCode ^
+      limitCents.hashCode ^
+      remainingCents.hashCode ^
+      totalPercent.hashCode ^
+      autoPercent.hashCode ^
+      apiPercent.hashCode ^
+      cycleEndMs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PlanUsageDto &&
+          runtimeType == other.runtimeType &&
+          spendCents == other.spendCents &&
+          limitCents == other.limitCents &&
+          remainingCents == other.remainingCents &&
+          totalPercent == other.totalPercent &&
+          autoPercent == other.autoPercent &&
+          apiPercent == other.apiPercent &&
+          cycleEndMs == other.cycleEndMs;
+}
+
+/// Write-only payload for creating a custom API-key provider.
+class ProviderCreateDto {
+  final String name;
+  final String protocol;
+  final String baseUrl;
+  final String apiKey;
+  final bool allowInsecureHttp;
+  final List<String> modelIds;
+
+  const ProviderCreateDto({
+    required this.name,
+    required this.protocol,
+    required this.baseUrl,
+    required this.apiKey,
+    required this.allowInsecureHttp,
+    required this.modelIds,
+  });
+
+  @override
+  int get hashCode =>
+      name.hashCode ^
+      protocol.hashCode ^
+      baseUrl.hashCode ^
+      apiKey.hashCode ^
+      allowInsecureHttp.hashCode ^
+      modelIds.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ProviderCreateDto &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          protocol == other.protocol &&
+          baseUrl == other.baseUrl &&
+          apiKey == other.apiKey &&
+          allowInsecureHttp == other.allowInsecureHttp &&
+          modelIds == other.modelIds;
 }
 
 /// Provider summary exposed to Flutter. Never includes secret references.
@@ -747,9 +915,17 @@ class ProviderDto {
   final String id;
   final String kind;
   final String name;
+  final String? protocol;
+  final String? baseUrl;
   final bool hasAccount;
   final String? accountStatus;
   final int modelCount;
+
+  /// Whether the provider can be used for chat. Missing values are treated as enabled.
+  final bool enabled;
+
+  /// Subscription plan label, when the provider is a subscription.
+  final String? planName;
   final PlatformInt64 createdAtMs;
   final PlatformInt64 updatedAtMs;
 
@@ -757,9 +933,13 @@ class ProviderDto {
     required this.id,
     required this.kind,
     required this.name,
+    this.protocol,
+    this.baseUrl,
     required this.hasAccount,
     this.accountStatus,
     required this.modelCount,
+    required this.enabled,
+    this.planName,
     required this.createdAtMs,
     required this.updatedAtMs,
   });
@@ -769,9 +949,13 @@ class ProviderDto {
       id.hashCode ^
       kind.hashCode ^
       name.hashCode ^
+      protocol.hashCode ^
+      baseUrl.hashCode ^
       hasAccount.hashCode ^
       accountStatus.hashCode ^
       modelCount.hashCode ^
+      enabled.hashCode ^
+      planName.hashCode ^
       createdAtMs.hashCode ^
       updatedAtMs.hashCode;
 
@@ -783,11 +967,111 @@ class ProviderDto {
           id == other.id &&
           kind == other.kind &&
           name == other.name &&
+          protocol == other.protocol &&
+          baseUrl == other.baseUrl &&
           hasAccount == other.hasAccount &&
           accountStatus == other.accountStatus &&
           modelCount == other.modelCount &&
+          enabled == other.enabled &&
+          planName == other.planName &&
           createdAtMs == other.createdAtMs &&
           updatedAtMs == other.updatedAtMs;
+}
+
+/// Write-only payload for probing an endpoint before it is saved.
+class ProviderProbeDto {
+  final String protocol;
+  final String baseUrl;
+  final String apiKey;
+  final bool allowInsecureHttp;
+  final String? modelId;
+
+  const ProviderProbeDto({
+    required this.protocol,
+    required this.baseUrl,
+    required this.apiKey,
+    required this.allowInsecureHttp,
+    this.modelId,
+  });
+
+  @override
+  int get hashCode =>
+      protocol.hashCode ^
+      baseUrl.hashCode ^
+      apiKey.hashCode ^
+      allowInsecureHttp.hashCode ^
+      modelId.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ProviderProbeDto &&
+          runtimeType == other.runtimeType &&
+          protocol == other.protocol &&
+          baseUrl == other.baseUrl &&
+          apiKey == other.apiKey &&
+          allowInsecureHttp == other.allowInsecureHttp &&
+          modelId == other.modelId;
+}
+
+/// Result of a short model connectivity check. No upstream body is returned.
+class ProviderTestDto {
+  final bool ok;
+  final BigInt durationMs;
+
+  const ProviderTestDto({required this.ok, required this.durationMs});
+
+  @override
+  int get hashCode => ok.hashCode ^ durationMs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ProviderTestDto &&
+          runtimeType == other.runtimeType &&
+          ok == other.ok &&
+          durationMs == other.durationMs;
+}
+
+/// Editable fields for an existing custom provider. The API key is optional and
+/// only replaces the stored secret when non-empty.
+class ProviderUpdateDto {
+  final String providerId;
+  final String name;
+  final String protocol;
+  final String baseUrl;
+  final String apiKey;
+  final bool allowInsecureHttp;
+
+  const ProviderUpdateDto({
+    required this.providerId,
+    required this.name,
+    required this.protocol,
+    required this.baseUrl,
+    required this.apiKey,
+    required this.allowInsecureHttp,
+  });
+
+  @override
+  int get hashCode =>
+      providerId.hashCode ^
+      name.hashCode ^
+      protocol.hashCode ^
+      baseUrl.hashCode ^
+      apiKey.hashCode ^
+      allowInsecureHttp.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ProviderUpdateDto &&
+          runtimeType == other.runtimeType &&
+          providerId == other.providerId &&
+          name == other.name &&
+          protocol == other.protocol &&
+          baseUrl == other.baseUrl &&
+          apiKey == other.apiKey &&
+          allowInsecureHttp == other.allowInsecureHttp;
 }
 
 enum SettingsSectionDto {

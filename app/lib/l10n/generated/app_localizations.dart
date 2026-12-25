@@ -326,14 +326,206 @@ abstract class AppLocalizations {
   /// Empty state body explaining how to connect a provider.
   ///
   /// In en, this message translates to:
-  /// **'Use + in the top-right corner to add a provider.'**
+  /// **'Use Add provider in the top-right corner to connect one.'**
   String get providersEmptyMessage;
 
-  /// Button that adds a provider.
+  /// Button that opens the quick-add provider page.
   ///
   /// In en, this message translates to:
   /// **'Add provider'**
   String get providersAddAction;
+
+  /// Title of the add-provider page.
+  ///
+  /// In en, this message translates to:
+  /// **'Add provider'**
+  String get providersQuickAddTitle;
+
+  /// Button that starts adding a custom provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom provider'**
+  String get providersCustomAddAction;
+
+  /// Intro text on the quick-add provider page.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a provider to connect.'**
+  String get providersQuickAddMessage;
+
+  /// Title of the custom provider form.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom provider'**
+  String get providersCustomTitle;
+
+  /// Custom provider name field.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get providersCustomName;
+
+  /// Custom provider protocol field.
+  ///
+  /// In en, this message translates to:
+  /// **'Protocol'**
+  String get providersCustomProtocol;
+
+  /// OpenAI Chat Completions protocol.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenAI Chat'**
+  String get providersProtocolOpenAiChat;
+
+  /// OpenAI Responses protocol.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenAI Responses'**
+  String get providersProtocolOpenAiResponses;
+
+  /// Anthropic Messages protocol.
+  ///
+  /// In en, this message translates to:
+  /// **'Anthropic Messages'**
+  String get providersProtocolAnthropic;
+
+  /// Gemini protocol.
+  ///
+  /// In en, this message translates to:
+  /// **'Gemini'**
+  String get providersProtocolGemini;
+
+  /// Custom provider base URL field.
+  ///
+  /// In en, this message translates to:
+  /// **'Base URL'**
+  String get providersCustomBaseUrl;
+
+  /// Custom provider API key field.
+  ///
+  /// In en, this message translates to:
+  /// **'API key'**
+  String get providersCustomApiKey;
+
+  /// Hint that a local endpoint may omit the API key.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty if the endpoint does not need a key'**
+  String get providersCustomApiKeyHint;
+
+  /// Reveals the API key field.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get providersCustomShowKey;
+
+  /// Masks the API key field.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get providersCustomHideKey;
+
+  /// Comma-separated model ids.
+  ///
+  /// In en, this message translates to:
+  /// **'Model IDs'**
+  String get providersCustomModels;
+
+  /// Hint for manual model ids.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate ids with commas'**
+  String get providersCustomModelsHint;
+
+  /// Heading for the models returned by the provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Available models'**
+  String get providersCustomFetchedModels;
+
+  /// Selects every fetched model.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get providersCustomSelectAllModels;
+
+  /// Clears the fetched model selection.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get providersCustomClearModels;
+
+  /// Filters the fetched model list.
+  ///
+  /// In en, this message translates to:
+  /// **'Search models'**
+  String get providersCustomSearchModels;
+
+  /// Shown when model search has no results.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching models'**
+  String get providersCustomNoMatchingModels;
+
+  /// Fetches the model list from the endpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetch models'**
+  String get providersCustomFetch;
+
+  /// Sends one short request for the first model id.
+  ///
+  /// In en, this message translates to:
+  /// **'Test model'**
+  String get providersCustomTest;
+
+  /// Saves the custom provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get providersCustomSave;
+
+  /// Finishes saving using the model ids entered by hand.
+  ///
+  /// In en, this message translates to:
+  /// **'Save with these models'**
+  String get providersCustomSaveManual;
+
+  /// Shown when model fetch fails after save.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not fetch models. The provider is saved; you can retry or keep the model IDs you entered.'**
+  String get providersCustomFetchFailed;
+
+  /// Successful model probe.
+  ///
+  /// In en, this message translates to:
+  /// **'The model responded in {duration} ms.'**
+  String providersCustomTestOk(int duration);
+
+  /// Title of the cleartext confirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow cleartext HTTP?'**
+  String get providersCleartextTitle;
+
+  /// Body of the cleartext confirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'This address uses HTTP on a local network. Traffic, including the API key, is not encrypted.'**
+  String get providersCleartextBody;
+
+  /// Confirms cleartext HTTP for this provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow HTTP'**
+  String get providersCleartextContinue;
+
+  /// Protocol shown on a custom provider card.
+  ///
+  /// In en, this message translates to:
+  /// **'{protocol}'**
+  String providersCustomProtocolLabel(String protocol);
 
   /// Snackbar message when the placeholder provider action is tapped.
   ///
@@ -671,6 +863,18 @@ abstract class AppLocalizations {
   /// **'The upstream response could not be understood.'**
   String get errorUpstreamProtocolError;
 
+  /// The API key was rejected.
+  ///
+  /// In en, this message translates to:
+  /// **'The API key was rejected. Check the key and try again.'**
+  String get errorProviderAuthInvalid;
+
+  /// The provider rate-limited the request.
+  ///
+  /// In en, this message translates to:
+  /// **'The provider rate-limited this request. Wait and try again.'**
+  String get errorProviderRateLimited;
+
   /// The provider was not found.
   ///
   /// In en, this message translates to:
@@ -773,6 +977,30 @@ abstract class AppLocalizations {
   /// **'Connected'**
   String get providersConnected;
 
+  /// Accessible label for opening a provider editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit provider'**
+  String get providersEdit;
+
+  /// Account count shown for a provider.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} accounts'**
+  String providersAccountCount(Object count);
+
+  /// Key count shown for a provider.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} keys'**
+  String providersKeyCount(Object count);
+
+  /// Fallback when a key exists but has no display hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Key configured'**
+  String get providersSecretConfigured;
+
   /// Fetch models
   ///
   /// In en, this message translates to:
@@ -797,6 +1025,12 @@ abstract class AppLocalizations {
   /// **'Models ({count})'**
   String providersModelsTitle(Object count);
 
+  /// Enabled model count shown in a provider summary row.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} models'**
+  String providersEnabledModelCount(Object count);
+
   /// No models cached yet
   ///
   /// In en, this message translates to:
@@ -815,17 +1049,153 @@ abstract class AppLocalizations {
   /// **'Retry'**
   String get providersRetry;
 
+  /// Tag shown after a subscription provider name.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription'**
+  String get providersSubscriptionTag;
+
+  /// Fallback when a subscription provider has no plan name.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription account'**
+  String get providersSubscriptionAccount;
+
+  /// Subscription account or plan, then the enabled model count.
+  ///
+  /// In en, this message translates to:
+  /// **'{account}·{count} models'**
+  String providersSubscriptionSummary(String account, int count);
+
+  /// Accessible label for the provider enable switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable provider'**
+  String get providersEnable;
+
+  /// Accessible label for the model enable switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable model'**
+  String get providersEnableModel;
+
   /// Cursor subscription
   ///
   /// In en, this message translates to:
   /// **'Cursor subscription'**
   String get providersCursorAccountLabel;
 
-  /// Explains the catalog availability checkboxes on the Providers page.
+  /// Explains the catalog availability switches on the provider detail page.
   ///
   /// In en, this message translates to:
-  /// **'Checked models are available in Chat. Changes apply to all listed variants of a model.'**
+  /// **'Enabled models are available in Chat. Changes apply to all listed variants of a model.'**
   String get providersModelAvailabilityHint;
+
+  /// Section title for accounts on the provider edit page.
+  ///
+  /// In en, this message translates to:
+  /// **'Accounts'**
+  String get providersAccountsTitle;
+
+  /// Button that adds another account to the provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Add account'**
+  String get providersAddAccount;
+
+  /// Label field for a new API-key account.
+  ///
+  /// In en, this message translates to:
+  /// **'Account name'**
+  String get providersAddAccountLabel;
+
+  /// Write-only API key field for a new account.
+  ///
+  /// In en, this message translates to:
+  /// **'API Key'**
+  String get providersAddAccountKey;
+
+  /// Confirms adding a new account.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get providersAddAccountConfirm;
+
+  /// Validation message when account name or key is missing.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an account name and API key.'**
+  String get providersAddAccountMissing;
+
+  /// Title of the account deletion confirmation dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account'**
+  String get providersDeleteAccountTitle;
+
+  /// Body of the account deletion confirmation dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account \"{label}\"? Its saved key will also be removed.'**
+  String providersDeleteAccountBody(String label);
+
+  /// Destructive confirmation button for deleting an account.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get providersDelete;
+
+  /// Section title for editing a custom provider's connection settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider configuration'**
+  String get providersConfigTitle;
+
+  /// Confirmation shown after provider configuration is saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get providersSaved;
+
+  /// Section title for subscription plan balance and usage.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan usage'**
+  String get providersPlanUsageTitle;
+
+  /// Shown when the subscription usage request fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan usage is unavailable right now'**
+  String get providersPlanUsageUnavailable;
+
+  /// Percent of the subscription plan already used.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% used'**
+  String providersPlanUsagePercent(int percent);
+
+  /// Spend, plan limit, and remaining balance for the current billing period.
+  ///
+  /// In en, this message translates to:
+  /// **'Used {spent} · Limit {limit} · Left {remaining}'**
+  String providersPlanUsageAmounts(
+    String spent,
+    String limit,
+    String remaining,
+  );
+
+  /// Billing-period end date for plan usage.
+  ///
+  /// In en, this message translates to:
+  /// **'Resets {date}'**
+  String providersPlanUsageResets(String date);
+
+  /// Account-relative price multiplier tag on a model row.
+  ///
+  /// In en, this message translates to:
+  /// **'{multiplier}x'**
+  String providersModelPriceTag(String multiplier);
 
   /// Select default model
   ///

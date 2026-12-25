@@ -20,7 +20,7 @@ use thiserror::Error;
 use zeroize::Zeroize;
 
 /// Current schema version. Bump only by appending a migration.
-pub const SCHEMA_VERSION: u32 = 4;
+pub const SCHEMA_VERSION: u32 = 7;
 
 /// Storage failure mapped to a stable Core error at the FFI boundary.
 #[derive(Debug, Error)]
@@ -49,6 +49,11 @@ pub struct ProviderRecord {
     pub id: String,
     pub kind: String,
     pub name: String,
+    pub protocol: Option<String>,
+    pub base_url: Option<String>,
+    pub allow_insecure_http: bool,
+    pub enabled: bool,
+    pub plan_name: Option<String>,
     pub created_at_ms: i64,
     pub updated_at_ms: i64,
 }
@@ -73,6 +78,9 @@ pub struct ModelRecord {
     pub display_name: String,
     pub supports_thinking: bool,
     pub supports_images: bool,
+    pub context_token_limit: Option<u32>,
+    pub context_token_limit_max: Option<u32>,
+    pub price_milli: Option<u32>,
     pub updated_at_ms: i64,
     pub enabled: bool,
 }
@@ -173,26 +181,108 @@ impl Storage {
             id,
             kind: "cursor".to_string(),
             name: "Cursor".to_string(),
+            protocol: None,
+            base_url: None,
+            allow_insecure_http: false,
+            enabled: true,
+            plan_name: None,
+            created_at_ms: now_ms,
+            updated_at_ms: now_ms,
+        })
+    }
+
+    /// Inserts a custom API-key provider and returns the stored row.
+    pub fn create_custom_provider(
+        &mut self,
+        name: &str,
+        protocol: &str,
+        base_url: &str,
+        allow_insecure_http: bool,
+        now_ms: i64,
+    ) -> Result<ProviderRecord, StorageError> {
+        let id = new_id();
+        self.connection.execute(
+            "INSERT INTO providers (id, kind, name, protocol, base_url, allow_insecure_http,
+             created_at_ms, updated_at_ms)
+             VALUES (?1, 'custom', ?2, ?3, ?4, ?5, ?6, ?6)",
+            params![
+                id,
+                name,
+                protocol,
+                base_url,
+                i64::from(allow_insecure_http),
+                now_ms
+            ],
+        )?;
+        Ok(ProviderRecord {
+            id,
+            kind: "custom".to_string(),
+            name: name.to_string(),
+            protocol: Some(protocol.to_string()),
+            base_url: Some(base_url.to_string()),
+            allow_insecure_http,
+            enabled: true,
+            plan_name: None,
             created_at_ms: now_ms,
             updated_at_ms: now_ms,
         })
     }
 
     /// Lists providers ordered by creation time.
+    /// Updates the editable fields of a custom provider and its account label.
+    pub fn update_custom_provider(
+        &mut self,
+        provider_id: &str,
+        name: &str,
+        protocol: &str,
+        base_url: &str,
+        allow_insecure_http: bool,
+        now_ms: i64,
+    ) -> Result<ProviderRecord, StorageError> {
+        let tx = self.connection.transaction()?;
+        let old_name: Option<String> = tx
+            .query_row(
+                "SELECT name FROM providers WHERE id = ?1 AND kind = 'custom'",
+                params![provider_id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        let changed = tx.execute(
+            "UPDATE providers SET name = ?1, protocol = ?2, base_url = ?3,
+             allow_insecure_http = ?4, updated_at_ms = ?5 WHERE id = ?6 AND kind = 'custom'",
+            params![
+                name,
+                protocol,
+                base_url,
+                i64::from(allow_insecure_http),
+                now_ms,
+                provider_id
+            ],
+        )?;
+        if changed == 0 || old_name.is_none() {
+            return Err(StorageError::Database(rusqlite::Error::QueryReturnedNoRows));
+        }
+        // Accounts created with the provider name as their default label follow
+        // a rename, while explicitly named accounts keep their own label.
+        if old_name.as_deref() != Some(name) {
+            tx.execute(
+                "UPDATE accounts SET label = ?1, updated_at_ms = ?2
+                 WHERE provider_id = ?3 AND label = ?4",
+                params![name, now_ms, provider_id, old_name],
+            )?;
+        }
+        tx.commit()?;
+        self.find_provider(provider_id)?
+            .ok_or_else(|| StorageError::Database(rusqlite::Error::QueryReturnedNoRows))
+    }
+
     pub fn list_providers(&self) -> Result<Vec<ProviderRecord>, StorageError> {
         let mut statement = self.connection.prepare(
-            "SELECT id, kind, name, created_at_ms, updated_at_ms
+            "SELECT id, kind, name, protocol, base_url, allow_insecure_http,
+                    enabled, plan_name, created_at_ms, updated_at_ms
              FROM providers ORDER BY created_at_ms ASC, id ASC",
         )?;
-        let rows = statement.query_map([], |row| {
-            Ok(ProviderRecord {
-                id: row.get(0)?,
-                kind: row.get(1)?,
-                name: row.get(2)?,
-                created_at_ms: row.get(3)?,
-                updated_at_ms: row.get(4)?,
-            })
-        })?;
+        let rows = statement.query_map([], map_provider)?;
         let mut providers = Vec::new();
         for row in rows {
             providers.push(row?);
@@ -204,18 +294,11 @@ impl Storage {
     pub fn find_provider(&self, id: &str) -> Result<Option<ProviderRecord>, StorageError> {
         self.connection
             .query_row(
-                "SELECT id, kind, name, created_at_ms, updated_at_ms
+                "SELECT id, kind, name, protocol, base_url, allow_insecure_http,
+                        enabled, plan_name, created_at_ms, updated_at_ms
                  FROM providers WHERE id = ?1",
                 params![id],
-                |row| {
-                    Ok(ProviderRecord {
-                        id: row.get(0)?,
-                        kind: row.get(1)?,
-                        name: row.get(2)?,
-                        created_at_ms: row.get(3)?,
-                        updated_at_ms: row.get(4)?,
-                    })
-                },
+                map_provider,
             )
             .optional()
             .map_err(Into::into)
@@ -224,18 +307,11 @@ impl Storage {
     fn find_provider_by_kind(&self, kind: &str) -> Result<Option<ProviderRecord>, StorageError> {
         self.connection
             .query_row(
-                "SELECT id, kind, name, created_at_ms, updated_at_ms
+                "SELECT id, kind, name, protocol, base_url, allow_insecure_http,
+                        enabled, plan_name, created_at_ms, updated_at_ms
                  FROM providers WHERE kind = ?1 LIMIT 1",
                 params![kind],
-                |row| {
-                    Ok(ProviderRecord {
-                        id: row.get(0)?,
-                        kind: row.get(1)?,
-                        name: row.get(2)?,
-                        created_at_ms: row.get(3)?,
-                        updated_at_ms: row.get(4)?,
-                    })
-                },
+                map_provider,
             )
             .optional()
             .map_err(Into::into)
@@ -270,6 +346,26 @@ impl Storage {
         Ok(secret_ref)
     }
 
+    /// Returns a masked display hint without exposing the secret to callers.
+    pub fn secret_hint(&self, secret_ref: &str) -> Result<Option<String>, StorageError> {
+        let (access_token, _) = self.read_secret(secret_ref)?;
+        let hint = if access_token.len() <= 7 {
+            "••••".to_string()
+        } else {
+            let prefix: String = access_token.chars().take(3).collect();
+            let suffix: String = access_token
+                .chars()
+                .rev()
+                .take(4)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect();
+            format!("{prefix}…{suffix}")
+        };
+        Ok(Some(hint))
+    }
+
     /// Decrypts a secret by reference. Plaintext is returned only in memory.
     pub fn read_secret(&self, secret_ref: &str) -> Result<(String, String), StorageError> {
         let encoded: Option<String> = self
@@ -299,8 +395,8 @@ impl Storage {
         Ok((payload.access_token.clone(), payload.refresh_token.clone()))
     }
 
-    /// Creates an account for a provider, moving an existing account to the
-    /// new secret and deleting the old encrypted secret.
+    /// Creates an account for a provider, or replaces the secret on the
+    /// account with the same label and removes the old encrypted secret.
     pub fn upsert_account(
         &mut self,
         provider_id: &str,
@@ -313,8 +409,9 @@ impl Storage {
         let tx = self.connection.transaction()?;
         let existing_id: Option<String> = tx
             .query_row(
-                "SELECT id FROM accounts WHERE provider_id = ?1 ORDER BY created_at_ms ASC LIMIT 1",
-                params![provider_id],
+                "SELECT id FROM accounts WHERE provider_id = ?1 AND label = ?2
+                 ORDER BY created_at_ms ASC, id ASC LIMIT 1",
+                params![provider_id, label],
                 |row| row.get(0),
             )
             .optional()?;
@@ -357,6 +454,52 @@ impl Storage {
             created_at_ms: now_ms,
             updated_at_ms: now_ms,
         })
+    }
+
+    /// Adds a new account without replacing existing accounts of the provider.
+    pub fn insert_account(
+        &mut self,
+        provider_id: &str,
+        label: &str,
+        access_token: &str,
+        refresh_token: &str,
+        now_ms: i64,
+    ) -> Result<AccountRow, StorageError> {
+        let secret_ref = self.put_secret(access_token, refresh_token, now_ms)?;
+        let id = new_id();
+        self.connection.execute(
+            "INSERT INTO accounts (id, provider_id, label, status, secret_ref,
+             created_at_ms, updated_at_ms) VALUES (?1, ?2, ?3, 'connected', ?4, ?5, ?5)",
+            params![id, provider_id, label, secret_ref, now_ms],
+        )?;
+        Ok(AccountRow {
+            id,
+            provider_id: provider_id.to_string(),
+            label: label.to_string(),
+            status: "connected".to_string(),
+            secret_ref,
+            created_at_ms: now_ms,
+            updated_at_ms: now_ms,
+        })
+    }
+
+    /// Deletes an account and its encrypted secret. Returns false when missing.
+    pub fn delete_account(&mut self, account_id: &str) -> Result<bool, StorageError> {
+        let tx = self.connection.transaction()?;
+        let secret_ref: Option<String> = tx
+            .query_row(
+                "SELECT secret_ref FROM accounts WHERE id = ?1",
+                params![account_id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        let Some(secret_ref) = secret_ref else {
+            return Ok(false);
+        };
+        tx.execute("DELETE FROM accounts WHERE id = ?1", params![account_id])?;
+        tx.execute("DELETE FROM secrets WHERE ref = ?1", params![secret_ref])?;
+        tx.commit()?;
+        Ok(true)
     }
 
     /// Lists accounts, optionally filtered by provider id.
@@ -410,14 +553,58 @@ impl Storage {
         for model in models {
             tx.execute(
                 "INSERT INTO models (provider_id, model_id, display_name, supports_thinking,
-                 supports_images, updated_at_ms) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                 supports_images, updated_at_ms, context_token_limit, context_token_limit_max,
+                 price_milli) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
                 params![
                     provider_id,
                     model.model_id,
                     model.display_name,
                     i64::from(model.supports_thinking),
                     i64::from(model.supports_images),
-                    now_ms
+                    now_ms,
+                    model.context_token_limit.map(i64::from),
+                    model.context_token_limit_max.map(i64::from),
+                    model.price_milli.map(i64::from)
+                ],
+            )?;
+        }
+        tx.execute(
+            "UPDATE providers SET updated_at_ms = ?1 WHERE id = ?2",
+            params![now_ms, provider_id],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Inserts catalog rows without removing models the user already saved.
+    pub fn insert_models(
+        &mut self,
+        provider_id: &str,
+        models: &[ModelRecord],
+        now_ms: i64,
+    ) -> Result<(), StorageError> {
+        let tx = self.connection.transaction()?;
+        for model in models {
+            tx.execute(
+                "INSERT INTO models (provider_id, model_id, display_name, supports_thinking,
+                 supports_images, updated_at_ms, context_token_limit, context_token_limit_max,
+                 price_milli) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+                 ON CONFLICT(provider_id, model_id) DO UPDATE SET
+                   display_name = excluded.display_name,
+                   updated_at_ms = excluded.updated_at_ms,
+                   context_token_limit = excluded.context_token_limit,
+                   context_token_limit_max = excluded.context_token_limit_max,
+                   price_milli = excluded.price_milli",
+                params![
+                    provider_id,
+                    model.model_id,
+                    model.display_name,
+                    i64::from(model.supports_thinking),
+                    i64::from(model.supports_images),
+                    now_ms,
+                    model.context_token_limit.map(i64::from),
+                    model.context_token_limit_max.map(i64::from),
+                    model.price_milli.map(i64::from)
                 ],
             )?;
         }
@@ -475,7 +662,8 @@ impl Storage {
     pub fn list_models(&self, provider_id: &str) -> Result<Vec<ModelRecord>, StorageError> {
         let mut statement = self.connection.prepare(
             "SELECT m.provider_id, m.model_id, m.display_name, m.supports_thinking,
-             m.supports_images, m.updated_at_ms, d.model_id IS NULL
+             m.supports_images, m.updated_at_ms, d.model_id IS NULL,
+             m.context_token_limit, m.context_token_limit_max, m.price_milli
              FROM models m LEFT JOIN disabled_models d USING (provider_id, model_id)
              WHERE m.provider_id = ?1 ORDER BY m.model_id ASC",
         )?;
@@ -488,6 +676,9 @@ impl Storage {
                 supports_images: row.get(4)?,
                 updated_at_ms: row.get(5)?,
                 enabled: row.get(6)?,
+                context_token_limit: row.get::<_, Option<i64>>(7)?.and_then(u32_from_i64),
+                context_token_limit_max: row.get::<_, Option<i64>>(8)?.and_then(u32_from_i64),
+                price_milli: row.get::<_, Option<i64>>(9)?.and_then(u32_from_i64),
             })
         })?;
         let mut models = Vec::new();
@@ -506,7 +697,8 @@ impl Storage {
         self.connection
             .query_row(
                 "SELECT m.provider_id, m.model_id, m.display_name, m.supports_thinking,
-                 m.supports_images, m.updated_at_ms, d.model_id IS NULL
+                 m.supports_images, m.updated_at_ms, d.model_id IS NULL,
+                 m.context_token_limit, m.context_token_limit_max, m.price_milli
                  FROM models m LEFT JOIN disabled_models d USING (provider_id, model_id)
                  WHERE m.provider_id = ?1 AND m.model_id = ?2",
                 params![provider_id, model_id],
@@ -519,6 +711,11 @@ impl Storage {
                         supports_images: row.get(4)?,
                         updated_at_ms: row.get(5)?,
                         enabled: row.get(6)?,
+                        context_token_limit: row.get::<_, Option<i64>>(7)?.and_then(u32_from_i64),
+                        context_token_limit_max: row
+                            .get::<_, Option<i64>>(8)?
+                            .and_then(u32_from_i64),
+                        price_milli: row.get::<_, Option<i64>>(9)?.and_then(u32_from_i64),
                     })
                 },
             )
@@ -543,6 +740,55 @@ impl Storage {
             .split_once('\n')
             .map(|(provider, model)| (provider.to_string(), model.to_string()));
         Ok(parsed)
+    }
+
+    /// Enables or disables a provider. Returns false when the id is unknown.
+    pub fn set_provider_enabled(
+        &mut self,
+        provider_id: &str,
+        enabled: bool,
+        now_ms: i64,
+    ) -> Result<bool, StorageError> {
+        let changed = self.connection.execute(
+            "UPDATE providers SET enabled = ?1, updated_at_ms = ?2 WHERE id = ?3",
+            params![i64::from(enabled), now_ms, provider_id],
+        )?;
+        Ok(changed == 1)
+    }
+
+    /// Updates the display label of the provider's account.
+    pub fn set_account_label(
+        &mut self,
+        provider_id: &str,
+        label: &str,
+        now_ms: i64,
+    ) -> Result<(), StorageError> {
+        self.connection.execute(
+            "UPDATE accounts SET label = ?1, updated_at_ms = ?2 WHERE provider_id = ?3",
+            params![label, now_ms, provider_id],
+        )?;
+        Ok(())
+    }
+
+    /// Stores the subscription plan label. The value is display text, never a secret.
+    pub fn set_provider_plan(
+        &mut self,
+        provider_id: &str,
+        plan_name: Option<&str>,
+        now_ms: i64,
+    ) -> Result<(), StorageError> {
+        self.connection.execute(
+            "UPDATE providers SET plan_name = ?1, updated_at_ms = ?2 WHERE id = ?3",
+            params![plan_name, now_ms, provider_id],
+        )?;
+        Ok(())
+    }
+
+    /// Clears the persisted default model selection.
+    pub fn clear_default_model(&mut self) -> Result<(), StorageError> {
+        self.connection
+            .execute("DELETE FROM settings WHERE key = 'default_model'", [])?;
+        Ok(())
     }
 
     /// Persists the default model selection.
@@ -795,7 +1041,55 @@ fn migrate(connection: &Connection) -> Result<(), StorageError> {
              COMMIT;",
         )?;
     }
+    if current < 5 {
+        connection.execute_batch(
+            "BEGIN;
+             ALTER TABLE providers ADD COLUMN protocol TEXT;
+             ALTER TABLE providers ADD COLUMN base_url TEXT;
+             ALTER TABLE providers ADD COLUMN allow_insecure_http INTEGER NOT NULL DEFAULT 0;
+             PRAGMA user_version = 5;
+             COMMIT;",
+        )?;
+    }
+    if current < 6 {
+        connection.execute_batch(
+            "BEGIN;
+             ALTER TABLE providers ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1;
+             ALTER TABLE providers ADD COLUMN plan_name TEXT;
+             PRAGMA user_version = 6;
+             COMMIT;",
+        )?;
+    }
+    if current < 7 {
+        connection.execute_batch(
+            "BEGIN;
+             ALTER TABLE models ADD COLUMN context_token_limit INTEGER;
+             ALTER TABLE models ADD COLUMN context_token_limit_max INTEGER;
+             ALTER TABLE models ADD COLUMN price_milli INTEGER;
+             PRAGMA user_version = 7;
+             COMMIT;",
+        )?;
+    }
     Ok(())
+}
+
+fn u32_from_i64(value: i64) -> Option<u32> {
+    u32::try_from(value).ok().filter(|value| *value > 0)
+}
+
+fn map_provider(row: &rusqlite::Row<'_>) -> rusqlite::Result<ProviderRecord> {
+    Ok(ProviderRecord {
+        id: row.get(0)?,
+        kind: row.get(1)?,
+        name: row.get(2)?,
+        protocol: row.get(3)?,
+        base_url: row.get(4)?,
+        allow_insecure_http: row.get::<_, i64>(5)? != 0,
+        enabled: row.get::<_, i64>(6)? != 0,
+        plan_name: row.get(7)?,
+        created_at_ms: row.get(8)?,
+        updated_at_ms: row.get(9)?,
+    })
 }
 
 fn new_id() -> String {
@@ -857,6 +1151,22 @@ mod tests {
             storage.read_secret(&updated.secret_ref).unwrap().0,
             "new-access"
         );
+        // Different labels create independent accounts for the same provider.
+        let second = storage
+            .insert_account(&provider.id, "Work account", "work-token", "", 40)
+            .expect("second account");
+        assert_ne!(second.id, account.id);
+        let extra = storage
+            .upsert_account(&provider.id, "Other account", "other-token", "", 41)
+            .expect("extra account");
+        let accounts = storage.list_accounts(Some(&provider.id)).unwrap();
+        assert_eq!(accounts.len(), 3);
+        assert!(accounts.iter().any(|item| item.id == extra.id));
+        // Deleting removes the account and its secret.
+        assert!(storage.delete_account(&second.id).unwrap());
+        assert!(!storage.delete_account(&second.id).unwrap());
+        assert!(storage.read_secret(&second.secret_ref).is_err());
+        assert_eq!(storage.list_accounts(Some(&provider.id)).unwrap().len(), 2);
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -894,6 +1204,9 @@ mod tests {
             display_name: id.into(),
             supports_thinking: false,
             supports_images: false,
+            context_token_limit: None,
+            context_token_limit_max: None,
+            price_milli: None,
             updated_at_ms: 2,
             enabled: true,
         };
@@ -913,6 +1226,14 @@ mod tests {
                  ALTER TABLE messages DROP COLUMN duration_ms;
                  ALTER TABLE messages DROP COLUMN input_tokens;
                  ALTER TABLE messages DROP COLUMN output_tokens;
+                 ALTER TABLE providers DROP COLUMN protocol;
+                 ALTER TABLE providers DROP COLUMN base_url;
+                 ALTER TABLE providers DROP COLUMN allow_insecure_http;
+                 ALTER TABLE providers DROP COLUMN enabled;
+                 ALTER TABLE providers DROP COLUMN plan_name;
+                 ALTER TABLE models DROP COLUMN context_token_limit;
+                 ALTER TABLE models DROP COLUMN context_token_limit_max;
+                 ALTER TABLE models DROP COLUMN price_milli;
                  PRAGMA user_version = 2;",
             )
             .unwrap();
@@ -1026,6 +1347,46 @@ mod tests {
     }
 
     #[test]
+    fn custom_provider_keeps_protocol_and_manual_models() {
+        let dir = temp_dir("custom");
+        let mut storage = Storage::open(&dir, &[4u8; 32]).unwrap();
+        let provider = storage
+            .create_custom_provider(
+                "Relay",
+                "openai_chat",
+                "https://relay.example.com/v1",
+                false,
+                10,
+            )
+            .unwrap();
+        assert_eq!(provider.kind, "custom");
+        assert_eq!(provider.protocol.as_deref(), Some("openai_chat"));
+        assert_eq!(
+            provider.base_url.as_deref(),
+            Some("https://relay.example.com/v1")
+        );
+        let stored = storage.find_provider(&provider.id).unwrap().unwrap();
+        assert_eq!(stored, provider);
+        let manual = [ModelRecord {
+            provider_id: provider.id.clone(),
+            model_id: "gpt-local".into(),
+            display_name: "gpt-local".into(),
+            supports_thinking: false,
+            supports_images: false,
+            context_token_limit: None,
+            context_token_limit_max: None,
+            price_milli: None,
+            updated_at_ms: 10,
+            enabled: true,
+        }];
+        storage.insert_models(&provider.id, &manual, 10).unwrap();
+        storage.insert_models(&provider.id, &manual, 11).unwrap();
+        let models = storage.list_models(&provider.id).unwrap();
+        assert_eq!(models.len(), 1);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn message_usage_columns_survive_v3_migration() {
         let dir = temp_dir("usage");
         let mut storage = Storage::open(&dir, &[9u8; 32]).unwrap();
@@ -1039,6 +1400,14 @@ mod tests {
                  ALTER TABLE messages DROP COLUMN duration_ms;
                  ALTER TABLE messages DROP COLUMN input_tokens;
                  ALTER TABLE messages DROP COLUMN output_tokens;
+                 ALTER TABLE providers DROP COLUMN protocol;
+                 ALTER TABLE providers DROP COLUMN base_url;
+                 ALTER TABLE providers DROP COLUMN allow_insecure_http;
+                 ALTER TABLE providers DROP COLUMN enabled;
+                 ALTER TABLE providers DROP COLUMN plan_name;
+                 ALTER TABLE models DROP COLUMN context_token_limit;
+                 ALTER TABLE models DROP COLUMN context_token_limit_max;
+                 ALTER TABLE models DROP COLUMN price_milli;
                  PRAGMA user_version = 3;",
             )
             .unwrap();

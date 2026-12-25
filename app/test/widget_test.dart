@@ -11,6 +11,7 @@ import 'package:polyroute/core/ffi/core_bridge.dart';
 import 'package:polyroute/core/ffi/core_providers.dart';
 import 'package:polyroute/core/platform/external_browser.dart';
 import 'package:polyroute/core/shell/polyroute_navigation.dart';
+import 'package:polyroute/core/theme/polyroute_tokens.dart';
 import 'package:polyroute/core/widgets/polyroute_page.dart';
 import 'package:polyroute/l10n/generated/app_localizations.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -22,6 +23,8 @@ class _FakeCoreBridge implements CoreBridge {
   final String providerName;
   final List<StreamController<EchoEventView>> controllers = [];
   bool connected = false;
+  bool cursorEnabled = true;
+  String? cursorPlan = 'Ultra';
   int completeCalls = 0;
   int fetchCalls = 0;
   ModelView? defaultModel;
@@ -45,7 +48,7 @@ class _FakeCoreBridge implements CoreBridge {
     return const HandshakeView(
       contractVersion: kCoreContractVersion,
       coreVersion: '0.1.0',
-      schemaVersion: 4,
+      schemaVersion: 7,
       capabilities: ['dev.echo', 'provider.subscription.cursor', 'chat.cursor'],
       initializedAtMs: 0,
     );
@@ -82,7 +85,7 @@ class _FakeCoreBridge implements CoreBridge {
     return const AccountView(
       id: 'acct-1',
       providerId: providerId,
-      label: 'Cursor',
+      label: 'dev@example.com',
       status: 'connected',
       hasSecret: true,
       createdAtMs: 1,
@@ -95,24 +98,231 @@ class _FakeCoreBridge implements CoreBridge {
 
   @override
   Future<List<ProviderView>> providerList() async {
-    if (!connected) return const [];
+    final list = <ProviderView>[
+      if (connected)
+        ProviderView(
+          id: providerId,
+          kind: 'cursor',
+          name: providerName,
+          hasAccount: true,
+          accountStatus: 'connected',
+          modelCount: 2,
+          enabled: cursorEnabled,
+          planName: cursorPlan,
+          createdAtMs: 1,
+          updatedAtMs: 1,
+        ),
+      ...customProviders,
+    ];
+    return list;
+  }
+
+  @override
+  Future<List<AccountView>> accountList({String? providerId}) async {
+    final extra = extraAccounts[providerId] ?? const <AccountView>[];
+    if (providerId == _FakeCoreBridge.providerId && connected) {
+      return [
+        const AccountView(
+          id: 'acct-1',
+          providerId: _FakeCoreBridge.providerId,
+          label: 'dev@example.com',
+          status: 'connected',
+          hasSecret: true,
+          secretHint: 'cur…test',
+          createdAtMs: 1,
+          updatedAtMs: 1,
+        ),
+        ...extra,
+      ];
+    }
+    if (providerId == 'prov-custom' && customProviders.isNotEmpty) {
+      return [
+        const AccountView(
+          id: 'acct-custom',
+          providerId: 'prov-custom',
+          label: 'Relay',
+          status: 'connected',
+          hasSecret: true,
+          secretHint: 'key…test',
+          createdAtMs: 2,
+          updatedAtMs: 2,
+        ),
+        ...extra,
+      ];
+    }
+    return extra;
+  }
+
+  final Map<String, List<AccountView>> extraAccounts = {};
+  int createdAccounts = 0;
+
+  @override
+  Future<AccountView> accountCreate({
+    required String providerId,
+    required String label,
+    required String apiKey,
+  }) async {
+    final view = AccountView(
+      id: 'acct-extra-${++createdAccounts}',
+      providerId: providerId,
+      label: label,
+      status: 'connected',
+      hasSecret: true,
+      secretHint: 'key…extra',
+      createdAtMs: 3,
+      updatedAtMs: 3,
+    );
+    extraAccounts.putIfAbsent(providerId, () => []).add(view);
+    return view;
+  }
+
+  @override
+  Future<bool> accountDelete({required String accountId}) async {
+    for (final entry in extraAccounts.entries) {
+      final before = entry.value.length;
+      entry.value.removeWhere((account) => account.id == accountId);
+      if (entry.value.length != before) return true;
+    }
+    return false;
+  }
+
+  List<ProviderView> customProviders = [];
+  bool failFetch = false;
+  int probeCalls = 0;
+
+  @override
+  Future<ProviderView> providerSetEnabled({
+    required String providerId,
+    required bool enabled,
+  }) async {
+    if (providerId == _FakeCoreBridge.providerId) {
+      cursorEnabled = enabled;
+      if (!enabled) defaultModel = null;
+      return (await providerList()).first;
+    }
+    throw StateError('provider not found');
+  }
+
+  @override
+  Future<ProviderView> providerRefreshPlan({required String providerId}) async {
+    return (await providerList()).firstWhere(
+      (provider) => provider.id == providerId,
+    );
+  }
+
+  @override
+  Future<PlanUsageView?> accountPlanUsage({required String accountId}) async {
+    if (accountId != 'acct-1' || !connected) return null;
+    return const PlanUsageView(
+      spendCents: 23222,
+      limitCents: 40000,
+      remainingCents: 16778,
+      totalPercent: 58.055,
+      autoPercent: 12.5,
+      apiPercent: 46.444,
+    );
+  }
+
+  @override
+  Future<ProviderView> providerCreate({
+    required String name,
+    required String protocol,
+    required String baseUrl,
+    required String apiKey,
+    required bool allowInsecureHttp,
+    required List<String> modelIds,
+  }) async {
+    final view = ProviderView(
+      id: 'prov-custom',
+      kind: 'custom',
+      name: name,
+      protocol: protocol,
+      baseUrl: baseUrl,
+      hasAccount: true,
+      accountStatus: 'connected',
+      modelCount: modelIds.length,
+      createdAtMs: 2,
+      updatedAtMs: 2,
+    );
+    customProviders.add(view);
+    return view;
+  }
+
+  @override
+  Future<ProviderView> providerUpdate({
+    required String providerId,
+    required String name,
+    required String protocol,
+    required String baseUrl,
+    required String apiKey,
+    required bool allowInsecureHttp,
+  }) async {
+    final index = customProviders.indexWhere(
+      (provider) => provider.id == providerId,
+    );
+    if (index < 0) throw StateError('provider not found');
+    customProviders[index] = ProviderView(
+      id: providerId,
+      kind: 'custom',
+      name: name,
+      protocol: protocol,
+      baseUrl: baseUrl,
+      hasAccount: true,
+      accountStatus: 'connected',
+      modelCount: customProviders[index].modelCount,
+      createdAtMs: 1,
+      updatedAtMs: 2,
+    );
+    return customProviders[index];
+  }
+
+  @override
+  Future<List<ModelView>> providerProbeModels({
+    required String protocol,
+    required String baseUrl,
+    required String apiKey,
+    required bool allowInsecureHttp,
+  }) async {
+    probeCalls++;
     return [
-      ProviderView(
-        id: providerId,
-        kind: 'cursor',
-        name: providerName,
-        hasAccount: true,
-        accountStatus: 'connected',
-        modelCount: 2,
-        createdAtMs: 1,
+      const ModelView(
+        providerId: '',
+        modelId: 'gpt-local',
+        displayName: 'gpt-local',
+        supportsThinking: false,
+        supportsImages: false,
         updatedAtMs: 1,
       ),
     ];
   }
 
   @override
-  Future<List<AccountView>> accountList({String? providerId}) async {
-    return const [];
+  Future<int> providerTestModel({
+    required String protocol,
+    required String baseUrl,
+    required String apiKey,
+    required bool allowInsecureHttp,
+    required String modelId,
+  }) async {
+    return 42;
+  }
+
+  @override
+  Future<List<ModelView>> providerAddModels({
+    required String providerId,
+    required List<String> modelIds,
+  }) async {
+    return [
+      for (final id in modelIds)
+        ModelView(
+          providerId: providerId,
+          modelId: id,
+          displayName: id,
+          supportsThinking: false,
+          supportsImages: false,
+          updatedAtMs: 2,
+        ),
+    ];
   }
 
   @override
@@ -120,6 +330,27 @@ class _FakeCoreBridge implements CoreBridge {
     required String providerId,
   }) async {
     fetchCalls++;
+    if (providerId == 'prov-custom') {
+      if (failFetch) {
+        throw const CoreErrorView(
+          code: 'provider.auth_invalid',
+          category: CoreErrorCategory.auth,
+          message: '',
+          retryable: false,
+          diagnosticId: 'diag-custom',
+        );
+      }
+      return [
+        ModelView(
+          providerId: providerId,
+          modelId: 'gpt-local',
+          displayName: 'gpt-local',
+          supportsThinking: false,
+          supportsImages: false,
+          updatedAtMs: 2,
+        ),
+      ];
+    }
     return _models(providerId);
   }
 
@@ -130,6 +361,7 @@ class _FakeCoreBridge implements CoreBridge {
 
   List<ModelView> _models(String providerId) {
     ModelView model(String id, String name, {bool thinking = false}) {
+      final gpt = id.startsWith('gpt-5');
       return ModelView(
         providerId: providerId,
         modelId: id,
@@ -138,6 +370,9 @@ class _FakeCoreBridge implements CoreBridge {
         supportsImages: true,
         updatedAtMs: 2,
         enabled: !disabledModelIds.contains(id),
+        contextTokenLimit: gpt ? 200000 : null,
+        contextTokenLimitMax: gpt ? 1000000 : null,
+        priceMilli: gpt ? 2500 : null,
       );
     }
 
@@ -442,13 +677,57 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(l10n.providersEmptyTitle), findsOneWidget);
 
-    final addProvider = find.byTooltip(l10n.providersAddAction);
+    final addProvider = find.widgetWithText(
+      OutlinedButton,
+      l10n.providersAddAction,
+    );
     expect(addProvider, findsOneWidget);
+    final pageTitle = find.descendant(
+      of: find.ancestor(of: addProvider, matching: find.byType(PolyRoutePage)),
+      matching: find.text(l10n.providersTitle),
+    );
+    expect(pageTitle, findsOneWidget);
+    final titleRect = tester.getRect(pageTitle);
+    final addRect = tester.getRect(addProvider);
+    final pageRect = tester.getRect(
+      find.ancestor(of: addProvider, matching: find.byType(PolyRoutePage)),
+    );
+    expect(addRect.top, greaterThanOrEqualTo(titleRect.bottom));
+    expect(addRect.center.dx, greaterThan(pageRect.center.dx));
+    expect(addRect.height, lessThan(44));
+    expect(addRect.height, greaterThanOrEqualTo(32));
+    final addButton = tester.widget<OutlinedButton>(addProvider);
     expect(
-      tester.getCenter(addProvider).dx,
-      greaterThan(tester.getCenter(find.text(l10n.providersTitle).first).dx),
+      addButton.style?.backgroundColor?.resolve(const <WidgetState>{}),
+      PolyRouteColors.dark.primary,
     );
     await tester.tap(addProvider);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.providersQuickAddTitle), findsOneWidget);
+    expect(find.text(l10n.providersCursorName), findsOneWidget);
+    final customAdd = find.byKey(const ValueKey('quick_add_custom'));
+    expect(customAdd, findsOneWidget);
+    expect(find.text(l10n.providersCustomAddAction), findsOneWidget);
+    final customButton = tester.widget<OutlinedButton>(customAdd);
+    expect(
+      customButton.style?.backgroundColor?.resolve(const <WidgetState>{}),
+      PolyRouteColors.dark.primary,
+    );
+    final customRect = tester.getRect(customAdd);
+    final addPageRect = tester.getRect(
+      find.ancestor(of: customAdd, matching: find.byType(PolyRoutePage)),
+    );
+    expect(customRect.center.dx, greaterThan(addPageRect.center.dx));
+    expect(find.text(l10n.providersCursorSubtitle), findsNothing);
+    final cursorItem = find.byKey(const ValueKey('quick_add_cursor'));
+    expect(cursorItem, findsOneWidget);
+    final cursorRect = tester.getRect(cursorItem);
+    final quickAddRect = tester.getRect(
+      find.ancestor(of: cursorItem, matching: find.byType(PolyRoutePage)),
+    );
+    expect(cursorRect.center.dx, lessThan(quickAddRect.center.dx));
+    expect(cursorRect.width, lessThan(quickAddRect.width / 2));
+    await tester.tap(find.byKey(const ValueKey('quick_add_cursor')));
     await tester.pumpAndSettle();
     expect(find.text(l10n.providersExperimentalBody), findsOneWidget);
     await tester.tap(find.text(l10n.providersExperimentalContinue));
@@ -465,87 +744,38 @@ void main() {
 
     expect(bridge.connected, isTrue);
     expect(bridge.fetchCalls, 1);
-    expect(find.text(l10n.providersConnected), findsOneWidget);
     expect(addProvider, findsOneWidget);
-    final providerDetails = find.byKey(
-      const ValueKey('provider_details_prov-cursor'),
+    expect(find.text(l10n.providersSubscriptionTag), findsOneWidget);
+    expect(
+      find.text(l10n.providersSubscriptionSummary('dev@example.com', 2)),
+      findsOneWidget,
     );
-    final providerHeader = find.descendant(
-      of: providerDetails,
-      matching: find.text(l10n.providersCursorName),
+    expect(find.text('Ultra'), findsOneWidget);
+    expect(find.text('cur…test'), findsNothing);
+    final toggle = find.byKey(const ValueKey('provider_enabled_prov-cursor'));
+    expect(toggle, findsOneWidget);
+    expect(tester.getRect(toggle).height, lessThan(40));
+    expect(
+      tester.getRect(toggle).center.dx,
+      greaterThan(tester.getRect(find.text('Ultra')).center.dx),
     );
-    expect(find.text('Claude 4 Sonnet'), findsNothing);
-    await tester.tap(providerHeader);
-    await tester.pumpAndSettle();
-    expect(find.text('Claude 4 Sonnet'), findsOneWidget);
-    expect(find.text('gpt-5'), findsOneWidget);
-    expect(find.text(l10n.providersModelsTitle(2)), findsOneWidget);
-
-    final toggle = find.byKey(
-      const ValueKey('model_enabled_prov-cursor_gpt-5'),
+    final chevron = find.descendant(
+      of: find.byKey(const ValueKey('prov-cursor')),
+      matching: find.byIcon(LucideIcons.chevronRight),
     );
-    expect(tester.widget<CheckboxListTile>(toggle).value, isTrue);
-    await tester.ensureVisible(toggle);
+    expect(chevron, findsOneWidget);
+    expect(
+      tester.getRect(chevron).left,
+      greaterThan(tester.getRect(toggle).right),
+    );
     await tester.tap(toggle);
     await tester.pumpAndSettle();
-    expect(tester.widget<CheckboxListTile>(toggle).value, isFalse);
-    expect(bridge.disabledModelIds, {
-      'gpt-5',
-      'gpt-5-low',
-      'gpt-5-medium',
-      'gpt-5-high',
-      'gpt-5-high-fast',
-      'gpt-5-high-thinking',
-    });
-    expect(bridge.defaultModel, isNull);
-
-    await tester.tap(find.text(l10n.providersRefreshModels).hitTestable());
-    await tester.pumpAndSettle();
-    expect(tester.widget<CheckboxListTile>(toggle).value, isFalse);
-    await tester.ensureVisible(providerHeader);
-    await tester.tap(providerHeader);
-    await tester.pumpAndSettle();
-    expect(toggle, findsNothing);
-    await tester.tap(providerHeader);
-    await tester.pumpAndSettle();
-    expect(tester.widget<CheckboxListTile>(toggle).value, isFalse);
-
-    await tester.tap(find.text(l10n.tabChat));
-    await tester.pumpAndSettle();
-    expect(find.text(l10n.chatNoDefaultModelTitle), findsOneWidget);
-    expect(find.text(l10n.chatGoProviders), findsNothing);
-    final selector = find.byKey(const ValueKey('chat_model_selector'));
-    await tester.tap(selector);
-    await tester.pumpAndSettle();
-    expect(find.text('gpt-5·Cursor'), findsNothing);
-    await tester.tap(find.text('Claude 4 Sonnet·Cursor').hitTestable());
-    await tester.pumpAndSettle();
-    expect(bridge.defaultModel?.modelId, 'claude-4-sonnet');
-
-    await tester.tap(find.text(l10n.tabProviders));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(toggle);
-    await tester.tap(toggle);
-    await tester.pumpAndSettle();
-    expect(tester.widget<CheckboxListTile>(toggle).value, isTrue);
-    expect(bridge.disabledModelIds, isEmpty);
-    expect(bridge.defaultModel?.modelId, 'claude-4-sonnet');
-
-    final claudeToggle = find.byKey(
-      const ValueKey('model_enabled_prov-cursor_claude-4-sonnet'),
+    expect(bridge.cursorEnabled, isFalse);
+    expect(find.byKey(const ValueKey('prov-cursor')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('provider_details_prov-cursor')),
+      findsNothing,
     );
-    await tester.ensureVisible(claudeToggle);
-    await tester.tap(claudeToggle);
-    await tester.pumpAndSettle();
-    expect(bridge.defaultModel, isNull);
-    await tester.tap(find.text(l10n.tabChat));
-    await tester.pumpAndSettle();
-    await tester.tap(selector);
-    await tester.pumpAndSettle();
-    expect(find.text('Claude 4 Sonnet·Cursor'), findsNothing);
-    await tester.tap(find.text('gpt-5·Cursor').hitTestable());
-    await tester.pumpAndSettle();
-    expect(bridge.defaultModel?.modelId, 'gpt-5');
   });
 
   testWidgets('shows provider names in the chat model selector', (
@@ -568,10 +798,13 @@ void main() {
     );
     await tester.tap(selector);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('gpt-5·Work Cursor').hitTestable());
+    await tester.tap(find.text('gpt-5 @ 200k·Work Cursor').hitTestable());
     await tester.pumpAndSettle();
 
-    expect(find.text('gpt-5·Work Cursor').hitTestable(), findsOneWidget);
+    expect(
+      find.text('gpt-5 @ 200k·Work Cursor').hitTestable(),
+      findsOneWidget,
+    );
     expect(bridge.defaultModel?.modelId, 'gpt-5');
   });
 
@@ -875,5 +1108,260 @@ void main() {
     await tester.tap(find.text(l10n.chatGoProviders));
     await tester.pumpAndSettle();
     expect(find.text(l10n.providersEmptyTitle), findsOneWidget);
+  });
+
+  testWidgets('displays fetched models separately from manual model ids', (
+    tester,
+  ) async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    final bridge = _FakeCoreBridge();
+    await tester.pumpWidget(_buildApp(bridge));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(l10n.tabProviders));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(OutlinedButton, l10n.providersAddAction),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('quick_add_custom')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('custom_provider_name')),
+      'Relay',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('custom_provider_base_url')),
+      'https://relay.example.com/v1',
+    );
+    await tester.tap(find.byKey(const ValueKey('custom_provider_fetch')));
+    await tester.pumpAndSettle();
+
+    final models = tester.widget<TextField>(
+      find.byKey(const ValueKey('custom_provider_models')),
+    );
+    expect(models.controller?.text, isEmpty);
+    expect(
+      find.byKey(const ValueKey('custom_provider_fetched_gpt-local')),
+      findsOneWidget,
+    );
+    expect(find.text(l10n.providersCustomFetchedModels), findsOneWidget);
+  });
+
+  testWidgets(
+    'adds a custom provider and keeps manual models on fetch failure',
+    (tester) async {
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+      final bridge = _FakeCoreBridge()..failFetch = true;
+      await tester.pumpWidget(_buildApp(bridge));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(l10n.tabProviders));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(OutlinedButton, l10n.providersAddAction),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('quick_add_custom')));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.providersCustomTitle), findsOneWidget);
+      expect(find.byType(ChoiceChip), findsNothing);
+      expect(
+        tester
+            .getSemantics(
+              find.byKey(const ValueKey('custom_protocol_openai_chat')),
+            )
+            .flagsCollection
+            .isSelected
+            .toString(),
+        'Tristate.isTrue',
+      );
+      await tester.tap(find.byKey(const ValueKey('custom_protocol_gemini')));
+      await tester.pump();
+      expect(
+        tester
+            .getSemantics(find.byKey(const ValueKey('custom_protocol_gemini')))
+            .flagsCollection
+            .isSelected
+            .toString(),
+        'Tristate.isTrue',
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('custom_protocol_openai_chat')),
+      );
+      await tester.pump();
+
+      await tester.enterText(
+        find.byKey(const ValueKey('custom_provider_name')),
+        'Relay',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('custom_provider_base_url')),
+        'https://relay.example.com/v1',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('custom_provider_api_key')),
+        'fake-key',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('custom_provider_models')),
+        'gpt-local',
+      );
+      await tester.tap(find.byKey(const ValueKey('custom_provider_fetch')));
+      await tester.pumpAndSettle();
+      expect(bridge.probeCalls, 1);
+      final models = tester.widget<TextField>(
+        find.byKey(const ValueKey('custom_provider_models')),
+      );
+      expect(models.controller?.text, 'gpt-local');
+      expect(
+        find.byKey(const ValueKey('custom_provider_fetched_gpt-local')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('custom_provider_save')));
+      await tester.pumpAndSettle();
+      expect(bridge.customProviders, hasLength(1));
+      expect(
+        find.byKey(const ValueKey('custom_provider_error')),
+        findsOneWidget,
+      );
+      final saveManual = find.byKey(
+        const ValueKey('custom_provider_save_manual'),
+      );
+      await tester.ensureVisible(saveManual);
+      await tester.pumpAndSettle();
+      await tester.tap(saveManual);
+      await tester.pumpAndSettle();
+      expect(find.text('key…test'), findsOneWidget);
+      expect(find.text(l10n.providersSubscriptionTag), findsNothing);
+    },
+  );
+
+  testWidgets('opens provider detail to manage accounts and models', (
+    tester,
+  ) async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    final bridge = _FakeCoreBridge()
+      ..connected = true
+      ..fetchCalls = 1
+      ..customProviders = [
+        const ProviderView(
+          id: 'prov-custom',
+          kind: 'custom',
+          name: 'Relay',
+          protocol: 'openai_chat',
+          baseUrl: 'https://relay.example.com/v1',
+          hasAccount: true,
+          accountStatus: 'connected',
+          modelCount: 1,
+          createdAtMs: 1,
+          updatedAtMs: 1,
+        ),
+      ];
+    final opened = <Uri>[];
+    await tester.pumpWidget(_buildApp(bridge, openedUrls: opened));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.tabProviders));
+    await tester.pumpAndSettle();
+
+    // Cursor card opens the detail page and toggles model availability.
+    await tester.tap(find.byKey(const ValueKey('prov-cursor')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('provider_detail_prov-cursor')),
+      findsOneWidget,
+    );
+    expect(find.text(l10n.providersAccountsTitle), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('account_plan_usage_acct-1')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('provider_account_acct-1')),
+        matching: find.textContaining(l10n.providersPlanUsagePercent(58)),
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Auto '), findsNothing);
+    expect(find.textContaining('\$167.78'), findsOneWidget);
+    expect(find.text(l10n.providersModelsTitle(2)), findsOneWidget);
+    expect(find.text('gpt-5 @ 200k'), findsOneWidget);
+    expect(find.text(l10n.providersModelPriceTag('2.5')), findsOneWidget);
+    final modelToggle = find.byKey(
+      const ValueKey('provider_model_gpt-5@200000'),
+    );
+    expect(modelToggle, findsOneWidget);
+    expect(tester.widget<Switch>(modelToggle).value, isTrue);
+    await tester.ensureVisible(modelToggle);
+    await tester.pumpAndSettle();
+    await tester.tap(modelToggle);
+    await tester.pumpAndSettle();
+    expect(bridge.disabledModelIds, contains('gpt-5'));
+    expect(bridge.disabledModelIds, contains('gpt-5-high-thinking'));
+
+    // Cursor add-account reuses the experimental confirmation and auth flow.
+    await tester.tap(find.byKey(const ValueKey('provider_add_account')));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.providersExperimentalBody), findsOneWidget);
+    await tester.tap(find.text(l10n.providersExperimentalContinue));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(opened, hasLength(1));
+    expect(opened.single.host, 'cursor.com');
+    expect(find.text(l10n.providersAuthWaitingTitle), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.providersAuthWaitingTitle), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // Custom provider: add and delete a key account, save configuration.
+    await tester.tap(find.byKey(const ValueKey('prov-custom')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('key…test'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('account_plan_usage_acct-custom')),
+      findsNothing,
+    );
+    final baseDelete = tester.widget<IconButton>(
+      find.byKey(const ValueKey('account_delete_acct-custom')),
+    );
+    expect(baseDelete.onPressed, isNull);
+    await tester.tap(find.byKey(const ValueKey('provider_add_account')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('account_add_confirm')));
+    await tester.pump();
+    expect(find.text(l10n.providersAddAccountMissing), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('account_label_field')),
+      'Backup',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('account_key_field')),
+      'sk-test-secret',
+    );
+    await tester.tap(find.byKey(const ValueKey('account_add_confirm')));
+    await tester.pumpAndSettle();
+    expect(find.text('Backup'), findsOneWidget);
+    expect(find.text('sk-test-secret'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('account_delete_acct-extra-1')));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.providersDeleteAccountTitle), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('account_delete_confirm')));
+    await tester.pumpAndSettle();
+    expect(find.text('Backup'), findsNothing);
+    expect(find.text('Relay'), findsWidgets);
+
+    final nameField = find.byKey(const ValueKey('detail_provider_name'));
+    await tester.ensureVisible(nameField);
+    await tester.enterText(nameField, 'Relay Two');
+    await tester.tap(find.byKey(const ValueKey('detail_provider_save')));
+    await tester.pumpAndSettle();
+    expect(bridge.customProviders.first.name, 'Relay Two');
+    expect(find.text(l10n.providersSaved), findsOneWidget);
   });
 }

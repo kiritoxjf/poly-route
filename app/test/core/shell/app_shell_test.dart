@@ -44,7 +44,74 @@ class _EmptyBridge implements CoreBridge {
   Future<List<ProviderView>> providerList() async => const [];
 
   @override
+  Future<ProviderView> providerSetEnabled({
+    required String providerId,
+    required bool enabled,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<ProviderView> providerRefreshPlan({required String providerId}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<PlanUsageView?> accountPlanUsage({required String accountId}) async =>
+      null;
+
+  @override
+  Future<ProviderView> providerCreate({
+    required String name,
+    required String protocol,
+    required String baseUrl,
+    required String apiKey,
+    required bool allowInsecureHttp,
+    required List<String> modelIds,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<ProviderView> providerUpdate({
+    required String providerId,
+    required String name,
+    required String protocol,
+    required String baseUrl,
+    required String apiKey,
+    required bool allowInsecureHttp,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<List<ModelView>> providerProbeModels({
+    required String protocol,
+    required String baseUrl,
+    required String apiKey,
+    required bool allowInsecureHttp,
+  }) async => const [];
+
+  @override
+  Future<int> providerTestModel({
+    required String protocol,
+    required String baseUrl,
+    required String apiKey,
+    required bool allowInsecureHttp,
+    required String modelId,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<List<ModelView>> providerAddModels({
+    required String providerId,
+    required List<String> modelIds,
+  }) async => const [];
+
+  @override
   Future<List<AccountView>> accountList({String? providerId}) async => const [];
+
+  @override
+  Future<AccountView> accountCreate({
+    required String providerId,
+    required String label,
+    required String apiKey,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<bool> accountDelete({required String accountId}) async => false;
 
   @override
   Future<List<ModelView>> providerFetchModels({required String providerId}) =>

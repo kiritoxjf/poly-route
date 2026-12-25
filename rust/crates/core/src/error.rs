@@ -24,6 +24,8 @@ pub mod codes {
     pub const UPSTREAM_CLIENT_OUTDATED: &str = "upstream.client_outdated";
     pub const UPSTREAM_PROTOCOL_ERROR: &str = "upstream.protocol_error";
     pub const PROVIDER_NOT_FOUND: &str = "provider.not_found";
+    pub const PROVIDER_AUTH_INVALID: &str = "provider.auth_invalid";
+    pub const PROVIDER_RATE_LIMITED: &str = "provider.rate_limited";
     pub const ACCOUNT_NOT_FOUND: &str = "account.not_found";
     pub const STORAGE_FAILED: &str = "storage.failed";
     pub const STORAGE_MIGRATION_FAILED: &str = "core.storage_migration_failed";
@@ -476,6 +478,22 @@ pub const ERROR_CODE_REGISTRY: &[ErrorCodeDescriptor] = &[
         arb_key: "errorProviderNotFound",
     },
     ErrorCodeDescriptor {
+        code: codes::PROVIDER_AUTH_INVALID,
+        category: ErrorCategory::Auth,
+        retryable: false,
+        default_action: Some(ErrorActionKind::EditProvider),
+        default_message: "The API key was rejected. Check the key and try again.",
+        arb_key: "errorProviderAuthInvalid",
+    },
+    ErrorCodeDescriptor {
+        code: codes::PROVIDER_RATE_LIMITED,
+        category: ErrorCategory::RateLimit,
+        retryable: true,
+        default_action: Some(ErrorActionKind::Retry),
+        default_message: "The provider rate-limited this request. Wait and try again.",
+        arb_key: "errorProviderRateLimited",
+    },
+    ErrorCodeDescriptor {
         code: codes::ACCOUNT_NOT_FOUND,
         category: ErrorCategory::NotFound,
         retryable: false,
@@ -586,6 +604,13 @@ mod tests {
                 ),
                 ("upstream.protocol_error", "upstream", false, Some("retry")),
                 ("provider.not_found", "not_found", false, None),
+                (
+                    "provider.auth_invalid",
+                    "auth",
+                    false,
+                    Some("edit_provider")
+                ),
+                ("provider.rate_limited", "rate_limit", true, Some("retry")),
                 ("account.not_found", "not_found", false, None),
                 ("storage.failed", "storage", false, None),
                 ("core.storage_migration_failed", "core", false, None),

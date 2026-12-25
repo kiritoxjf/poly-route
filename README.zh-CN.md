@@ -2,7 +2,7 @@
 
 [English](./README.md) | **简体中文**
 
-[![状态](https://img.shields.io/badge/status-design%20(M0)-blue)](#当前状态)
+[![状态](https://img.shields.io/badge/status-M2%20in%20progress-blue)](#当前状态)
 [![平台](https://img.shields.io/badge/platform-iOS%20%7C%20Android-black)](#技术选型)
 [![核心](https://img.shields.io/badge/core-Rust-orange)](#技术选型)
 [![界面](https://img.shields.io/badge/UI-Flutter-02569B)](#技术选型)
@@ -13,7 +13,10 @@
 PolyRoute 把用户付费购买的各种模型来源 —— API Key、Coding Plan、订阅账号、远程 magpie 网关 —— 统一到一个可路由、可故障转移、可统计配额的模型池中，并在手机/平板上提供可调用 MCP 工具的端侧 Agent 对话体验。
 
 > [!NOTE]
-> **当前状态：方案设计阶段（M0）。** 仓库目前只有设计文档与仓库基础配置，尚无源码与构建配置。本 README 是产品与架构基线；工程规范见 [AGENTS.md](./AGENTS.md)。
+> **当前状态：M2 — 供应商与对话 MVP 进行中。** M0 设计与 M1 骨架已完成。
+> 已落地加密保险库、SQLite、实验性 Cursor 登录、模型目录与 Cursor 流式对话。
+> API Key 供应商、多供应商适配器和用量账本尚未完成。
+> 本 README 是产品与架构基线；工程规范见 [AGENTS.md](./AGENTS.md)。
 
 ## 目录
 
@@ -46,10 +49,10 @@ PolyRoute 把用户付费购买的各种模型来源 —— API Key、Coding Pla
 
 ## 当前状态
 
-- **里程碑：** M1 — 骨架；M2 — 供应商与对话 MVP 进行中
+- **里程碑：** M2 — 供应商与对话 MVP 进行中。M0 与 M1 已完成。
 - **仓库内容：** `README.md`、`README.zh-CN.md`、`AGENTS.md`、`DESIGN.md`、`docs/`（设计、契约、ADR）、Rust workspace（`rust/`）、Flutter 应用（`app/`，含 5 tab 主题/导航壳、初始化握手与阻塞式错误页、诊断回显、关于/开源许可证页）、FRB 桥接与开发 CLI、CI 工作流（`.github/workflows/`）、Husky/commitlint（`package.json`、`.husky/`）、工具脚本（`tools/`）
-- **已落地的 M2 切片：** SQLite schema v4 + AES-256-GCM 加密保险库；Core 初始化接入应用数据目录与系统安全存储提供的主密钥；实验性 Cursor 订阅登录（系统浏览器 PKCE + 轮询）、令牌加密存储、远程模型目录拉取/缓存；Cursor 流式聊天与会话/消息持久化。其余 M2 项（API Key 供应商、多供应商聊天、用量账本）仍待完成，详见 [docs/compat/cursor.md](./docs/compat/cursor.md)。
-- 在供应商页右上角点击 `+` 添加供应商，展开已添加的供应商即可按简短模型名管理启用和禁用；对话页从已启用的模型中选择默认模型，并在名称中带上供应商名。详见[模型选择规则](./docs/design/screens-and-flows.md#37-对话与流式回复)。
+- **已落地的 M2 切片：** SQLite schema v7 + AES-256-GCM 加密保险库；Core 初始化接入应用数据目录与系统安全存储提供的主密钥；实验性 Cursor 订阅登录（系统浏览器 PKCE + 轮询）、令牌加密存储、远程模型目录拉取/缓存、模型启用/禁用、默认模型选择；自定义 API Key 供应商（OpenAI Chat、OpenAI Responses、Anthropic Messages、Gemini），先保存再拉取模型，失败时可手动填写模型 ID；Cursor 与自定义供应商的流式聊天、会话/消息持久化，并记录每轮模型、耗时与上游回报的 token。未完成项见[路线图](#路线图)。Cursor 限制见 [docs/compat/cursor.md](./docs/compat/cursor.md)。
+- 在供应商页主内容区右上角点击「+ 添加供应商」进入添加供应商页，列出带 Logo 和名称的 Cursor，右上角「+自定义供应商」进入 API Key 供应商表单（名称、协议、Base URL、掩码 Key、模型 ID）。Key 只进保险库；公网地址必须 HTTPS，仅显式确认的本机/局域网地址可用 HTTP。每张供应商卡片右侧先是启用开关，再是进入详情的箭头。每张供应商卡片只有两行文本。订阅供应商第一行在名称后标注「订阅」，行末显示套餐名，第二行显示邮箱或用户名和模型数量；API Key 供应商第一行末显示掩码 Key。点击供应商卡片进入详情页，可添加或删除账号（至少保留一个账号），每个订阅账号条内展示该账号的套餐用量和余额，并用 Switch 启用或禁用模型分组。不同上下文窗口拆成独立模型行，名称形如 `Grok 4.7 @ 256k`；目录提供倍率时，倍率标签紧跟名称右侧；对话页从已启用的模型中选择默认模型，并在名称中带上供应商名。详见[模型选择规则](./docs/design/screens-and-flows.md#37-对话与流式回复)。
 - **下一里程碑：** 完成 M2 供应商与对话 MVP
 
 ## 项目简介
@@ -122,7 +125,7 @@ PolyRoute 覆盖 magpie 的供应商管理心智模型，并适配移动端交�
 | 供应商类型 | `api_key`（预设/自定义 OpenAI 或 Anthropic 兼容、Gemini 等）、`subscription`（按厂商实现 OAuth/设备码）、`magpie_remote`（远程 magpie 网关）、`local_endpoint`（局域网/自建 OpenAI 兼容服务） |
 | 预设与自定义 | 内置常见厂商预设（Anthropic、OpenAI、Gemini、DeepSeek、Kimi、GLM、MiniMax、Qwen、OpenRouter、Ollama、LM Studio 等）；支持自定义 `base_url`、协议形状、额外 headers、图标 |
 | 多 Key | 同一供应商可添加多个 Key/账号；支持命名、启用/禁用、排序、权重、单 Key 代理、额度/消费上限、状态与最近错误 |
-| 模型目录 | 优先从厂商 API 拉取；用 [models.dev](https://models.dev) 补全显示名、推理档位、上下文窗口、最大输出、模态、价格；支持手动刷新、缓存与离线种子；可勾选对外暴露的模型，支持 fallback 模型列表 |
+| 模型目录 | 优先从厂商 API 拉取；用 [models.dev](https://models.dev) 补全显示名、推理档位、上下文窗口、最大输出、模态、价格；支持手动刷新、缓存与离线种子；可用 Switch 启用或禁用对外暴露的模型，支持 fallback 模型列表 |
 | 连通性测试 | 按模型或轻量端点测试鉴权与连通性；错误分类展示（鉴权失败、网络、限流、余额不足） |
 | 代理与网络 | 每个供应商/账号可配置 HTTP/SOCKS 代理；TLS 默认开启；局域网明文需显式授权 |
 | 导入 | 分阶段支持导入 magpie 加密备份中的 providers/settings（不含订阅登录态）、通过深链/二维码导入远程 magpie 连接信息 |
@@ -484,8 +487,8 @@ Android 注意事项：
 | 里程碑 | 内容 | 验收标准 |
 | --- | --- | --- |
 | **M0 设计**（已完成） | `README.md`、`README.zh-CN.md`、`AGENTS.md`、提交规范、设计契约、ADR | 架构与边界达成一致 |
-| **M1 骨架**（当前） | Rust workspace + Flutter App + FRB 桥接 + CLI 测试壳 + CI | 双端可构建；`cargo test`/`flutter test` 通过；最小流式回显通道可用 |
-| **M2 供应商与对话 MVP** | 加密保险库、SQLite、API Key 预设/自定义、models.dev 目录、OpenAI Chat + Anthropic + Gemini 适配器、流式聊天 UI、会话持久化、用量账本 | 添加供应商 → 拉取模型 → 选择模型 → 流式对话 → 重启后历史保留 |
+| **M1 骨架**（已完成） | Rust workspace + Flutter App + FRB 桥接 + CLI 测试壳 + CI | 双端可构建；`cargo test`/`flutter test` 通过；最小流式回显通道可用 |
+| **M2 供应商与对话 MVP**（当前） | 加密保险库、SQLite、API Key 预设/自定义、models.dev 目录、OpenAI Chat + Anthropic + Gemini 适配器、流式聊天 UI、会话持久化、用量账本。已落地：保险库、SQLite、Cursor 对话切片、自定义 API Key 供应商与四种协议适配器。未完成：预设供应商、models.dev、Cursor 多轮上下文、流式取消、推理展示、用量账本。 | 添加供应商 → 拉取模型 → 选择模型 → 流式对话 → 重启后历史保留 |
 | **M3 端侧 Agent + MCP** | Agent 循环、工具审批、MCP Streamable HTTP/OAuth、内置 web_search/web_fetch/file_read/share、上下文压缩、取消与恢复 | 模型可调用 MCP 工具完成多步任务；审批/取消/错误路径有测试；已压缩历史可展开，原文仍保留 |
 | **M4 路由与账号池** | 路由组（order/rotate/usage/smart）、多 Key/账号、故障转移、粘性、配额展示、订阅适配器（ChatGPT/Copilot 实验性）、远程 magpie provider | 配额耗尽自动切换；路由追踪可见；远程 magpie 模型可对话 |
 | **M5 同步与增强** | 加密备份/恢复、WebDAV/S3/GitHub 同步、magpie 备份导入、pace/weight/fast 模式、隐私脱敏规则、远程 magpie 配额/用量/MCP Hub/只读管理 | 备份跨设备恢复；兼容性测试通过；脱敏流式还原正确 |

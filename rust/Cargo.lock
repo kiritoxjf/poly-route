@@ -1116,6 +1116,11 @@ version = "0.1.0"
 [[package]]
 name = "polyroute-protocol"
 version = "0.1.0"
+dependencies = [
+ "polyroute-core",
+ "serde_json",
+ "url",
+]
 
 [[package]]
 name = "polyroute-provider"
@@ -1126,12 +1131,14 @@ dependencies = [
  "futures-util",
  "iana-time-zone",
  "polyroute-core",
+ "polyroute-protocol",
  "rand 0.8.8",
  "reqwest",
  "serde",
  "serde_json",
  "sha2",
  "tokio",
+ "url",
  "zeroize",
 ]
 
@@ -1165,6 +1172,7 @@ version = "0.1.0"
 dependencies = [
  "flutter_rust_bridge",
  "polyroute-core",
+ "polyroute-protocol",
  "polyroute-provider",
  "polyroute-storage",
  "sha2",

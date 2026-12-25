@@ -22,6 +22,8 @@ String coreErrorMessageForCode(AppLocalizations l10n, String code) {
     'upstream.unavailable' => l10n.errorUpstreamUnavailable,
     'upstream.client_outdated' => l10n.errorUpstreamClientOutdated,
     'upstream.protocol_error' => l10n.errorUpstreamProtocolError,
+    'provider.auth_invalid' => l10n.errorProviderAuthInvalid,
+    'provider.rate_limited' => l10n.errorProviderRateLimited,
     'provider.not_found' => l10n.errorProviderNotFound,
     'account.not_found' => l10n.errorAccountNotFound,
     'storage.failed' => l10n.errorStorageFailed,

@@ -21,8 +21,10 @@ use polyroute_core::{
     DetailKey, ErrorActionKind, ErrorCategory, FieldError, SettingsSection, SuggestedAction,
     CONTRACT_VERSION,
 };
+use polyroute_protocol::{check_base_url, ProtocolKind, ProtocolMessage};
 use polyroute_provider::{
-    generate_pkce, generate_uuid, ChatDelta, ChatMessage, CursorClient, PollOutcome,
+    generate_pkce, generate_uuid, ChatDelta, ChatMessage, CursorClient, CustomClient, PlanUsage,
+    PollOutcome,
 };
 use polyroute_storage::{
     AssistantTurnMeta, ChatMessageRecord, ConversationRecord, ModelRecord, Storage,
@@ -370,6 +372,7 @@ struct PendingAuth {
 struct CoreEngine {
     storage: Storage,
     client: CursorClient,
+    custom: CustomClient,
     pending_auth: HashMap<String, PendingAuth>,
 }
 
@@ -447,6 +450,7 @@ impl CoreRuntime {
         let mut engine = CoreEngine {
             storage,
             client: CursorClient::new(&api_base, &login_base),
+            custom: CustomClient::new(),
             pending_auth: HashMap::new(),
         };
         let _ = &mut engine;
@@ -568,17 +572,90 @@ pub struct AuthCancelAckDto {
     pub cancelled: bool,
 }
 
+/// Write-only payload for creating a custom API-key provider.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProviderCreateDto {
+    pub name: String,
+    pub protocol: String,
+    pub base_url: String,
+    pub api_key: String,
+    pub allow_insecure_http: bool,
+    pub model_ids: Vec<String>,
+}
+
+/// Editable fields for an existing custom provider. The API key is optional and
+/// only replaces the stored secret when non-empty.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProviderUpdateDto {
+    pub provider_id: String,
+    pub name: String,
+    pub protocol: String,
+    pub base_url: String,
+    pub api_key: String,
+    pub allow_insecure_http: bool,
+}
+
+/// Write-only payload for probing an endpoint before it is saved.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProviderProbeDto {
+    pub protocol: String,
+    pub base_url: String,
+    pub api_key: String,
+    pub allow_insecure_http: bool,
+    pub model_id: Option<String>,
+}
+
+/// Result of a short model connectivity check. No upstream body is returned.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProviderTestDto {
+    pub ok: bool,
+    pub duration_ms: u64,
+}
+
 /// Provider summary exposed to Flutter. Never includes secret references.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProviderDto {
     pub id: String,
     pub kind: String,
     pub name: String,
+    pub protocol: Option<String>,
+    pub base_url: Option<String>,
     pub has_account: bool,
     pub account_status: Option<String>,
     pub model_count: u32,
+    /// Whether the provider can be used for chat. Missing values are treated as enabled.
+    pub enabled: bool,
+    /// Subscription plan label, when the provider is a subscription.
+    pub plan_name: Option<String>,
     pub created_at_ms: i64,
     pub updated_at_ms: i64,
+}
+
+/// Current subscription-period usage. Money fields are USD cents.
+/// Missing values stay unset instead of being reported as zero.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlanUsageDto {
+    pub spend_cents: Option<i64>,
+    pub limit_cents: Option<i64>,
+    pub remaining_cents: Option<i64>,
+    pub total_percent: Option<f64>,
+    pub auto_percent: Option<f64>,
+    pub api_percent: Option<f64>,
+    pub cycle_end_ms: Option<i64>,
+}
+
+impl From<PlanUsage> for PlanUsageDto {
+    fn from(usage: PlanUsage) -> Self {
+        Self {
+            spend_cents: usage.spend_cents,
+            limit_cents: usage.limit_cents,
+            remaining_cents: usage.remaining_cents,
+            total_percent: usage.total_percent,
+            auto_percent: usage.auto_percent,
+            api_percent: usage.api_percent,
+            cycle_end_ms: usage.cycle_end_ms,
+        }
+    }
 }
 
 /// Account summary exposed to Flutter. `has_secret` is always true for
@@ -590,6 +667,8 @@ pub struct AccountDto {
     pub label: String,
     pub status: String,
     pub has_secret: bool,
+    /// A short masked suffix for display; never the plaintext secret.
+    pub secret_hint: Option<String>,
     pub created_at_ms: i64,
     pub updated_at_ms: i64,
 }
@@ -602,6 +681,12 @@ pub struct ModelDto {
     pub display_name: String,
     pub supports_thinking: bool,
     pub supports_images: bool,
+    /// Context window in tokens, when the catalog reports it.
+    pub context_token_limit: Option<u32>,
+    /// Max-mode context window, when it differs from the base window.
+    pub context_token_limit_max: Option<u32>,
+    /// Account-relative price multiplier in thousandths. `1000` means `1x`.
+    pub price_milli: Option<u32>,
     pub updated_at_ms: i64,
     pub enabled: Option<bool>,
 }
@@ -711,18 +796,27 @@ impl CoreEngine {
         {
             PollOutcome::Pending => Err(CoreError::from_code(codes::AUTH_PENDING)),
             PollOutcome::Authenticated(tokens) => {
+                let label = self
+                    .client
+                    .fetch_account_identity(&tokens.access_token)
+                    .unwrap_or_else(|| "Cursor".to_string());
                 let row = self
                     .storage
                     .upsert_account(
                         &provider_id,
-                        "Cursor",
+                        &label,
                         &tokens.access_token,
                         &tokens.refresh_token,
                         now,
                     )
                     .map_err(CoreError::from)?;
                 self.pending_auth.remove(auth_id);
-                Ok(account_dto(&row))
+                Ok(account_dto(
+                    &row,
+                    self.storage
+                        .secret_hint(&row.secret_ref)
+                        .map_err(CoreError::from)?,
+                ))
             }
         }
     }
@@ -752,9 +846,13 @@ impl CoreEngine {
                 id: provider.id,
                 kind: provider.kind,
                 name: provider.name,
+                protocol: provider.protocol,
+                base_url: provider.base_url,
                 has_account: account.is_some(),
                 account_status: account.map(|account| account.status.clone()),
                 model_count,
+                enabled: provider.enabled,
+                plan_name: provider.plan_name.clone(),
                 created_at_ms: provider.created_at_ms,
                 updated_at_ms: provider.updated_at_ms,
             });
@@ -762,20 +860,180 @@ impl CoreEngine {
         Ok(result)
     }
 
-    fn list_accounts(&self, provider_id: Option<&str>) -> Result<Vec<AccountDto>, CoreError> {
-        let rows = self
+    fn set_provider_enabled(
+        &mut self,
+        provider_id: &str,
+        enabled: bool,
+    ) -> Result<ProviderDto, CoreError> {
+        let changed = self
             .storage
-            .list_accounts(provider_id)
+            .set_provider_enabled(provider_id, enabled, now_ms())
             .map_err(CoreError::from)?;
-        Ok(rows.iter().map(account_dto).collect())
+        if !changed {
+            return Err(CoreError::from_code(codes::PROVIDER_NOT_FOUND));
+        }
+        if !enabled {
+            if let Some((default_provider, _)) =
+                self.storage.get_default_model().map_err(CoreError::from)?
+            {
+                if default_provider == provider_id {
+                    self.storage
+                        .clear_default_model()
+                        .map_err(CoreError::from)?;
+                }
+            }
+        }
+        self.list_providers()?
+            .into_iter()
+            .find(|item| item.id == provider_id)
+            .ok_or_else(|| CoreError::from_code(codes::PROVIDER_NOT_FOUND))
     }
 
-    fn fetch_cursor_models(&mut self, provider_id: &str) -> Result<Vec<ModelDto>, CoreError> {
+    fn account_plan_usage(&mut self, account_id: &str) -> Result<Option<PlanUsageDto>, CoreError> {
+        let accounts = self.storage.list_accounts(None).map_err(CoreError::from)?;
+        let account = accounts
+            .into_iter()
+            .find(|item| item.id == account_id)
+            .ok_or_else(|| CoreError::from_code(codes::ACCOUNT_NOT_FOUND))?;
+        let provider = self
+            .storage
+            .find_provider(&account.provider_id)
+            .map_err(CoreError::from)?
+            .ok_or_else(|| CoreError::from_code(codes::PROVIDER_NOT_FOUND))?;
+        if provider.kind != "cursor" {
+            return Ok(None);
+        }
+        let Ok((access_token, _)) = self.storage.read_secret(&account.secret_ref) else {
+            return Ok(None);
+        };
+        let token = Zeroizing::new(access_token);
+        Ok(self.client.fetch_plan_usage(&token).map(PlanUsageDto::from))
+    }
+
+    fn refresh_plan(&mut self, provider_id: &str) -> Result<ProviderDto, CoreError> {
         let provider = self
             .storage
             .find_provider(provider_id)
             .map_err(CoreError::from)?
             .ok_or_else(|| CoreError::from_code(codes::PROVIDER_NOT_FOUND))?;
+        if provider.kind == "cursor" {
+            let access_token = self.cursor_access_token(provider_id);
+            if let Some(token) = access_token.as_deref() {
+                if let Some(plan) = self.client.fetch_plan_name(token) {
+                    self.storage
+                        .set_provider_plan(provider_id, Some(&plan), now_ms())
+                        .map_err(CoreError::from)?;
+                }
+                if let Some(identity) = self.client.fetch_account_identity(token) {
+                    self.storage
+                        .set_account_label(provider_id, &identity, now_ms())
+                        .map_err(CoreError::from)?;
+                }
+            }
+        }
+        self.list_providers()?
+            .into_iter()
+            .find(|item| item.id == provider_id)
+            .ok_or_else(|| CoreError::from_code(codes::PROVIDER_NOT_FOUND))
+    }
+
+    fn cursor_access_token(&self, provider_id: &str) -> Option<Zeroizing<String>> {
+        let account = self
+            .storage
+            .list_accounts(Some(provider_id))
+            .ok()?
+            .into_iter()
+            .next()?;
+        let (access_token, _) = self.storage.read_secret(&account.secret_ref).ok()?;
+        Some(Zeroizing::new(access_token))
+    }
+
+    fn list_accounts(&self, provider_id: Option<&str>) -> Result<Vec<AccountDto>, CoreError> {
+        let rows = self
+            .storage
+            .list_accounts(provider_id)
+            .map_err(CoreError::from)?;
+        rows.into_iter()
+            .map(|row| {
+                let hint = self
+                    .storage
+                    .secret_hint(&row.secret_ref)
+                    .map_err(CoreError::from)?;
+                Ok(account_dto(&row, hint))
+            })
+            .collect()
+    }
+
+    fn create_api_key_account(
+        &mut self,
+        provider_id: &str,
+        label: &str,
+        api_key: &str,
+    ) -> Result<AccountDto, CoreError> {
+        let provider = self
+            .storage
+            .find_provider(provider_id)
+            .map_err(CoreError::from)?
+            .ok_or_else(|| CoreError::from_code(codes::PROVIDER_NOT_FOUND))?;
+        if provider.kind != "custom" {
+            return Err(CoreError::invalid_argument(
+                "provider_id",
+                "only custom providers accept API key accounts",
+            ));
+        }
+        let label = label.trim();
+        if label.is_empty() || label.chars().count() > 80 {
+            return Err(CoreError::invalid_argument("label", "label is required"));
+        }
+        let api_key = api_key.trim();
+        if api_key.is_empty() {
+            return Err(CoreError::invalid_argument(
+                "api_key",
+                "API key is required",
+            ));
+        }
+        let now = now_ms();
+        let row = self
+            .storage
+            .insert_account(provider_id, label, api_key, "", now)
+            .map_err(CoreError::from)?;
+        let hint = self
+            .storage
+            .secret_hint(&row.secret_ref)
+            .map_err(CoreError::from)?;
+        Ok(account_dto(&row, hint))
+    }
+
+    fn delete_account(&mut self, account_id: &str) -> Result<bool, CoreError> {
+        let accounts = self.storage.list_accounts(None).map_err(CoreError::from)?;
+        let account = accounts
+            .iter()
+            .find(|item| item.id == account_id)
+            .ok_or_else(|| CoreError::from_code(codes::ACCOUNT_NOT_FOUND))?;
+        let provider_accounts = accounts
+            .iter()
+            .filter(|item| item.provider_id == account.provider_id)
+            .count();
+        if provider_accounts <= 1 {
+            return Err(CoreError::invalid_argument(
+                "account_id",
+                "at least one account is required",
+            ));
+        }
+        self.storage
+            .delete_account(account_id)
+            .map_err(CoreError::from)
+    }
+
+    fn fetch_models(&mut self, provider_id: &str) -> Result<Vec<ModelDto>, CoreError> {
+        let provider = self
+            .storage
+            .find_provider(provider_id)
+            .map_err(CoreError::from)?
+            .ok_or_else(|| CoreError::from_code(codes::PROVIDER_NOT_FOUND))?;
+        if provider.kind == "custom" {
+            return self.fetch_custom_models(&provider);
+        }
         if provider.kind != "cursor" {
             return Err(CoreError::invalid_argument(
                 "provider_id",
@@ -798,6 +1056,11 @@ impl CoreEngine {
             .client
             .fetch_models(&access_token)
             .map_err(sanitize_provider_error)?;
+        if let Some(plan) = self.client.fetch_plan_name(&access_token) {
+            self.storage
+                .set_provider_plan(provider_id, Some(&plan), now_ms())
+                .map_err(CoreError::from)?;
+        }
         let now = now_ms();
         let records: Vec<ModelRecord> = models
             .into_iter()
@@ -807,12 +1070,165 @@ impl CoreEngine {
                 display_name: model.display_name,
                 supports_thinking: model.supports_thinking,
                 supports_images: model.supports_images,
+                context_token_limit: model.context_token_limit,
+                context_token_limit_max: model.context_token_limit_max,
+                price_milli: model.price_milli,
                 updated_at_ms: now,
                 enabled: true,
             })
             .collect();
         self.storage
             .replace_models(provider_id, &records, now)
+            .map_err(CoreError::from)?;
+        self.list_models(provider_id)
+    }
+
+    fn fetch_custom_models(
+        &mut self,
+        provider: &polyroute_storage::ProviderRecord,
+    ) -> Result<Vec<ModelDto>, CoreError> {
+        let protocol = custom_protocol(provider)?;
+        let base_url = provider
+            .base_url
+            .as_deref()
+            .ok_or_else(|| CoreError::invalid_argument("base_url", "missing base URL"))?;
+        let api_key = self.provider_secret(&provider.id)?;
+        let models = self
+            .custom
+            .fetch_models(protocol, base_url, &api_key, provider.allow_insecure_http)
+            .map_err(sanitize_provider_error)?;
+        let now = now_ms();
+        let records = catalog_records(&provider.id, models, now);
+        self.storage
+            .insert_models(&provider.id, &records, now)
+            .map_err(CoreError::from)?;
+        self.list_models(&provider.id)
+    }
+
+    fn provider_secret(&self, provider_id: &str) -> Result<Zeroizing<String>, CoreError> {
+        let account = self
+            .storage
+            .list_accounts(Some(provider_id))
+            .map_err(CoreError::from)?
+            .into_iter()
+            .next()
+            .ok_or_else(|| CoreError::from_code(codes::ACCOUNT_NOT_FOUND))?;
+        let (access_token, _) = self
+            .storage
+            .read_secret(&account.secret_ref)
+            .map_err(CoreError::from)?;
+        Ok(Zeroizing::new(access_token))
+    }
+
+    fn create_custom_provider(
+        &mut self,
+        request: ProviderCreateDto,
+    ) -> Result<ProviderDto, CoreError> {
+        let name = request.name.trim();
+        if name.is_empty() || name.chars().count() > 80 {
+            return Err(CoreError::invalid_argument("name", "name is required"));
+        }
+        let protocol = ProtocolKind::parse(request.protocol.trim())
+            .ok_or_else(|| CoreError::invalid_argument("protocol", "unsupported protocol"))?;
+        let endpoint = check_base_url(&request.base_url, request.allow_insecure_http)?;
+        let model_ids = normalize_model_ids(&request.model_ids)?;
+        let now = now_ms();
+        let provider = self
+            .storage
+            .create_custom_provider(
+                name,
+                protocol.as_str(),
+                &endpoint.base_url,
+                endpoint.insecure_http,
+                now,
+            )
+            .map_err(CoreError::from)?;
+        self.storage
+            .upsert_account(&provider.id, name, request.api_key.trim(), "", now)
+            .map_err(CoreError::from)?;
+        if !model_ids.is_empty() {
+            let records = manual_records(&provider.id, &model_ids, now);
+            self.storage
+                .insert_models(&provider.id, &records, now)
+                .map_err(CoreError::from)?;
+        }
+        self.list_providers()?
+            .into_iter()
+            .find(|item| item.id == provider.id)
+            .ok_or_else(|| CoreError::from_code(codes::PROVIDER_NOT_FOUND))
+    }
+
+    fn update_custom_provider(
+        &mut self,
+        request: ProviderUpdateDto,
+    ) -> Result<ProviderDto, CoreError> {
+        let name = request.name.trim();
+        if name.is_empty() || name.chars().count() > 80 {
+            return Err(CoreError::invalid_argument("name", "name is required"));
+        }
+        let protocol = ProtocolKind::parse(request.protocol.trim())
+            .ok_or_else(|| CoreError::invalid_argument("protocol", "unsupported protocol"))?;
+        let endpoint = check_base_url(&request.base_url, request.allow_insecure_http)?;
+        let provider = self
+            .storage
+            .find_provider(&request.provider_id)
+            .map_err(CoreError::from)?
+            .ok_or_else(|| CoreError::from_code(codes::PROVIDER_NOT_FOUND))?;
+        if provider.kind != "custom" {
+            return Err(CoreError::invalid_argument(
+                "provider_id",
+                "only custom providers can be edited",
+            ));
+        }
+        let now = now_ms();
+        self.storage
+            .update_custom_provider(
+                &provider.id,
+                name,
+                protocol.as_str(),
+                &endpoint.base_url,
+                endpoint.insecure_http,
+                now,
+            )
+            .map_err(CoreError::from)?;
+        if !request.api_key.trim().is_empty() {
+            self.storage
+                .upsert_account(&provider.id, name, request.api_key.trim(), "", now)
+                .map_err(CoreError::from)?;
+        }
+        self.list_providers()?
+            .into_iter()
+            .find(|item| item.id == provider.id)
+            .ok_or_else(|| CoreError::from_code(codes::PROVIDER_NOT_FOUND))
+    }
+
+    fn add_models(
+        &mut self,
+        provider_id: &str,
+        model_ids: &[String],
+    ) -> Result<Vec<ModelDto>, CoreError> {
+        let provider = self
+            .storage
+            .find_provider(provider_id)
+            .map_err(CoreError::from)?
+            .ok_or_else(|| CoreError::from_code(codes::PROVIDER_NOT_FOUND))?;
+        if provider.kind != "custom" {
+            return Err(CoreError::invalid_argument(
+                "provider_id",
+                "manual models require a custom provider",
+            ));
+        }
+        let model_ids = normalize_model_ids(model_ids)?;
+        if model_ids.is_empty() {
+            return Err(CoreError::invalid_argument(
+                "model_ids",
+                "at least one model id is required",
+            ));
+        }
+        let now = now_ms();
+        let records = manual_records(provider_id, &model_ids, now);
+        self.storage
+            .insert_models(provider_id, &records, now)
             .map_err(CoreError::from)?;
         self.list_models(provider_id)
     }
@@ -850,6 +1266,13 @@ impl CoreEngine {
         else {
             return Ok(None);
         };
+        let provider = self
+            .storage
+            .find_provider(&provider_id)
+            .map_err(CoreError::from)?;
+        if provider.as_ref().is_some_and(|provider| !provider.enabled) {
+            return Ok(None);
+        }
         let model = self
             .storage
             .find_model(&provider_id, &model_id)
@@ -869,12 +1292,28 @@ impl CoreEngine {
             .ok_or_else(|| CoreError::invalid_argument("model_id", "model is unavailable"))
     }
 
+    fn require_enabled_provider(&self, provider_id: &str) -> Result<(), CoreError> {
+        let provider = self
+            .storage
+            .find_provider(provider_id)
+            .map_err(CoreError::from)?
+            .ok_or_else(|| CoreError::from_code(codes::PROVIDER_NOT_FOUND))?;
+        if !provider.enabled {
+            return Err(CoreError::invalid_argument(
+                "provider_id",
+                "provider is disabled",
+            ));
+        }
+        Ok(())
+    }
+
     fn set_default_model(
         &mut self,
         provider_id: &str,
         model_id: &str,
     ) -> Result<ModelDto, CoreError> {
         let model = self.require_enabled_model(provider_id, model_id)?;
+        self.require_enabled_provider(provider_id)?;
         let has_account = self
             .storage
             .list_accounts(Some(provider_id))
@@ -914,6 +1353,17 @@ impl CoreEngine {
         let text = text.trim();
         if text.is_empty() {
             return Err(CoreError::invalid_argument("text", "must not be empty"));
+        }
+        let provider = self
+            .storage
+            .find_provider(provider_id)
+            .map_err(CoreError::from)?
+            .ok_or_else(|| CoreError::from_code(codes::PROVIDER_NOT_FOUND))?;
+        if !provider.enabled {
+            return Err(CoreError::invalid_argument(
+                "provider_id",
+                "provider is disabled",
+            ));
         }
         let model = self.require_enabled_model(provider_id, model_id)?;
         let account = self
@@ -961,7 +1411,7 @@ impl CoreEngine {
             model_id: model.model_id,
             access_token,
             messages,
-            client: self.client.clone(),
+            backend: chat_backend(&provider, &self.client, &self.custom)?,
         })
     }
 
@@ -984,7 +1434,17 @@ struct ChatStart {
     model_id: String,
     access_token: Zeroizing<String>,
     messages: Vec<ChatMessage>,
-    client: CursorClient,
+    backend: ChatBackend,
+}
+
+enum ChatBackend {
+    Cursor(CursorClient),
+    Custom {
+        client: CustomClient,
+        protocol: ProtocolKind,
+        base_url: String,
+        allow_insecure_http: bool,
+    },
 }
 
 fn conversation_dto(row: &ConversationRecord) -> ConversationDto {
@@ -1012,13 +1472,14 @@ fn chat_message_dto(row: &ChatMessageRecord) -> ChatMessageDto {
     }
 }
 
-fn account_dto(row: &polyroute_storage::AccountRow) -> AccountDto {
+fn account_dto(row: &polyroute_storage::AccountRow, secret_hint: Option<String>) -> AccountDto {
     AccountDto {
         id: row.id.clone(),
         provider_id: row.provider_id.clone(),
         label: row.label.clone(),
         status: row.status.clone(),
         has_secret: true,
+        secret_hint,
         created_at_ms: row.created_at_ms,
         updated_at_ms: row.updated_at_ms,
     }
@@ -1031,6 +1492,9 @@ fn model_dto(row: &ModelRecord) -> ModelDto {
         display_name: row.display_name.clone(),
         supports_thinking: row.supports_thinking,
         supports_images: row.supports_images,
+        context_token_limit: row.context_token_limit,
+        context_token_limit_max: row.context_token_limit_max,
+        price_milli: row.price_milli,
         updated_at_ms: row.updated_at_ms,
         enabled: Some(row.enabled),
     }
@@ -1040,6 +1504,147 @@ fn sanitize_provider_error(error: CoreError) -> CoreError {
     CoreError {
         message: String::new(),
         ..error
+    }
+}
+
+fn custom_protocol(
+    provider: &polyroute_storage::ProviderRecord,
+) -> Result<ProtocolKind, CoreError> {
+    provider
+        .protocol
+        .as_deref()
+        .and_then(ProtocolKind::parse)
+        .ok_or_else(|| CoreError::invalid_argument("protocol", "unsupported protocol"))
+}
+
+fn normalize_model_ids(model_ids: &[String]) -> Result<Vec<String>, CoreError> {
+    let mut normalized = Vec::new();
+    for raw in model_ids {
+        let id = raw.trim();
+        if id.is_empty() {
+            continue;
+        }
+        if id.chars().count() > 200 || id.chars().any(char::is_whitespace) {
+            return Err(CoreError::invalid_argument(
+                "model_ids",
+                "model id is invalid",
+            ));
+        }
+        if !normalized.iter().any(|existing| existing == id) {
+            normalized.push(id.to_string());
+        }
+    }
+    if normalized.len() > 200 {
+        return Err(CoreError::invalid_argument(
+            "model_ids",
+            "too many model ids",
+        ));
+    }
+    Ok(normalized)
+}
+
+fn catalog_records(
+    provider_id: &str,
+    models: Vec<polyroute_protocol::CatalogModel>,
+    now_ms: i64,
+) -> Vec<ModelRecord> {
+    models
+        .into_iter()
+        .map(|model| ModelRecord {
+            provider_id: provider_id.to_string(),
+            model_id: model.id,
+            display_name: model.display_name,
+            supports_thinking: false,
+            supports_images: false,
+            context_token_limit: None,
+            context_token_limit_max: None,
+            price_milli: None,
+            updated_at_ms: now_ms,
+            enabled: true,
+        })
+        .collect()
+}
+
+fn manual_records(provider_id: &str, model_ids: &[String], now_ms: i64) -> Vec<ModelRecord> {
+    model_ids
+        .iter()
+        .map(|model_id| ModelRecord {
+            provider_id: provider_id.to_string(),
+            model_id: model_id.clone(),
+            display_name: model_id.clone(),
+            supports_thinking: false,
+            supports_images: false,
+            context_token_limit: None,
+            context_token_limit_max: None,
+            price_milli: None,
+            updated_at_ms: now_ms,
+            enabled: true,
+        })
+        .collect()
+}
+
+fn chat_backend(
+    provider: &polyroute_storage::ProviderRecord,
+    cursor: &CursorClient,
+    custom: &CustomClient,
+) -> Result<ChatBackend, CoreError> {
+    if provider.kind == "cursor" {
+        return Ok(ChatBackend::Cursor(cursor.clone()));
+    }
+    if provider.kind != "custom" {
+        return Err(CoreError::invalid_argument(
+            "provider_id",
+            "unsupported provider kind",
+        ));
+    }
+    let base_url = provider
+        .base_url
+        .clone()
+        .ok_or_else(|| CoreError::invalid_argument("base_url", "missing base URL"))?;
+    Ok(ChatBackend::Custom {
+        client: custom.clone(),
+        protocol: custom_protocol(provider)?,
+        base_url,
+        allow_insecure_http: provider.allow_insecure_http,
+    })
+}
+
+fn stream_started_chat(
+    start: &ChatStart,
+    on_delta: &mut dyn FnMut(ChatDelta),
+) -> Result<String, CoreError> {
+    match &start.backend {
+        ChatBackend::Cursor(client) => client.stream_chat(
+            &start.access_token,
+            &start.model_id,
+            &start.conversation_id,
+            &start.messages,
+            on_delta,
+        ),
+        ChatBackend::Custom {
+            client,
+            protocol,
+            base_url,
+            allow_insecure_http,
+        } => {
+            let messages: Vec<ProtocolMessage> = start
+                .messages
+                .iter()
+                .map(|message| ProtocolMessage {
+                    role: message.role.clone(),
+                    content: message.content.clone(),
+                })
+                .collect();
+            client.stream_chat(
+                *protocol,
+                base_url,
+                &start.access_token,
+                &start.model_id,
+                *allow_insecure_http,
+                &messages,
+                on_delta,
+            )
+        }
     }
 }
 
@@ -1077,9 +1682,130 @@ pub fn account_list(provider_id: Option<String>) -> Result<Vec<AccountDto>, Core
     with_runtime(|runtime| runtime.engine_mut()?.list_accounts(provider_id.as_deref()))
 }
 
+/// Adds another API key account to a custom provider. The key is write-only.
+pub fn account_create(
+    provider_id: String,
+    label: String,
+    api_key: String,
+) -> Result<AccountDto, CoreErrorDto> {
+    with_runtime(|runtime| {
+        runtime
+            .engine_mut()?
+            .create_api_key_account(&provider_id, &label, &api_key)
+    })
+}
+
+/// Deletes an account and its stored secret, keeping at least one per provider.
+pub fn account_delete(account_id: String) -> Result<bool, CoreErrorDto> {
+    with_runtime(|runtime| runtime.engine_mut()?.delete_account(&account_id))
+}
+
 /// Fetches the remote model catalog and persists it atomically.
 pub fn provider_fetch_models(provider_id: String) -> Result<Vec<ModelDto>, CoreErrorDto> {
-    with_runtime(|runtime| runtime.engine_mut()?.fetch_cursor_models(&provider_id))
+    with_runtime(|runtime| runtime.engine_mut()?.fetch_models(&provider_id))
+}
+
+/// Creates a custom API-key provider. The API key is write-only.
+pub fn provider_create(request: ProviderCreateDto) -> Result<ProviderDto, CoreErrorDto> {
+    with_runtime(|runtime| runtime.engine_mut()?.create_custom_provider(request))
+}
+
+/// Updates an existing custom provider. The API key is optional and write-only.
+pub fn provider_update(request: ProviderUpdateDto) -> Result<ProviderDto, CoreErrorDto> {
+    with_runtime(|runtime| runtime.engine_mut()?.update_custom_provider(request))
+}
+
+/// Adds model ids that were entered by hand.
+pub fn provider_add_models(
+    provider_id: String,
+    model_ids: Vec<String>,
+) -> Result<Vec<ModelDto>, CoreErrorDto> {
+    with_runtime(|runtime| runtime.engine_mut()?.add_models(&provider_id, &model_ids))
+}
+
+/// Lists models from an endpoint before the provider is saved.
+pub fn provider_probe_models(request: ProviderProbeDto) -> Result<Vec<ModelDto>, CoreErrorDto> {
+    with_runtime(|runtime| {
+        let engine = runtime.engine_mut()?;
+        let protocol = ProtocolKind::parse(request.protocol.trim())
+            .ok_or_else(|| CoreError::invalid_argument("protocol", "unsupported protocol"))?;
+        let models = engine
+            .custom
+            .fetch_models(
+                protocol,
+                &request.base_url,
+                &request.api_key,
+                request.allow_insecure_http,
+            )
+            .map_err(sanitize_provider_error)?;
+        Ok(models
+            .into_iter()
+            .map(|model| ModelDto {
+                provider_id: String::new(),
+                model_id: model.id,
+                display_name: model.display_name,
+                supports_thinking: false,
+                supports_images: false,
+                context_token_limit: None,
+                context_token_limit_max: None,
+                price_milli: None,
+                updated_at_ms: 0,
+                enabled: Some(true),
+            })
+            .collect())
+    })
+}
+
+/// Sends one short request to check a model and key.
+pub fn provider_test_model(request: ProviderProbeDto) -> Result<ProviderTestDto, CoreErrorDto> {
+    with_runtime(|runtime| {
+        let engine = runtime.engine_mut()?;
+        let protocol = ProtocolKind::parse(request.protocol.trim())
+            .ok_or_else(|| CoreError::invalid_argument("protocol", "unsupported protocol"))?;
+        let model_id = request
+            .model_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .ok_or_else(|| CoreError::invalid_argument("model_id", "model id is required"))?;
+        let started = std::time::Instant::now();
+        engine
+            .custom
+            .probe_model(
+                protocol,
+                &request.base_url,
+                &request.api_key,
+                model_id,
+                request.allow_insecure_http,
+            )
+            .map_err(sanitize_provider_error)?;
+        Ok(ProviderTestDto {
+            ok: true,
+            duration_ms: started.elapsed().as_millis() as u64,
+        })
+    })
+}
+
+/// Enables or disables a provider. Disabling clears that provider's default model.
+pub fn provider_set_enabled(
+    provider_id: String,
+    enabled: bool,
+) -> Result<ProviderDto, CoreErrorDto> {
+    with_runtime(|runtime| {
+        runtime
+            .engine_mut()?
+            .set_provider_enabled(&provider_id, enabled)
+    })
+}
+
+/// Refreshes the stored subscription plan label when the upstream call succeeds.
+pub fn provider_refresh_plan(provider_id: String) -> Result<ProviderDto, CoreErrorDto> {
+    with_runtime(|runtime| runtime.engine_mut()?.refresh_plan(&provider_id))
+}
+
+/// Reads current subscription usage for one account. Non-Cursor accounts and failed reads return null.
+pub fn account_plan_usage(account_id: String) -> Result<Option<PlanUsageDto>, CoreErrorDto> {
+    with_runtime(|runtime| runtime.engine_mut()?.account_plan_usage(&account_id))
 }
 
 /// Lists the cached model catalog for a provider.
@@ -1159,41 +1885,35 @@ pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
         let mut input_tokens = None;
         let mut output_tokens = None;
         let started = std::time::Instant::now();
-        let result = start.client.stream_chat(
-            &start.access_token,
-            &start.model_id,
-            &start.conversation_id,
-            &start.messages,
-            &mut |delta| match delta {
-                ChatDelta::Text(text) => {
-                    assistant.push_str(&text);
-                    let _ = sink.add(ChatEventDto {
-                        seq,
-                        conversation_id: conversation_id.clone(),
-                        delta: text,
-                        done: false,
-                        error_code: None,
-                        model_id: None,
-                        duration_ms: None,
-                        input_tokens: None,
-                        output_tokens: None,
-                    });
-                    seq = seq.saturating_add(1);
+        let result = stream_started_chat(&start, &mut |delta| match delta {
+            ChatDelta::Text(text) => {
+                assistant.push_str(&text);
+                let _ = sink.add(ChatEventDto {
+                    seq,
+                    conversation_id: conversation_id.clone(),
+                    delta: text,
+                    done: false,
+                    error_code: None,
+                    model_id: None,
+                    duration_ms: None,
+                    input_tokens: None,
+                    output_tokens: None,
+                });
+                seq = seq.saturating_add(1);
+            }
+            ChatDelta::TurnUsage {
+                input_tokens: reported_input,
+                output_tokens: reported_output,
+            } => {
+                if reported_input.is_some() {
+                    input_tokens = reported_input;
                 }
-                ChatDelta::TurnUsage {
-                    input_tokens: reported_input,
-                    output_tokens: reported_output,
-                } => {
-                    if reported_input.is_some() {
-                        input_tokens = reported_input;
-                    }
-                    if reported_output.is_some() {
-                        output_tokens = reported_output;
-                    }
+                if reported_output.is_some() {
+                    output_tokens = reported_output;
                 }
-                ChatDelta::Thinking(_) => {}
-            },
-        );
+            }
+            ChatDelta::Thinking(_) => {}
+        });
         let duration_ms = Some(started.elapsed().as_millis() as u64);
         match result {
             Ok(full_text) => {
@@ -1359,6 +2079,9 @@ mod tests {
                     display_name: "Test model".into(),
                     supports_thinking: false,
                     supports_images: false,
+                    context_token_limit: None,
+                    context_token_limit_max: None,
+                    price_milli: None,
                     updated_at_ms: 1,
                     enabled: true,
                 }],
@@ -1396,6 +2119,60 @@ mod tests {
                 .enabled,
             Some(true)
         );
+
+        let disabled = engine.set_provider_enabled(&provider.id, false).unwrap();
+        assert!(!disabled.enabled);
+        assert!(engine.get_default_model().unwrap().is_none());
+        assert_eq!(
+            engine
+                .set_default_model(&provider.id, &model_id)
+                .unwrap_err()
+                .code,
+            codes::VALIDATION_INVALID_ARGUMENT
+        );
+        let start = engine.start_chat(None, &provider.id, &model_id, "Hello");
+        assert_eq!(
+            start.err().unwrap().code,
+            codes::VALIDATION_INVALID_ARGUMENT
+        );
+        let enabled = engine.set_provider_enabled(&provider.id, true).unwrap();
+        assert!(enabled.enabled);
+        drop(runtime);
+        std::fs::remove_dir_all(data_dir).unwrap();
+    }
+
+    #[test]
+    fn api_key_accounts_can_be_added_and_deleted_but_not_all_removed() {
+        let mut runtime = CoreRuntime::default();
+        let request = init(CONTRACT_VERSION);
+        let data_dir = request.data_dir.clone();
+        runtime.initialize(request).unwrap();
+        let engine = runtime.engine_mut().unwrap();
+        let provider = engine
+            .create_custom_provider(ProviderCreateDto {
+                name: "Relay".to_string(),
+                protocol: "openai_chat".to_string(),
+                base_url: "https://relay.example.com/v1".to_string(),
+                api_key: "first-key".to_string(),
+                allow_insecure_http: false,
+                model_ids: vec![],
+            })
+            .unwrap();
+        let added = engine
+            .create_api_key_account(&provider.id, "Backup", "second-key")
+            .unwrap();
+        assert_eq!(added.label, "Backup");
+        assert!(added.secret_hint.is_some());
+        assert!(!format!("{added:?}").contains("second-key"));
+        let accounts = engine.list_accounts(Some(&provider.id)).unwrap();
+        assert_eq!(accounts.len(), 2);
+        assert!(engine.delete_account(&added.id).unwrap());
+        let only = engine.list_accounts(Some(&provider.id)).unwrap();
+        assert_eq!(only.len(), 1);
+        let error = engine.delete_account(&only[0].id).unwrap_err();
+        assert_eq!(error.code, codes::VALIDATION_INVALID_ARGUMENT);
+        let missing = engine.delete_account("missing").unwrap_err();
+        assert_eq!(missing.code, codes::ACCOUNT_NOT_FOUND);
         drop(runtime);
         std::fs::remove_dir_all(data_dir).unwrap();
     }
@@ -1449,7 +2226,7 @@ mod tests {
             ]
         );
 
-        let newer_client = runtime.initialize(init("1.5.0")).unwrap_err();
+        let newer_client = runtime.initialize(init("1.10.0")).unwrap_err();
         assert_eq!(newer_client.code, "core.contract_incompatible");
         assert!(runtime.handshake().is_err());
     }

@@ -164,7 +164,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     final providers = await bridge.providerList();
     final models = <ModelView>[];
     for (final provider in providers) {
-      if (!provider.hasAccount) continue;
+      if (!provider.hasAccount || !provider.enabled) continue;
       final catalog = await bridge.modelList(providerId: provider.id);
       models.addAll(catalog.where((model) => model.enabled));
     }

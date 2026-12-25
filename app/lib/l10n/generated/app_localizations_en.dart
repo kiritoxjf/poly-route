@@ -139,10 +139,113 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get providersEmptyMessage =>
-      'Use + in the top-right corner to add a provider.';
+      'Use Add provider in the top-right corner to connect one.';
 
   @override
   String get providersAddAction => 'Add provider';
+
+  @override
+  String get providersQuickAddTitle => 'Add provider';
+
+  @override
+  String get providersCustomAddAction => 'Custom provider';
+
+  @override
+  String get providersQuickAddMessage => 'Choose a provider to connect.';
+
+  @override
+  String get providersCustomTitle => 'Custom provider';
+
+  @override
+  String get providersCustomName => 'Name';
+
+  @override
+  String get providersCustomProtocol => 'Protocol';
+
+  @override
+  String get providersProtocolOpenAiChat => 'OpenAI Chat';
+
+  @override
+  String get providersProtocolOpenAiResponses => 'OpenAI Responses';
+
+  @override
+  String get providersProtocolAnthropic => 'Anthropic Messages';
+
+  @override
+  String get providersProtocolGemini => 'Gemini';
+
+  @override
+  String get providersCustomBaseUrl => 'Base URL';
+
+  @override
+  String get providersCustomApiKey => 'API key';
+
+  @override
+  String get providersCustomApiKeyHint =>
+      'Leave empty if the endpoint does not need a key';
+
+  @override
+  String get providersCustomShowKey => 'Show';
+
+  @override
+  String get providersCustomHideKey => 'Hide';
+
+  @override
+  String get providersCustomModels => 'Model IDs';
+
+  @override
+  String get providersCustomModelsHint => 'Separate ids with commas';
+
+  @override
+  String get providersCustomFetchedModels => 'Available models';
+
+  @override
+  String get providersCustomSelectAllModels => 'Select all';
+
+  @override
+  String get providersCustomClearModels => 'Clear';
+
+  @override
+  String get providersCustomSearchModels => 'Search models';
+
+  @override
+  String get providersCustomNoMatchingModels => 'No matching models';
+
+  @override
+  String get providersCustomFetch => 'Fetch models';
+
+  @override
+  String get providersCustomTest => 'Test model';
+
+  @override
+  String get providersCustomSave => 'Add';
+
+  @override
+  String get providersCustomSaveManual => 'Save with these models';
+
+  @override
+  String get providersCustomFetchFailed =>
+      'Could not fetch models. The provider is saved; you can retry or keep the model IDs you entered.';
+
+  @override
+  String providersCustomTestOk(int duration) {
+    return 'The model responded in $duration ms.';
+  }
+
+  @override
+  String get providersCleartextTitle => 'Allow cleartext HTTP?';
+
+  @override
+  String get providersCleartextBody =>
+      'This address uses HTTP on a local network. Traffic, including the API key, is not encrypted.';
+
+  @override
+  String get providersCleartextContinue => 'Allow HTTP';
+
+  @override
+  String providersCustomProtocolLabel(String protocol) {
+    return '$protocol';
+  }
 
   @override
   String get providersComingSoon =>
@@ -333,6 +436,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'The upstream response could not be understood.';
 
   @override
+  String get errorProviderAuthInvalid =>
+      'The API key was rejected. Check the key and try again.';
+
+  @override
+  String get errorProviderRateLimited =>
+      'The provider rate-limited this request. Wait and try again.';
+
+  @override
   String get errorProviderNotFound => 'The provider was not found.';
 
   @override
@@ -389,6 +500,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get providersConnected => 'Connected';
 
   @override
+  String get providersEdit => 'Edit provider';
+
+  @override
+  String providersAccountCount(Object count) {
+    return '$count accounts';
+  }
+
+  @override
+  String providersKeyCount(Object count) {
+    return '$count keys';
+  }
+
+  @override
+  String get providersSecretConfigured => 'Key configured';
+
+  @override
   String get providersFetchModels => 'Fetch models';
 
   @override
@@ -403,6 +530,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String providersEnabledModelCount(Object count) {
+    return '$count models';
+  }
+
+  @override
   String get providersModelsEmpty => 'No models cached yet';
 
   @override
@@ -412,11 +544,94 @@ class AppLocalizationsEn extends AppLocalizations {
   String get providersRetry => 'Retry';
 
   @override
+  String get providersSubscriptionTag => 'Subscription';
+
+  @override
+  String get providersSubscriptionAccount => 'Subscription account';
+
+  @override
+  String providersSubscriptionSummary(String account, int count) {
+    return '$account·$count models';
+  }
+
+  @override
+  String get providersEnable => 'Enable provider';
+
+  @override
+  String get providersEnableModel => 'Enable model';
+
+  @override
   String get providersCursorAccountLabel => 'Cursor subscription';
 
   @override
   String get providersModelAvailabilityHint =>
-      'Checked models are available in Chat. Changes apply to all listed variants of a model.';
+      'Enabled models are available in Chat. Changes apply to all listed variants of a model.';
+
+  @override
+  String get providersAccountsTitle => 'Accounts';
+
+  @override
+  String get providersAddAccount => 'Add account';
+
+  @override
+  String get providersAddAccountLabel => 'Account name';
+
+  @override
+  String get providersAddAccountKey => 'API Key';
+
+  @override
+  String get providersAddAccountConfirm => 'Add';
+
+  @override
+  String get providersAddAccountMissing => 'Enter an account name and API key.';
+
+  @override
+  String get providersDeleteAccountTitle => 'Delete account';
+
+  @override
+  String providersDeleteAccountBody(String label) {
+    return 'Delete account \"$label\"? Its saved key will also be removed.';
+  }
+
+  @override
+  String get providersDelete => 'Delete';
+
+  @override
+  String get providersConfigTitle => 'Provider configuration';
+
+  @override
+  String get providersSaved => 'Saved';
+
+  @override
+  String get providersPlanUsageTitle => 'Plan usage';
+
+  @override
+  String get providersPlanUsageUnavailable =>
+      'Plan usage is unavailable right now';
+
+  @override
+  String providersPlanUsagePercent(int percent) {
+    return '$percent% used';
+  }
+
+  @override
+  String providersPlanUsageAmounts(
+    String spent,
+    String limit,
+    String remaining,
+  ) {
+    return 'Used $spent · Limit $limit · Left $remaining';
+  }
+
+  @override
+  String providersPlanUsageResets(String date) {
+    return 'Resets $date';
+  }
+
+  @override
+  String providersModelPriceTag(String multiplier) {
+    return '${multiplier}x';
+  }
 
   @override
   String get chatSelectDefaultModel => 'Select default model';

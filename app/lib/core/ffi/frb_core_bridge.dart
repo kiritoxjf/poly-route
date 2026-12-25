@@ -111,18 +111,186 @@ class FrbCoreBridge implements CoreBridge {
   Future<List<ProviderView>> providerList() async {
     try {
       return List<ProviderView>.unmodifiable(
-        (await rust.providerList()).map(
-          (dto) => ProviderView(
-            id: dto.id,
-            kind: dto.kind,
-            name: dto.name,
-            hasAccount: dto.hasAccount,
-            accountStatus: dto.accountStatus,
-            modelCount: dto.modelCount,
-            createdAtMs: dto.createdAtMs.toInt(),
-            updatedAtMs: dto.updatedAtMs.toInt(),
+        (await rust.providerList()).map(_mapProvider),
+      );
+    } on rust.CoreErrorDto catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  @override
+  Future<ProviderView> providerCreate({
+    required String name,
+    required String protocol,
+    required String baseUrl,
+    required String apiKey,
+    required bool allowInsecureHttp,
+    required List<String> modelIds,
+  }) async {
+    try {
+      return _mapProvider(
+        await rust.providerCreate(
+          request: rust.ProviderCreateDto(
+            name: name,
+            protocol: protocol,
+            baseUrl: baseUrl,
+            apiKey: apiKey,
+            allowInsecureHttp: allowInsecureHttp,
+            modelIds: modelIds,
           ),
         ),
+      );
+    } on rust.CoreErrorDto catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  @override
+  Future<ProviderView> providerUpdate({
+    required String providerId,
+    required String name,
+    required String protocol,
+    required String baseUrl,
+    required String apiKey,
+    required bool allowInsecureHttp,
+  }) async {
+    try {
+      return _mapProvider(
+        await rust.providerUpdate(
+          request: rust.ProviderUpdateDto(
+            providerId: providerId,
+            name: name,
+            protocol: protocol,
+            baseUrl: baseUrl,
+            apiKey: apiKey,
+            allowInsecureHttp: allowInsecureHttp,
+          ),
+        ),
+      );
+    } on rust.CoreErrorDto catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  @override
+  Future<List<ModelView>> providerProbeModels({
+    required String protocol,
+    required String baseUrl,
+    required String apiKey,
+    required bool allowInsecureHttp,
+  }) async {
+    try {
+      return List<ModelView>.unmodifiable(
+        (await rust.providerProbeModels(
+          request: rust.ProviderProbeDto(
+            protocol: protocol,
+            baseUrl: baseUrl,
+            apiKey: apiKey,
+            allowInsecureHttp: allowInsecureHttp,
+          ),
+        )).map(_mapModel),
+      );
+    } on rust.CoreErrorDto catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  @override
+  Future<int> providerTestModel({
+    required String protocol,
+    required String baseUrl,
+    required String apiKey,
+    required bool allowInsecureHttp,
+    required String modelId,
+  }) async {
+    try {
+      final result = await rust.providerTestModel(
+        request: rust.ProviderProbeDto(
+          protocol: protocol,
+          baseUrl: baseUrl,
+          apiKey: apiKey,
+          allowInsecureHttp: allowInsecureHttp,
+          modelId: modelId,
+        ),
+      );
+      return result.durationMs.toInt();
+    } on rust.CoreErrorDto catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  @override
+  Future<List<ModelView>> providerAddModels({
+    required String providerId,
+    required List<String> modelIds,
+  }) async {
+    try {
+      return List<ModelView>.unmodifiable(
+        (await rust.providerAddModels(
+          providerId: providerId,
+          modelIds: modelIds,
+        )).map(_mapModel),
+      );
+    } on rust.CoreErrorDto catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  ProviderView _mapProvider(rust.ProviderDto dto) {
+    return ProviderView(
+      id: dto.id,
+      kind: dto.kind,
+      name: dto.name,
+      protocol: dto.protocol,
+      baseUrl: dto.baseUrl,
+      hasAccount: dto.hasAccount,
+      accountStatus: dto.accountStatus,
+      modelCount: dto.modelCount,
+      enabled: dto.enabled,
+      planName: dto.planName,
+      createdAtMs: dto.createdAtMs.toInt(),
+      updatedAtMs: dto.updatedAtMs.toInt(),
+    );
+  }
+
+  @override
+  Future<ProviderView> providerSetEnabled({
+    required String providerId,
+    required bool enabled,
+  }) async {
+    try {
+      return _mapProvider(
+        await rust.providerSetEnabled(providerId: providerId, enabled: enabled),
+      );
+    } on rust.CoreErrorDto catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  @override
+  Future<ProviderView> providerRefreshPlan({required String providerId}) async {
+    try {
+      return _mapProvider(
+        await rust.providerRefreshPlan(providerId: providerId),
+      );
+    } on rust.CoreErrorDto catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  @override
+  Future<PlanUsageView?> accountPlanUsage({required String accountId}) async {
+    try {
+      final dto = await rust.accountPlanUsage(accountId: accountId);
+      if (dto == null) return null;
+      return PlanUsageView(
+        spendCents: dto.spendCents?.toInt(),
+        limitCents: dto.limitCents?.toInt(),
+        remainingCents: dto.remainingCents?.toInt(),
+        totalPercent: dto.totalPercent,
+        autoPercent: dto.autoPercent,
+        apiPercent: dto.apiPercent,
+        cycleEndMs: dto.cycleEndMs?.toInt(),
       );
     } on rust.CoreErrorDto catch (error) {
       throw _mapError(error);
@@ -135,6 +303,34 @@ class FrbCoreBridge implements CoreBridge {
       return List<AccountView>.unmodifiable(
         (await rust.accountList(providerId: providerId)).map(_mapAccount),
       );
+    } on rust.CoreErrorDto catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  @override
+  Future<AccountView> accountCreate({
+    required String providerId,
+    required String label,
+    required String apiKey,
+  }) async {
+    try {
+      return _mapAccount(
+        await rust.accountCreate(
+          providerId: providerId,
+          label: label,
+          apiKey: apiKey,
+        ),
+      );
+    } on rust.CoreErrorDto catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  @override
+  Future<bool> accountDelete({required String accountId}) async {
+    try {
+      return await rust.accountDelete(accountId: accountId);
     } on rust.CoreErrorDto catch (error) {
       throw _mapError(error);
     }
@@ -311,6 +507,7 @@ AccountView _mapAccount(rust.AccountDto dto) {
     label: dto.label,
     status: dto.status,
     hasSecret: dto.hasSecret,
+    secretHint: dto.secretHint,
     createdAtMs: dto.createdAtMs.toInt(),
     updatedAtMs: dto.updatedAtMs.toInt(),
   );
@@ -325,6 +522,9 @@ ModelView _mapModel(rust.ModelDto dto) {
     supportsImages: dto.supportsImages,
     enabled: dto.enabled ?? true,
     updatedAtMs: dto.updatedAtMs.toInt(),
+    contextTokenLimit: dto.contextTokenLimit,
+    contextTokenLimitMax: dto.contextTokenLimitMax,
+    priceMilli: dto.priceMilli,
   );
 }
 

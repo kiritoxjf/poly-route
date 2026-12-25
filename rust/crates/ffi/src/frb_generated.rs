@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1599872145;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 825354320;
 
 // Section: executor
 
@@ -47,6 +47,75 @@ flutter_rust_bridge::frb_generated_default_handler!();
 
 // Section: wire_funcs
 
+fn wire__crate__api__account_create_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "account_create",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_provider_id = <String>::sse_decode(&mut deserializer);
+            let api_label = <String>::sse_decode(&mut deserializer);
+            let api_api_key = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::CoreErrorDto>((move || {
+                    let output_ok =
+                        crate::api::account_create(api_provider_id, api_label, api_api_key)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__account_delete_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "account_delete",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_account_id = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::CoreErrorDto>((move || {
+                    let output_ok = crate::api::account_delete(api_account_id)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__account_list_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -74,6 +143,39 @@ fn wire__crate__api__account_list_impl(
             move |context| {
                 transform_result_sse::<_, crate::api::CoreErrorDto>((move || {
                     let output_ok = crate::api::account_list(api_provider_id)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__account_plan_usage_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "account_plan_usage",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_account_id = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::CoreErrorDto>((move || {
+                    let output_ok = crate::api::account_plan_usage(api_account_id)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -584,6 +686,74 @@ fn wire__crate__api__models_set_enabled_impl(
         },
     )
 }
+fn wire__crate__api__provider_add_models_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "provider_add_models",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_provider_id = <String>::sse_decode(&mut deserializer);
+            let api_model_ids = <Vec<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::CoreErrorDto>((move || {
+                    let output_ok =
+                        crate::api::provider_add_models(api_provider_id, api_model_ids)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__provider_create_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "provider_create",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_request = <crate::api::ProviderCreateDto>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::CoreErrorDto>((move || {
+                    let output_ok = crate::api::provider_create(api_request)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__provider_fetch_models_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -649,6 +819,172 @@ fn wire__crate__api__provider_list_impl(
         },
     )
 }
+fn wire__crate__api__provider_probe_models_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "provider_probe_models",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_request = <crate::api::ProviderProbeDto>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::CoreErrorDto>((move || {
+                    let output_ok = crate::api::provider_probe_models(api_request)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__provider_refresh_plan_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "provider_refresh_plan",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_provider_id = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::CoreErrorDto>((move || {
+                    let output_ok = crate::api::provider_refresh_plan(api_provider_id)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__provider_set_enabled_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "provider_set_enabled",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_provider_id = <String>::sse_decode(&mut deserializer);
+            let api_enabled = <bool>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::CoreErrorDto>((move || {
+                    let output_ok = crate::api::provider_set_enabled(api_provider_id, api_enabled)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__provider_test_model_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "provider_test_model",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_request = <crate::api::ProviderProbeDto>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::CoreErrorDto>((move || {
+                    let output_ok = crate::api::provider_test_model(api_request)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__provider_update_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "provider_update",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_request = <crate::api::ProviderUpdateDto>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::CoreErrorDto>((move || {
+                    let output_ok = crate::api::provider_update(api_request)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 
 // Section: dart2rust
 
@@ -696,6 +1032,7 @@ impl SseDecode for crate::api::AccountDto {
         let mut var_label = <String>::sse_decode(deserializer);
         let mut var_status = <String>::sse_decode(deserializer);
         let mut var_hasSecret = <bool>::sse_decode(deserializer);
+        let mut var_secretHint = <Option<String>>::sse_decode(deserializer);
         let mut var_createdAtMs = <i64>::sse_decode(deserializer);
         let mut var_updatedAtMs = <i64>::sse_decode(deserializer);
         return crate::api::AccountDto {
@@ -704,6 +1041,7 @@ impl SseDecode for crate::api::AccountDto {
             label: var_label,
             status: var_status,
             has_secret: var_hasSecret,
+            secret_hint: var_secretHint,
             created_at_ms: var_createdAtMs,
             updated_at_ms: var_updatedAtMs,
         };
@@ -1021,6 +1359,13 @@ impl SseDecode for crate::api::ErrorDetailsDto {
     }
 }
 
+impl SseDecode for f64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        deserializer.cursor.read_f64::<NativeEndian>().unwrap()
+    }
+}
+
 impl SseDecode for crate::api::FieldErrorDto {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1207,6 +1552,9 @@ impl SseDecode for crate::api::ModelDto {
         let mut var_displayName = <String>::sse_decode(deserializer);
         let mut var_supportsThinking = <bool>::sse_decode(deserializer);
         let mut var_supportsImages = <bool>::sse_decode(deserializer);
+        let mut var_contextTokenLimit = <Option<u32>>::sse_decode(deserializer);
+        let mut var_contextTokenLimitMax = <Option<u32>>::sse_decode(deserializer);
+        let mut var_priceMilli = <Option<u32>>::sse_decode(deserializer);
         let mut var_updatedAtMs = <i64>::sse_decode(deserializer);
         let mut var_enabled = <Option<bool>>::sse_decode(deserializer);
         return crate::api::ModelDto {
@@ -1215,6 +1563,9 @@ impl SseDecode for crate::api::ModelDto {
             display_name: var_displayName,
             supports_thinking: var_supportsThinking,
             supports_images: var_supportsImages,
+            context_token_limit: var_contextTokenLimit,
+            context_token_limit_max: var_contextTokenLimitMax,
+            price_milli: var_priceMilli,
             updated_at_ms: var_updatedAtMs,
             enabled: var_enabled,
         };
@@ -1254,11 +1605,44 @@ impl SseDecode for Option<bool> {
     }
 }
 
+impl SseDecode for Option<f64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<f64>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<i64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<i64>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<crate::api::ModelDto> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<crate::api::ModelDto>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::PlanUsageDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::PlanUsageDto>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -1276,6 +1660,17 @@ impl SseDecode for Option<crate::api::SettingsSectionDto> {
     }
 }
 
+impl SseDecode for Option<u32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<u32>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<u64> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1287,26 +1682,126 @@ impl SseDecode for Option<u64> {
     }
 }
 
+impl SseDecode for crate::api::PlanUsageDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_spendCents = <Option<i64>>::sse_decode(deserializer);
+        let mut var_limitCents = <Option<i64>>::sse_decode(deserializer);
+        let mut var_remainingCents = <Option<i64>>::sse_decode(deserializer);
+        let mut var_totalPercent = <Option<f64>>::sse_decode(deserializer);
+        let mut var_autoPercent = <Option<f64>>::sse_decode(deserializer);
+        let mut var_apiPercent = <Option<f64>>::sse_decode(deserializer);
+        let mut var_cycleEndMs = <Option<i64>>::sse_decode(deserializer);
+        return crate::api::PlanUsageDto {
+            spend_cents: var_spendCents,
+            limit_cents: var_limitCents,
+            remaining_cents: var_remainingCents,
+            total_percent: var_totalPercent,
+            auto_percent: var_autoPercent,
+            api_percent: var_apiPercent,
+            cycle_end_ms: var_cycleEndMs,
+        };
+    }
+}
+
+impl SseDecode for crate::api::ProviderCreateDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_protocol = <String>::sse_decode(deserializer);
+        let mut var_baseUrl = <String>::sse_decode(deserializer);
+        let mut var_apiKey = <String>::sse_decode(deserializer);
+        let mut var_allowInsecureHttp = <bool>::sse_decode(deserializer);
+        let mut var_modelIds = <Vec<String>>::sse_decode(deserializer);
+        return crate::api::ProviderCreateDto {
+            name: var_name,
+            protocol: var_protocol,
+            base_url: var_baseUrl,
+            api_key: var_apiKey,
+            allow_insecure_http: var_allowInsecureHttp,
+            model_ids: var_modelIds,
+        };
+    }
+}
+
 impl SseDecode for crate::api::ProviderDto {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_id = <String>::sse_decode(deserializer);
         let mut var_kind = <String>::sse_decode(deserializer);
         let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_protocol = <Option<String>>::sse_decode(deserializer);
+        let mut var_baseUrl = <Option<String>>::sse_decode(deserializer);
         let mut var_hasAccount = <bool>::sse_decode(deserializer);
         let mut var_accountStatus = <Option<String>>::sse_decode(deserializer);
         let mut var_modelCount = <u32>::sse_decode(deserializer);
+        let mut var_enabled = <bool>::sse_decode(deserializer);
+        let mut var_planName = <Option<String>>::sse_decode(deserializer);
         let mut var_createdAtMs = <i64>::sse_decode(deserializer);
         let mut var_updatedAtMs = <i64>::sse_decode(deserializer);
         return crate::api::ProviderDto {
             id: var_id,
             kind: var_kind,
             name: var_name,
+            protocol: var_protocol,
+            base_url: var_baseUrl,
             has_account: var_hasAccount,
             account_status: var_accountStatus,
             model_count: var_modelCount,
+            enabled: var_enabled,
+            plan_name: var_planName,
             created_at_ms: var_createdAtMs,
             updated_at_ms: var_updatedAtMs,
+        };
+    }
+}
+
+impl SseDecode for crate::api::ProviderProbeDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_protocol = <String>::sse_decode(deserializer);
+        let mut var_baseUrl = <String>::sse_decode(deserializer);
+        let mut var_apiKey = <String>::sse_decode(deserializer);
+        let mut var_allowInsecureHttp = <bool>::sse_decode(deserializer);
+        let mut var_modelId = <Option<String>>::sse_decode(deserializer);
+        return crate::api::ProviderProbeDto {
+            protocol: var_protocol,
+            base_url: var_baseUrl,
+            api_key: var_apiKey,
+            allow_insecure_http: var_allowInsecureHttp,
+            model_id: var_modelId,
+        };
+    }
+}
+
+impl SseDecode for crate::api::ProviderTestDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_ok = <bool>::sse_decode(deserializer);
+        let mut var_durationMs = <u64>::sse_decode(deserializer);
+        return crate::api::ProviderTestDto {
+            ok: var_ok,
+            duration_ms: var_durationMs,
+        };
+    }
+}
+
+impl SseDecode for crate::api::ProviderUpdateDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_providerId = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_protocol = <String>::sse_decode(deserializer);
+        let mut var_baseUrl = <String>::sse_decode(deserializer);
+        let mut var_apiKey = <String>::sse_decode(deserializer);
+        let mut var_allowInsecureHttp = <bool>::sse_decode(deserializer);
+        return crate::api::ProviderUpdateDto {
+            provider_id: var_providerId,
+            name: var_name,
+            protocol: var_protocol,
+            base_url: var_baseUrl,
+            api_key: var_apiKey,
+            allow_insecure_http: var_allowInsecureHttp,
         };
     }
 }
@@ -1376,22 +1871,32 @@ fn pde_ffi_dispatcher_primary_impl(
 ) {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        1 => wire__crate__api__account_list_impl(port, ptr, rust_vec_len, data_len),
-        2 => wire__crate__api__auth_cancel_impl(port, ptr, rust_vec_len, data_len),
-        3 => wire__crate__api__auth_complete_impl(port, ptr, rust_vec_len, data_len),
-        4 => wire__crate__api__auth_start_impl(port, ptr, rust_vec_len, data_len),
-        5 => wire__crate__api__chat_conversation_list_impl(port, ptr, rust_vec_len, data_len),
-        6 => wire__crate__api__chat_message_list_impl(port, ptr, rust_vec_len, data_len),
-        7 => wire__crate__api__chat_stream_impl(port, ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__core_initialize_impl(port, ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__default_model_get_impl(port, ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__default_model_set_impl(port, ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__echo_stream_impl(port, ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__error_details_dto_default_impl(port, ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__model_list_impl(port, ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__models_set_enabled_impl(port, ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__provider_fetch_models_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__provider_list_impl(port, ptr, rust_vec_len, data_len),
+        1 => wire__crate__api__account_create_impl(port, ptr, rust_vec_len, data_len),
+        2 => wire__crate__api__account_delete_impl(port, ptr, rust_vec_len, data_len),
+        3 => wire__crate__api__account_list_impl(port, ptr, rust_vec_len, data_len),
+        4 => wire__crate__api__account_plan_usage_impl(port, ptr, rust_vec_len, data_len),
+        5 => wire__crate__api__auth_cancel_impl(port, ptr, rust_vec_len, data_len),
+        6 => wire__crate__api__auth_complete_impl(port, ptr, rust_vec_len, data_len),
+        7 => wire__crate__api__auth_start_impl(port, ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__chat_conversation_list_impl(port, ptr, rust_vec_len, data_len),
+        9 => wire__crate__api__chat_message_list_impl(port, ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__chat_stream_impl(port, ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__core_initialize_impl(port, ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__default_model_get_impl(port, ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__default_model_set_impl(port, ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__echo_stream_impl(port, ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__error_details_dto_default_impl(port, ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__model_list_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__models_set_enabled_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__provider_add_models_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__provider_create_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__provider_fetch_models_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__provider_list_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__provider_probe_models_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__provider_refresh_plan_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__provider_set_enabled_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__provider_test_model_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__provider_update_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1404,8 +1909,8 @@ fn pde_ffi_dispatcher_sync_impl(
 ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        8 => wire__crate__api__core_handshake_impl(ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__core_set_lifecycle_impl(ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__core_handshake_impl(ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__core_set_lifecycle_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1421,6 +1926,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::AccountDto {
             self.label.into_into_dart().into_dart(),
             self.status.into_into_dart().into_dart(),
             self.has_secret.into_into_dart().into_dart(),
+            self.secret_hint.into_into_dart().into_dart(),
             self.created_at_ms.into_into_dart().into_dart(),
             self.updated_at_ms.into_into_dart().into_dart(),
         ]
@@ -1850,6 +2356,9 @@ impl flutter_rust_bridge::IntoDart for crate::api::ModelDto {
             self.display_name.into_into_dart().into_dart(),
             self.supports_thinking.into_into_dart().into_dart(),
             self.supports_images.into_into_dart().into_dart(),
+            self.context_token_limit.into_into_dart().into_dart(),
+            self.context_token_limit_max.into_into_dart().into_dart(),
+            self.price_milli.into_into_dart().into_dart(),
             self.updated_at_ms.into_into_dart().into_dart(),
             self.enabled.into_into_dart().into_dart(),
         ]
@@ -1863,15 +2372,62 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::ModelDto> for crate::api::Mod
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::PlanUsageDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.spend_cents.into_into_dart().into_dart(),
+            self.limit_cents.into_into_dart().into_dart(),
+            self.remaining_cents.into_into_dart().into_dart(),
+            self.total_percent.into_into_dart().into_dart(),
+            self.auto_percent.into_into_dart().into_dart(),
+            self.api_percent.into_into_dart().into_dart(),
+            self.cycle_end_ms.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::PlanUsageDto {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::PlanUsageDto> for crate::api::PlanUsageDto {
+    fn into_into_dart(self) -> crate::api::PlanUsageDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::ProviderCreateDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.name.into_into_dart().into_dart(),
+            self.protocol.into_into_dart().into_dart(),
+            self.base_url.into_into_dart().into_dart(),
+            self.api_key.into_into_dart().into_dart(),
+            self.allow_insecure_http.into_into_dart().into_dart(),
+            self.model_ids.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::ProviderCreateDto {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::ProviderCreateDto>
+    for crate::api::ProviderCreateDto
+{
+    fn into_into_dart(self) -> crate::api::ProviderCreateDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::ProviderDto {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
             self.id.into_into_dart().into_dart(),
             self.kind.into_into_dart().into_dart(),
             self.name.into_into_dart().into_dart(),
+            self.protocol.into_into_dart().into_dart(),
+            self.base_url.into_into_dart().into_dart(),
             self.has_account.into_into_dart().into_dart(),
             self.account_status.into_into_dart().into_dart(),
             self.model_count.into_into_dart().into_dart(),
+            self.enabled.into_into_dart().into_dart(),
+            self.plan_name.into_into_dart().into_dart(),
             self.created_at_ms.into_into_dart().into_dart(),
             self.updated_at_ms.into_into_dart().into_dart(),
         ]
@@ -1881,6 +2437,67 @@ impl flutter_rust_bridge::IntoDart for crate::api::ProviderDto {
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::ProviderDto {}
 impl flutter_rust_bridge::IntoIntoDart<crate::api::ProviderDto> for crate::api::ProviderDto {
     fn into_into_dart(self) -> crate::api::ProviderDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::ProviderProbeDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.protocol.into_into_dart().into_dart(),
+            self.base_url.into_into_dart().into_dart(),
+            self.api_key.into_into_dart().into_dart(),
+            self.allow_insecure_http.into_into_dart().into_dart(),
+            self.model_id.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::ProviderProbeDto {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::ProviderProbeDto>
+    for crate::api::ProviderProbeDto
+{
+    fn into_into_dart(self) -> crate::api::ProviderProbeDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::ProviderTestDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.ok.into_into_dart().into_dart(),
+            self.duration_ms.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::ProviderTestDto {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::ProviderTestDto>
+    for crate::api::ProviderTestDto
+{
+    fn into_into_dart(self) -> crate::api::ProviderTestDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::ProviderUpdateDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.provider_id.into_into_dart().into_dart(),
+            self.name.into_into_dart().into_dart(),
+            self.protocol.into_into_dart().into_dart(),
+            self.base_url.into_into_dart().into_dart(),
+            self.api_key.into_into_dart().into_dart(),
+            self.allow_insecure_http.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::ProviderUpdateDto {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::ProviderUpdateDto>
+    for crate::api::ProviderUpdateDto
+{
+    fn into_into_dart(self) -> crate::api::ProviderUpdateDto {
         self
     }
 }
@@ -1973,6 +2590,7 @@ impl SseEncode for crate::api::AccountDto {
         <String>::sse_encode(self.label, serializer);
         <String>::sse_encode(self.status, serializer);
         <bool>::sse_encode(self.has_secret, serializer);
+        <Option<String>>::sse_encode(self.secret_hint, serializer);
         <i64>::sse_encode(self.created_at_ms, serializer);
         <i64>::sse_encode(self.updated_at_ms, serializer);
     }
@@ -2218,6 +2836,13 @@ impl SseEncode for crate::api::ErrorDetailsDto {
     }
 }
 
+impl SseEncode for f64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        serializer.cursor.write_f64::<NativeEndian>(self).unwrap();
+    }
+}
+
 impl SseEncode for crate::api::FieldErrorDto {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -2368,6 +2993,9 @@ impl SseEncode for crate::api::ModelDto {
         <String>::sse_encode(self.display_name, serializer);
         <bool>::sse_encode(self.supports_thinking, serializer);
         <bool>::sse_encode(self.supports_images, serializer);
+        <Option<u32>>::sse_encode(self.context_token_limit, serializer);
+        <Option<u32>>::sse_encode(self.context_token_limit_max, serializer);
+        <Option<u32>>::sse_encode(self.price_milli, serializer);
         <i64>::sse_encode(self.updated_at_ms, serializer);
         <Option<bool>>::sse_encode(self.enabled, serializer);
     }
@@ -2403,12 +3031,42 @@ impl SseEncode for Option<bool> {
     }
 }
 
+impl SseEncode for Option<f64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <f64>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<i64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <i64>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<crate::api::ModelDto> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::ModelDto>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::PlanUsageDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::PlanUsageDto>::sse_encode(value, serializer);
         }
     }
 }
@@ -2423,6 +3081,16 @@ impl SseEncode for Option<crate::api::SettingsSectionDto> {
     }
 }
 
+impl SseEncode for Option<u32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <u32>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<u64> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -2433,17 +3101,77 @@ impl SseEncode for Option<u64> {
     }
 }
 
+impl SseEncode for crate::api::PlanUsageDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Option<i64>>::sse_encode(self.spend_cents, serializer);
+        <Option<i64>>::sse_encode(self.limit_cents, serializer);
+        <Option<i64>>::sse_encode(self.remaining_cents, serializer);
+        <Option<f64>>::sse_encode(self.total_percent, serializer);
+        <Option<f64>>::sse_encode(self.auto_percent, serializer);
+        <Option<f64>>::sse_encode(self.api_percent, serializer);
+        <Option<i64>>::sse_encode(self.cycle_end_ms, serializer);
+    }
+}
+
+impl SseEncode for crate::api::ProviderCreateDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.name, serializer);
+        <String>::sse_encode(self.protocol, serializer);
+        <String>::sse_encode(self.base_url, serializer);
+        <String>::sse_encode(self.api_key, serializer);
+        <bool>::sse_encode(self.allow_insecure_http, serializer);
+        <Vec<String>>::sse_encode(self.model_ids, serializer);
+    }
+}
+
 impl SseEncode for crate::api::ProviderDto {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.id, serializer);
         <String>::sse_encode(self.kind, serializer);
         <String>::sse_encode(self.name, serializer);
+        <Option<String>>::sse_encode(self.protocol, serializer);
+        <Option<String>>::sse_encode(self.base_url, serializer);
         <bool>::sse_encode(self.has_account, serializer);
         <Option<String>>::sse_encode(self.account_status, serializer);
         <u32>::sse_encode(self.model_count, serializer);
+        <bool>::sse_encode(self.enabled, serializer);
+        <Option<String>>::sse_encode(self.plan_name, serializer);
         <i64>::sse_encode(self.created_at_ms, serializer);
         <i64>::sse_encode(self.updated_at_ms, serializer);
+    }
+}
+
+impl SseEncode for crate::api::ProviderProbeDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.protocol, serializer);
+        <String>::sse_encode(self.base_url, serializer);
+        <String>::sse_encode(self.api_key, serializer);
+        <bool>::sse_encode(self.allow_insecure_http, serializer);
+        <Option<String>>::sse_encode(self.model_id, serializer);
+    }
+}
+
+impl SseEncode for crate::api::ProviderTestDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.ok, serializer);
+        <u64>::sse_encode(self.duration_ms, serializer);
+    }
+}
+
+impl SseEncode for crate::api::ProviderUpdateDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.provider_id, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <String>::sse_encode(self.protocol, serializer);
+        <String>::sse_encode(self.base_url, serializer);
+        <String>::sse_encode(self.api_key, serializer);
+        <bool>::sse_encode(self.allow_insecure_http, serializer);
     }
 }
 

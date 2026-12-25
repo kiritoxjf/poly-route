@@ -68,10 +68,31 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EchoRequestDto dco_decode_box_autoadd_echo_request_dto(dynamic raw);
 
   @protected
+  double dco_decode_box_autoadd_f_64(dynamic raw);
+
+  @protected
+  PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
+
+  @protected
   ModelDto dco_decode_box_autoadd_model_dto(dynamic raw);
 
   @protected
+  PlanUsageDto dco_decode_box_autoadd_plan_usage_dto(dynamic raw);
+
+  @protected
+  ProviderCreateDto dco_decode_box_autoadd_provider_create_dto(dynamic raw);
+
+  @protected
+  ProviderProbeDto dco_decode_box_autoadd_provider_probe_dto(dynamic raw);
+
+  @protected
+  ProviderUpdateDto dco_decode_box_autoadd_provider_update_dto(dynamic raw);
+
+  @protected
   SettingsSectionDto dco_decode_box_autoadd_settings_section_dto(dynamic raw);
+
+  @protected
+  int dco_decode_box_autoadd_u_32(dynamic raw);
 
   @protected
   BigInt dco_decode_box_autoadd_u_64(dynamic raw);
@@ -117,6 +138,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ErrorDetailsDto dco_decode_error_details_dto(dynamic raw);
+
+  @protected
+  double dco_decode_f_64(dynamic raw);
 
   @protected
   FieldErrorDto dco_decode_field_error_dto(dynamic raw);
@@ -176,7 +200,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool? dco_decode_opt_box_autoadd_bool(dynamic raw);
 
   @protected
+  double? dco_decode_opt_box_autoadd_f_64(dynamic raw);
+
+  @protected
+  PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
+
+  @protected
   ModelDto? dco_decode_opt_box_autoadd_model_dto(dynamic raw);
+
+  @protected
+  PlanUsageDto? dco_decode_opt_box_autoadd_plan_usage_dto(dynamic raw);
 
   @protected
   SettingsSectionDto? dco_decode_opt_box_autoadd_settings_section_dto(
@@ -184,10 +217,28 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
+
+  @protected
   BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw);
 
   @protected
+  PlanUsageDto dco_decode_plan_usage_dto(dynamic raw);
+
+  @protected
+  ProviderCreateDto dco_decode_provider_create_dto(dynamic raw);
+
+  @protected
   ProviderDto dco_decode_provider_dto(dynamic raw);
+
+  @protected
+  ProviderProbeDto dco_decode_provider_probe_dto(dynamic raw);
+
+  @protected
+  ProviderTestDto dco_decode_provider_test_dto(dynamic raw);
+
+  @protected
+  ProviderUpdateDto dco_decode_provider_update_dto(dynamic raw);
 
   @protected
   SettingsSectionDto dco_decode_settings_section_dto(dynamic raw);
@@ -262,12 +313,41 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  double sse_decode_box_autoadd_f_64(SseDeserializer deserializer);
+
+  @protected
+  PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
+
+  @protected
   ModelDto sse_decode_box_autoadd_model_dto(SseDeserializer deserializer);
+
+  @protected
+  PlanUsageDto sse_decode_box_autoadd_plan_usage_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ProviderCreateDto sse_decode_box_autoadd_provider_create_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ProviderProbeDto sse_decode_box_autoadd_provider_probe_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ProviderUpdateDto sse_decode_box_autoadd_provider_update_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   SettingsSectionDto sse_decode_box_autoadd_settings_section_dto(
     SseDeserializer deserializer,
   );
+
+  @protected
+  int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
   BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer);
@@ -317,6 +397,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ErrorDetailsDto sse_decode_error_details_dto(SseDeserializer deserializer);
+
+  @protected
+  double sse_decode_f_64(SseDeserializer deserializer);
 
   @protected
   FieldErrorDto sse_decode_field_error_dto(SseDeserializer deserializer);
@@ -388,7 +471,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer);
 
   @protected
+  double? sse_decode_opt_box_autoadd_f_64(SseDeserializer deserializer);
+
+  @protected
+  PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
+
+  @protected
   ModelDto? sse_decode_opt_box_autoadd_model_dto(SseDeserializer deserializer);
+
+  @protected
+  PlanUsageDto? sse_decode_opt_box_autoadd_plan_usage_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   SettingsSectionDto? sse_decode_opt_box_autoadd_settings_section_dto(
@@ -396,10 +490,32 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
   BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer);
 
   @protected
+  PlanUsageDto sse_decode_plan_usage_dto(SseDeserializer deserializer);
+
+  @protected
+  ProviderCreateDto sse_decode_provider_create_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ProviderDto sse_decode_provider_dto(SseDeserializer deserializer);
+
+  @protected
+  ProviderProbeDto sse_decode_provider_probe_dto(SseDeserializer deserializer);
+
+  @protected
+  ProviderTestDto sse_decode_provider_test_dto(SseDeserializer deserializer);
+
+  @protected
+  ProviderUpdateDto sse_decode_provider_update_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   SettingsSectionDto sse_decode_settings_section_dto(
@@ -493,8 +609,41 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_f_64(double self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_i_64(
+    PlatformInt64 self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_model_dto(
     ModelDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_plan_usage_dto(
+    PlanUsageDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_provider_create_dto(
+    ProviderCreateDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_provider_probe_dto(
+    ProviderProbeDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_provider_update_dto(
+    ProviderUpdateDto self,
     SseSerializer serializer,
   );
 
@@ -503,6 +652,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     SettingsSectionDto self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer);
@@ -572,6 +724,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     ErrorDetailsDto self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_f_64(double self, SseSerializer serializer);
 
   @protected
   void sse_encode_field_error_dto(FieldErrorDto self, SseSerializer serializer);
@@ -661,8 +816,23 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_f_64(double? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_i_64(
+    PlatformInt64? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_model_dto(
     ModelDto? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_plan_usage_dto(
+    PlanUsageDto? self,
     SseSerializer serializer,
   );
 
@@ -673,10 +843,40 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_plan_usage_dto(PlanUsageDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_provider_create_dto(
+    ProviderCreateDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_provider_dto(ProviderDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_provider_probe_dto(
+    ProviderProbeDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_provider_test_dto(
+    ProviderTestDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_provider_update_dto(
+    ProviderUpdateDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_settings_section_dto(

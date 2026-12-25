@@ -4,7 +4,10 @@ import 'package:go_router/go_router.dart';
 import 'package:polyroute/core/shell/app_shell.dart';
 import 'package:polyroute/features/chat/presentation/chat_page.dart';
 import 'package:polyroute/features/echo/presentation/echo_page.dart';
+import 'package:polyroute/features/providers/presentation/custom_provider_page.dart';
+import 'package:polyroute/features/providers/presentation/provider_detail_page.dart';
 import 'package:polyroute/features/providers/presentation/providers_page.dart';
+import 'package:polyroute/features/providers/presentation/quick_add_provider_page.dart';
 import 'package:polyroute/features/routing/presentation/routing_page.dart';
 import 'package:polyroute/features/settings/presentation/about_page.dart';
 import 'package:polyroute/features/settings/presentation/settings_page.dart';
@@ -46,6 +49,27 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 path: '/providers',
                 name: 'providers',
                 builder: (context, state) => const ProvidersPage(),
+                routes: [
+                  GoRoute(
+                    path: 'provider/:providerId',
+                    name: 'providers-provider',
+                    builder: (context, state) => ProviderDetailPage(
+                      providerId: state.pathParameters['providerId']!,
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'add',
+                    name: 'providers-add',
+                    builder: (context, state) => const QuickAddProviderPage(),
+                    routes: [
+                      GoRoute(
+                        path: 'custom',
+                        name: 'providers-add-custom',
+                        builder: (context, state) => const CustomProviderPage(),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
           ),

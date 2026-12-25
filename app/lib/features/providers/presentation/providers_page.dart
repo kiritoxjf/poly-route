@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +10,7 @@ import 'package:polyroute/core/ffi/core_bridge.dart';
 import 'package:polyroute/core/ffi/core_providers.dart';
 import 'package:polyroute/core/models/model_catalog.dart';
 import 'package:polyroute/core/platform/external_browser.dart';
+import 'package:polyroute/features/providers/presentation/provider_logo.dart';
 import 'package:polyroute/core/theme/polyroute_theme.dart';
 import 'package:polyroute/core/widgets/polyroute_page.dart';
 import 'package:polyroute/l10n/generated/app_localizations.dart';
@@ -25,14 +27,12 @@ class _ProvidersPageState extends ConsumerState<ProvidersPage> {
   String? _loadError;
   List<ProviderView> _providers = const [];
   final Map<String, List<ModelView>> _models = {};
-  final Set<String> _fetching = {};
-  final Map<String, String> _modelErrors = {};
-  final Set<String> _updatingModels = {};
-  final Set<String> _expandedProviders = {};
+  final Map<String, List<AccountView>> _accounts = {};
   AuthStartView? _auth;
   int _authToken = 0;
   bool _completingAuth = false;
   bool _adding = false;
+  final Set<String> _updatingProviders = {};
 
   CoreBridge get _bridge => ref.read(coreBridgeProvider);
 
@@ -46,12 +46,31 @@ class _ProvidersPageState extends ConsumerState<ProvidersPage> {
     try {
       final providers = await _bridge.providerList();
       final models = <String, List<ModelView>>{};
+      final accounts = <String, List<AccountView>>{};
+      final refreshed = <ProviderView>[];
       for (final provider in providers) {
-        models[provider.id] = await _bridge.modelList(providerId: provider.id);
+        var current = provider;
+        if (provider.kind == 'cursor' && provider.hasAccount) {
+          try {
+            current = await _bridge.providerRefreshPlan(
+              providerId: provider.id,
+            );
+          } on CoreErrorView {
+            current = provider;
+          }
+        }
+        refreshed.add(current);
+        models[current.id] = await _bridge.modelList(providerId: current.id);
+        accounts[current.id] = await _bridge.accountList(
+          providerId: current.id,
+        );
       }
       if (!mounted) return;
       setState(() {
-        _providers = providers;
+        _providers = refreshed;
+        _accounts
+          ..clear()
+          ..addAll(accounts);
         _models
           ..clear()
           ..addAll(models);
@@ -67,41 +86,16 @@ class _ProvidersPageState extends ConsumerState<ProvidersPage> {
     }
   }
 
-  Future<void> _setModelEnabled(ModelGroup group, bool enabled) async {
-    final providerId = group.providerId;
-    if (_updatingModels.contains(providerId) ||
-        _fetching.contains(providerId)) {
+  Future<void> _openQuickAdd() async {
+    if (_adding || _auth != null) return;
+    final kind = await context.push<String>('/providers/add');
+    if (!mounted || kind == null) return;
+    if (kind == 'custom') {
+      ref.read(modelCatalogRevisionProvider.notifier).bump();
+      await _load();
       return;
     }
-    final revision = ref.read(modelCatalogRevisionProvider.notifier);
-    setState(() {
-      _updatingModels.add(providerId);
-      _modelErrors.remove(providerId);
-    });
-    try {
-      final models = await _bridge.modelsSetEnabled(
-        providerId: providerId,
-        modelIds: [for (final variant in group.variants) variant.model.modelId],
-        enabled: enabled,
-      );
-      revision.bump();
-      if (!mounted) return;
-      setState(() => _models[providerId] = models);
-    } on CoreErrorView catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _modelErrors[providerId] = localizeCoreError(
-          AppLocalizations.of(context),
-          error,
-        );
-      });
-    } finally {
-      if (mounted) setState(() => _updatingModels.remove(providerId));
-    }
-  }
-
-  Future<void> _confirmCursor() async {
-    if (_adding || _auth != null) return;
+    if (kind != 'cursor') return;
     setState(() => _adding = true);
     try {
       await _confirmCursorSubscription();
@@ -180,7 +174,7 @@ class _ProvidersPageState extends ConsumerState<ProvidersPage> {
           _completingAuth = false;
         });
         await _load();
-        await _fetchModels(account.providerId);
+        await _fetchModelsAfterAuth(account.providerId);
         return;
       } on CoreErrorView catch (error) {
         if (!mounted || _authToken != token) return;
@@ -219,31 +213,44 @@ class _ProvidersPageState extends ConsumerState<ProvidersPage> {
     }
   }
 
-  Future<void> _fetchModels(String providerId) async {
-    if (_fetching.contains(providerId) ||
-        _updatingModels.contains(providerId)) {
-      return;
-    }
-    final revision = ref.read(modelCatalogRevisionProvider.notifier);
-    setState(() {
-      _fetching.add(providerId);
-      _modelErrors.remove(providerId);
-    });
+  Future<void> _setProviderEnabled(ProviderView provider, bool enabled) async {
+    if (_updatingProviders.contains(provider.id)) return;
+    setState(() => _updatingProviders.add(provider.id));
     try {
-      final models = await _bridge.providerFetchModels(providerId: providerId);
-      revision.bump();
-      if (!mounted) return;
-      setState(() => _models[providerId] = models);
+      await _bridge.providerSetEnabled(
+        providerId: provider.id,
+        enabled: enabled,
+      );
+      ref.read(modelCatalogRevisionProvider.notifier).bump();
+      if (mounted) await _load();
     } on CoreErrorView catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _modelErrors[providerId] = localizeCoreError(
-          AppLocalizations.of(context),
-          error,
-        );
-      });
+      if (mounted) {
+        _showError(localizeCoreError(AppLocalizations.of(context), error));
+      }
     } finally {
-      if (mounted) setState(() => _fetching.remove(providerId));
+      if (mounted) setState(() => _updatingProviders.remove(provider.id));
+    }
+  }
+
+  Future<void> _openProvider(ProviderView provider) async {
+    final result = await context.push<bool>(
+      '/providers/provider/${provider.id}',
+    );
+    if (mounted && result == true) {
+      ref.read(modelCatalogRevisionProvider.notifier).bump();
+      await _load();
+    }
+  }
+
+  Future<void> _fetchModelsAfterAuth(String providerId) async {
+    try {
+      await _bridge.providerFetchModels(providerId: providerId);
+      ref.read(modelCatalogRevisionProvider.notifier).bump();
+      if (mounted) await _load();
+    } on CoreErrorView catch (error) {
+      if (mounted) {
+        _showError(localizeCoreError(AppLocalizations.of(context), error));
+      }
     }
   }
 
@@ -262,16 +269,35 @@ class _ProvidersPageState extends ConsumerState<ProvidersPage> {
     final providers = _providers.where((provider) => provider.hasAccount);
     return PolyRoutePage(
       title: l10n.providersTitle,
-      actions: [
-        IconButton(
-          tooltip: l10n.providersAddAction,
-          onPressed: _adding || _auth != null ? null : _confirmCursor,
-          icon: const Icon(LucideIcons.plus),
-        ),
-      ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Align(
+            alignment: Alignment.centerRight,
+            child: OutlinedButton.icon(
+              onPressed: _adding || _auth != null ? null : _openQuickAdd,
+              style: OutlinedButton.styleFrom(
+                backgroundColor: tokens.colors.primary,
+                disabledBackgroundColor: tokens.colors.primary,
+                foregroundColor: tokens.colors.onPrimary,
+                disabledForegroundColor: tokens.colors.onPrimary,
+                side: BorderSide.none,
+                minimumSize: Size(
+                  tokens.spacing.touchTarget,
+                  tokens.spacing.s32,
+                ),
+                padding: EdgeInsets.symmetric(
+                  horizontal: tokens.spacing.s12,
+                  vertical: tokens.spacing.s4,
+                ),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.standard,
+              ),
+              icon: const Icon(LucideIcons.plus, size: 16),
+              label: Text(l10n.providersAddAction),
+            ),
+          ),
+          SizedBox(height: tokens.spacing.s8),
           if (_auth != null) ...[
             _buildAuthCard(context),
             SizedBox(height: tokens.spacing.s12),
@@ -380,177 +406,145 @@ class _ProvidersPageState extends ConsumerState<ProvidersPage> {
     final tokens = context.tokens;
     final colors = tokens.colors;
     final models = _models[provider.id] ?? const <ModelView>[];
-    final groups = groupModels(models);
-    final fetching = _fetching.contains(provider.id);
-    final busy = fetching || _updatingModels.contains(provider.id);
-    final modelError = _modelErrors[provider.id];
-    final isCursor = provider.kind == 'cursor';
-    final title = isCursor ? l10n.providersCursorName : provider.name;
+    final enabledModelCount = groupModels(
+      models.where((model) => model.enabled).toList(growable: false),
+    ).length;
+    final accounts = _accounts[provider.id] ?? const <AccountView>[];
+    final credentialSummary = accounts.length == 1
+        ? (accounts.first.secretHint ?? l10n.providersSecretConfigured)
+        : l10n.providersKeyCount(accounts.length);
+    final title = provider.kind == 'cursor'
+        ? l10n.providersCursorName
+        : provider.name;
+    final subscription = provider.kind == 'cursor';
+    final titleColor = provider.enabled ? colors.ink : colors.inkTertiary;
+    final accountLabel =
+        accounts.length == 1 && accounts.first.label.trim().isNotEmpty
+        ? accounts.first.label.trim()
+        : l10n.providersSubscriptionAccount;
+    final middle = subscription
+        ? [
+            if (provider.planName?.trim().isNotEmpty ?? false)
+              provider.planName!.trim(),
+          ]
+        : [credentialSummary];
 
-    final expanded = _expandedProviders.contains(provider.id);
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(tokens.radii.card),
-      side: BorderSide(color: colors.hairline),
-    );
-    final animation = context.reduceMotion
-        ? AnimationStyle.noAnimation
-        : AnimationStyle(
-            duration: context.motion.base,
-            curve: context.motion.standard,
-          );
-
-    return Material(
-      color: colors.surface1,
-      shape: shape,
-      clipBehavior: Clip.antiAlias,
-      child: ExpansionTile(
-        key: ValueKey('provider_details_${provider.id}'),
-        shape: const Border(),
-        collapsedShape: const Border(),
-        expansionAnimationStyle: animation,
-        onExpansionChanged: (value) {
-          setState(() {
-            if (value) {
-              _expandedProviders.add(provider.id);
-            } else {
-              _expandedProviders.remove(provider.id);
-            }
-          });
-        },
-        title: Text(title, style: theme.textTheme.titleMedium),
-        subtitle: Padding(
-          padding: EdgeInsets.only(top: tokens.spacing.s4),
-          child: Wrap(
-            spacing: tokens.spacing.s8,
-            runSpacing: tokens.spacing.s4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                isCursor ? l10n.providersCursorSubtitle : provider.kind,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colors.inkSubtle,
+    return Semantics(
+      button: true,
+      label: '${l10n.providersEdit} · $title',
+      child: Material(
+        color: colors.surface1,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(tokens.radii.card),
+          side: BorderSide(color: colors.hairline),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _openProvider(provider),
+          child: Padding(
+            padding: EdgeInsets.all(tokens.spacing.s12),
+            child: Row(
+              children: [
+                ProviderLogo(kind: provider.kind, name: title),
+                SizedBox(width: tokens.spacing.s12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: titleColor,
+                              ),
+                            ),
+                          ),
+                          if (subscription) ...[
+                            SizedBox(width: tokens.spacing.s8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: colors.surface2,
+                                borderRadius: BorderRadius.circular(
+                                  tokens.radii.pill,
+                                ),
+                              ),
+                              child: Text(
+                                l10n.providersSubscriptionTag,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: colors.inkMuted,
+                                ),
+                              ),
+                            ),
+                          ],
+                          if (middle.isNotEmpty) ...[
+                            SizedBox(width: tokens.spacing.s8),
+                            Flexible(
+                              child: Text(
+                                middle.first,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.end,
+                                style: context.monoText(color: colors.inkMuted),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      SizedBox(height: tokens.spacing.s4),
+                      Text(
+                        subscription
+                            ? l10n.providersSubscriptionSummary(
+                                accountLabel,
+                                enabledModelCount,
+                              )
+                            : l10n.providersEnabledModelCount(
+                                enabledModelCount,
+                              ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.inkSubtle,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              Text(
-                l10n.providersConnected,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: colors.success,
+                Semantics(
+                  label: l10n.providersEnable,
+                  child: SizedBox(
+                    width: tokens.spacing.touchTarget,
+                    height: tokens.spacing.touchTarget,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Switch(
+                        key: ValueKey('provider_enabled_${provider.id}'),
+                        value: provider.enabled,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        onChanged: _updatingProviders.contains(provider.id)
+                            ? null
+                            : (value) => _setProviderEnabled(provider, value),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ],
+                SizedBox(width: tokens.spacing.s8),
+                Icon(
+                  LucideIcons.chevronRight,
+                  color: colors.inkMuted,
+                  size: 20,
+                ),
+              ],
+            ),
           ),
         ),
-        trailing: Icon(
-          expanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
-          color: colors.inkMuted,
-        ),
-        tilePadding: EdgeInsets.symmetric(
-          horizontal: tokens.spacing.s16,
-          vertical: tokens.spacing.s4,
-        ),
-        expandedCrossAxisAlignment: CrossAxisAlignment.start,
-        childrenPadding: EdgeInsets.fromLTRB(
-          tokens.spacing.s16,
-          tokens.spacing.s8,
-          tokens.spacing.s16,
-          tokens.spacing.s16,
-        ),
-        children: [
-          Wrap(
-            spacing: tokens.spacing.s8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              OutlinedButton.icon(
-                onPressed: busy ? null : () => _fetchModels(provider.id),
-                icon: fetching
-                    ? const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(LucideIcons.refreshCw, size: 16),
-                label: Text(
-                  fetching
-                      ? l10n.providersFetchingModels
-                      : models.isEmpty
-                      ? l10n.providersFetchModels
-                      : l10n.providersRefreshModels,
-                ),
-              ),
-              Text(
-                l10n.providersModelsTitle(groups.length),
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: colors.inkSubtle,
-                  fontFamily: 'JetBrainsMono',
-                ),
-              ),
-            ],
-          ),
-          if (modelError != null) ...[
-            SizedBox(height: tokens.spacing.s8),
-            Text(
-              modelError,
-              style: theme.textTheme.bodySmall?.copyWith(color: colors.error),
-            ),
-          ],
-          if (groups.isEmpty) ...[
-            SizedBox(height: tokens.spacing.s8),
-            Text(
-              l10n.providersModelsEmpty,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colors.inkSubtle,
-              ),
-            ),
-          ] else ...[
-            SizedBox(height: tokens.spacing.s12),
-            Text(
-              l10n.providersModelAvailabilityHint,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colors.inkSubtle,
-              ),
-            ),
-            Material(
-              type: MaterialType.transparency,
-              child: Column(
-                children: [
-                  for (final group in groups)
-                    _buildModelToggle(context, group, busy: busy),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildModelToggle(
-    BuildContext context,
-    ModelGroup group, {
-    required bool busy,
-  }) {
-    final theme = Theme.of(context);
-    final tokens = context.tokens;
-    final colors = tokens.colors;
-    final count = group.variants
-        .where((variant) => variant.model.enabled)
-        .length;
-    final bool? enabled = count == 0
-        ? false
-        : count == group.variants.length
-        ? true
-        : null;
-
-    return CheckboxListTile(
-      key: ValueKey('model_enabled_${group.providerId}_${group.baseId}'),
-      value: enabled,
-      tristate: true,
-      onChanged: busy ? null : (_) => _setModelEnabled(group, enabled != true),
-      contentPadding: EdgeInsets.symmetric(horizontal: tokens.spacing.s8),
-      side: BorderSide(color: colors.borderControl),
-      title: Text(
-        group.displayLabel,
-        style: theme.textTheme.bodySmall?.copyWith(fontFamily: 'JetBrainsMono'),
       ),
     );
   }

@@ -132,10 +132,110 @@ class AppLocalizationsZh extends AppLocalizations {
   String get providersEmptyTitle => '尚未接入供应商';
 
   @override
-  String get providersEmptyMessage => '点击右上角的 + 添加供应商。';
+  String get providersEmptyMessage => '点击右上角的「添加供应商」。';
 
   @override
   String get providersAddAction => '添加供应商';
+
+  @override
+  String get providersQuickAddTitle => '添加供应商';
+
+  @override
+  String get providersCustomAddAction => '自定义供应商';
+
+  @override
+  String get providersQuickAddMessage => '选择要连接的供应商。';
+
+  @override
+  String get providersCustomTitle => '自定义供应商';
+
+  @override
+  String get providersCustomName => '名称';
+
+  @override
+  String get providersCustomProtocol => '协议';
+
+  @override
+  String get providersProtocolOpenAiChat => 'OpenAI Chat';
+
+  @override
+  String get providersProtocolOpenAiResponses => 'OpenAI Responses';
+
+  @override
+  String get providersProtocolAnthropic => 'Anthropic Messages';
+
+  @override
+  String get providersProtocolGemini => 'Gemini';
+
+  @override
+  String get providersCustomBaseUrl => 'Base URL';
+
+  @override
+  String get providersCustomApiKey => 'API 密钥';
+
+  @override
+  String get providersCustomApiKeyHint => '端点不需要密钥时可以留空';
+
+  @override
+  String get providersCustomShowKey => '显示';
+
+  @override
+  String get providersCustomHideKey => '隐藏';
+
+  @override
+  String get providersCustomModels => '模型 ID';
+
+  @override
+  String get providersCustomModelsHint => '多个 ID 用逗号分隔';
+
+  @override
+  String get providersCustomFetchedModels => '可用模型';
+
+  @override
+  String get providersCustomSelectAllModels => '全选';
+
+  @override
+  String get providersCustomClearModels => '清空选择';
+
+  @override
+  String get providersCustomSearchModels => '搜索模型';
+
+  @override
+  String get providersCustomNoMatchingModels => '没有匹配的模型';
+
+  @override
+  String get providersCustomFetch => '获取模型';
+
+  @override
+  String get providersCustomTest => '测试模型';
+
+  @override
+  String get providersCustomSave => '添加';
+
+  @override
+  String get providersCustomSaveManual => '用这些模型保存';
+
+  @override
+  String get providersCustomFetchFailed => '未能获取模型。供应商已保存，可以重试或保留手动填写的模型 ID。';
+
+  @override
+  String providersCustomTestOk(int duration) {
+    return '模型在 $duration 毫秒内响应。';
+  }
+
+  @override
+  String get providersCleartextTitle => '允许明文 HTTP？';
+
+  @override
+  String get providersCleartextBody => '该地址在本地网络使用 HTTP。包括 API 密钥在内的流量不会加密。';
+
+  @override
+  String get providersCleartextContinue => '允许 HTTP';
+
+  @override
+  String providersCustomProtocolLabel(String protocol) {
+    return '$protocol';
+  }
 
   @override
   String get providersComingSoon => '当前里程碑尚未开放供应商配置';
@@ -308,6 +408,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get errorUpstreamProtocolError => '无法解析上游响应。';
 
   @override
+  String get errorProviderAuthInvalid => 'API 密钥被拒绝。请检查密钥后重试。';
+
+  @override
+  String get errorProviderRateLimited => '供应商限制了这次请求。请稍后再试。';
+
+  @override
   String get errorProviderNotFound => '未找到该供应商。';
 
   @override
@@ -360,6 +466,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get providersConnected => '已连接';
 
   @override
+  String get providersEdit => '编辑供应商';
+
+  @override
+  String providersAccountCount(Object count) {
+    return '$count 个账号';
+  }
+
+  @override
+  String providersKeyCount(Object count) {
+    return '$count 个密钥';
+  }
+
+  @override
+  String get providersSecretConfigured => '已配置密钥';
+
+  @override
   String get providersFetchModels => '获取模型';
 
   @override
@@ -374,6 +496,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String providersEnabledModelCount(Object count) {
+    return '$count 个模型';
+  }
+
+  @override
   String get providersModelsEmpty => '尚未缓存模型';
 
   @override
@@ -383,11 +510,93 @@ class AppLocalizationsZh extends AppLocalizations {
   String get providersRetry => '重试';
 
   @override
+  String get providersSubscriptionTag => '订阅';
+
+  @override
+  String get providersSubscriptionAccount => '订阅账号';
+
+  @override
+  String providersSubscriptionSummary(String account, int count) {
+    return '$account·$count 个模型';
+  }
+
+  @override
+  String get providersEnable => '启用供应商';
+
+  @override
+  String get providersEnableModel => '启用模型';
+
+  @override
   String get providersCursorAccountLabel => 'Cursor 订阅';
 
   @override
   String get providersModelAvailabilityHint =>
-      '勾选的模型可在对话中使用。修改会应用到该模型在当前列表中的所有变体。';
+      '已启用的模型可在对话中使用。修改会应用到该模型在当前列表中的所有变体。';
+
+  @override
+  String get providersAccountsTitle => '账号';
+
+  @override
+  String get providersAddAccount => '添加账号';
+
+  @override
+  String get providersAddAccountLabel => '账号名称';
+
+  @override
+  String get providersAddAccountKey => 'API Key';
+
+  @override
+  String get providersAddAccountConfirm => '添加';
+
+  @override
+  String get providersAddAccountMissing => '请输入账号名称和 API Key。';
+
+  @override
+  String get providersDeleteAccountTitle => '删除账号';
+
+  @override
+  String providersDeleteAccountBody(String label) {
+    return '确定删除账号「$label」吗？该账号保存的密钥也会一并移除。';
+  }
+
+  @override
+  String get providersDelete => '删除';
+
+  @override
+  String get providersConfigTitle => '供应商配置';
+
+  @override
+  String get providersSaved => '已保存';
+
+  @override
+  String get providersPlanUsageTitle => '套餐用量';
+
+  @override
+  String get providersPlanUsageUnavailable => '暂时无法读取套餐用量';
+
+  @override
+  String providersPlanUsagePercent(int percent) {
+    return '已用 $percent%';
+  }
+
+  @override
+  String providersPlanUsageAmounts(
+    String spent,
+    String limit,
+    String remaining,
+  ) {
+    return '已用 $spent · 上限 $limit · 余额 $remaining';
+  }
+
+  @override
+  String providersPlanUsageResets(String date) {
+    return '$date 重置';
+  }
+
+  @override
+  String providersModelPriceTag(String multiplier) {
+    return '${multiplier}x';
+  }
 
   @override
   String get chatSelectDefaultModel => '选择默认模型';

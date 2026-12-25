@@ -2,7 +2,7 @@
 
 **English** | [简体中文](./README.zh-CN.md)
 
-[![Status](https://img.shields.io/badge/status-design%20(M0)-blue)](#current-status)
+[![Status](https://img.shields.io/badge/status-M2%20in%20progress-blue)](#current-status)
 [![Platforms](https://img.shields.io/badge/platform-iOS%20%7C%20Android-black)](#tech-stack)
 [![Core](https://img.shields.io/badge/core-Rust-orange)](#tech-stack)
 [![UI](https://img.shields.io/badge/UI-Flutter-02569B)](#tech-stack)
@@ -13,7 +13,10 @@
 PolyRoute unifies every model source a user pays for — API keys, coding plans, subscription accounts, and remote magpie gateways — into a single routable, failover-capable, quota-aware model pool, and provides an on-device agent chat experience with MCP tool calling on phones and tablets.
 
 > [!NOTE]
-> **Current status: Design stage (M0).** This repository currently contains design documentation and repository configuration only; there is no source code or build setup yet. This README is the product and architecture baseline. Engineering rules live in [AGENTS.md](./AGENTS.md).
+> **Current status: M2 — Provider & Chat MVP in progress.** M0 design and the M1 skeleton are done.
+> The landed slice is an encrypted vault, SQLite, experimental Cursor sign-in, model catalog, and Cursor streaming chat.
+> API-key providers, multi-provider adapters, and the usage ledger are not done.
+> This README is the product and architecture baseline. Engineering rules live in [AGENTS.md](./AGENTS.md).
 
 ## Table of Contents
 
@@ -46,10 +49,10 @@ PolyRoute unifies every model source a user pays for — API keys, coding plans,
 
 ## Current Status
 
-- **Milestone:** M1 — Skeleton; M2 — Provider & Chat MVP in progress
+- **Milestone:** M2 — Provider & Chat MVP in progress. M0 and M1 are done.
 - **Repository contents:** `README.md`, `README.zh-CN.md`, `AGENTS.md`, `DESIGN.md`, `docs/` (design, specs, ADRs), Rust workspace (`rust/`), Flutter app (`app/`, with the 5-tab themed navigation shell, startup handshake and blocking error screen, diagnostics echo, and About/open-source licenses page), FRB bridge + dev CLI, CI workflow (`.github/workflows/`), Husky/commitlint (`package.json`, `.husky/`), tooling scripts (`tools/`)
-- **Landed M2 slice:** SQLite schema v4 + AES-256-GCM encrypted vault, Core init with data dir/master key from platform secure storage, experimental Cursor subscription sign-in (system-browser PKCE + polling), encrypted token storage, remote model catalog fetch/cache, and streaming Cursor chat with persisted conversations/messages. Remaining M2 items (API-key providers, full multi-provider chat, usage ledger) are still pending; see [docs/compat/cursor.md](./docs/compat/cursor.md).
-- Add providers from the top-right `+` and expand an existing provider to enable or disable models by short name. Choose the default model from the enabled list in Chat, where labels include the provider name. See the [model selection rules](./docs/design/screens-and-flows.md#37-对话与流式回复).
+- **Landed M2 slice:** SQLite schema v7 + AES-256-GCM encrypted vault, Core init with data dir/master key from platform secure storage, experimental Cursor subscription sign-in (system-browser PKCE + polling), encrypted token storage, remote model catalog fetch/cache, model enable/disable, default model selection, custom API-key providers (OpenAI Chat, OpenAI Responses, Anthropic Messages, Gemini) with save-then-fetch models and manual model IDs on fetch failure, and streaming chat for Cursor and custom providers with persisted conversations/messages and per-turn model, duration, and upstream token counts. Remaining M2 items are listed under [Roadmap](#roadmap). Cursor limits are recorded in [docs/compat/cursor.md](./docs/compat/cursor.md).
+- Add providers from **+ Add provider** at the top-right of the main content. That opens Add provider, which lists Cursor with its logo and name and offers **+ Custom provider** at the top-right for an API-key provider (name, protocol, Base URL, masked key, model IDs). Keys go only into the vault. Public endpoints must use HTTPS; HTTP is allowed only for an explicitly confirmed local/LAN address. Each provider card has an enable switch, then a chevron, on the right. Each provider card uses two text lines. A subscription provider shows a Subscription tag after its name and the plan name at the end of the first line; the second line is the account email or username and the model count. API-key providers show the masked key at the end of the first line. Tap a provider card to open its detail page, where you can add or remove accounts (at least one account remains), see each subscription account's usage and remaining balance inside that account row, and enable or disable model groups with a Switch. Different context windows appear as separate model rows named like `Grok 4.7 @ 256k`, and a multiplier tag follows the name when the catalog provides it. Choose the default model from the enabled list in Chat, where labels include the provider name. See the [model selection rules](./docs/design/screens-and-flows.md#37-对话与流式回复).
 - **Next milestone:** Complete M2 Provider & Chat MVP
 
 ## Overview
@@ -485,8 +488,8 @@ See [AGENTS.md](./AGENTS.md) for the full engineering workflow, architecture bou
 | Milestone | Scope | Acceptance |
 | --- | --- | --- |
 | **M0 Design** (done) | `README.md`, `README.zh-CN.md`, `AGENTS.md`, commit rules, design specs, ADRs | Architecture and boundaries agreed |
-| **M1 Skeleton** (current) | Rust workspace + Flutter app + FRB bridge + CLI harness + CI | Both platforms build; `cargo test` / `flutter test` pass; minimal streaming echo channel works |
-| **M2 Provider & Chat MVP** | Encrypted vault, SQLite, API-key presets/custom providers, models.dev catalog, OpenAI Chat + Anthropic + Gemini adapters, streaming chat UI, session persistence, usage ledger | Add provider → fetch models → pick model → streaming chat → history survives restart |
+| **M1 Skeleton** (done) | Rust workspace + Flutter app + FRB bridge + CLI harness + CI | Both platforms build; `cargo test` / `flutter test` pass; minimal streaming echo channel works |
+| **M2 Provider & Chat MVP** (current) | Encrypted vault, SQLite, API-key presets/custom providers, models.dev catalog, OpenAI Chat + Anthropic + Gemini adapters, streaming chat UI, session persistence, usage ledger. Landed: vault, SQLite, Cursor chat slice, custom API-key providers with four protocol adapters. Not done: presets, models.dev, multi-turn Cursor context, stream cancel, reasoning display, and the usage ledger. | Add provider → fetch models → pick model → streaming chat → history survives restart |
 | **M3 On-Device Agent + MCP** | Agent loop, tool approval, MCP Streamable HTTP/OAuth, built-in web_search/web_fetch/file_read/share, context compaction, cancellation/recovery | Model can complete a multi-step task via MCP tools; approval/cancel/error paths tested; folded history can be expanded and the source text remains |
 | **M4 Routing & Account Pools** | Routing groups (order/rotate/usage/smart), multiple keys/accounts, failover, affinity, quota display, subscription adapters (ChatGPT/Copilot experimental), remote magpie provider | Auto-switch on quota exhaustion; routing trace visible; remote magpie models usable in chat |
 | **M5 Sync & Enhancements** | Encrypted backup/restore, WebDAV/S3/GitHub sync, magpie backup import, pace/weight/fast modes, masking rules, remote magpie quotas/usage/MCP Hub/read-only admin | Backup restores across devices; compatibility tests pass; streaming masking restoration works |

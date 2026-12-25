@@ -11,6 +11,7 @@ crate-type = ["cdylib", "staticlib", "lib"]
 flutter_rust_bridge.workspace = true
 polyroute-core.workspace = true
 polyroute-provider = { path = "../provider" }
+polyroute-protocol = { path = "../protocol" }
 polyroute-storage = { path = "../storage" }
 sha2 = "0.10"
 zeroize = "1"

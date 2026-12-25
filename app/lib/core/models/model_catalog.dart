@@ -36,11 +36,27 @@ class ModelGroup {
   final String displayName;
   final List<ModelVariant> variants;
 
-  String get key => '$providerId::$baseId';
+  int? get contextTokenLimit {
+    for (final variant in variants) {
+      final limit = variant.model.contextTokenLimit;
+      if (limit != null) return limit;
+    }
+    return null;
+  }
+
+  String get key => '$providerId::$baseId::${contextTokenLimit ?? ''}';
+
+  String get switchKey {
+    final limit = contextTokenLimit;
+    return limit == null ? baseId : '$baseId@$limit';
+  }
 
   String get displayLabel {
     final name = displayName.isEmpty ? baseId : displayName;
-    return name.split('·').first.trim();
+    final base = name.split('·').first.trim();
+    final limit = contextTokenLimit;
+    if (limit == null) return base;
+    return '$base @ ${formatContextWindow(limit)}';
   }
 
   List<ThinkingEffort> get availableEfforts {
@@ -76,7 +92,9 @@ class ModelGroup {
       variants.any((variant) => variant.effort == effort);
 
   bool containsModel(ModelView model) =>
-      providerId == model.providerId && baseId == modelBaseId(model.modelId);
+      providerId == model.providerId &&
+      baseId == modelBaseId(model.modelId) &&
+      contextTokenLimit == model.contextTokenLimit;
 
   ModelVariant? variantFor(ThinkingEffort effort) {
     final candidates = variants
@@ -125,8 +143,22 @@ class ParsedModelId {
 
 String modelBaseId(String modelId) => parseModelId(modelId).baseId;
 
+String formatContextWindow(int tokens) {
+  if (tokens >= 1000000) {
+    final millions = (tokens / 1000000 * 10).round() / 10;
+    return millions == millions.roundToDouble()
+        ? '${millions.round()}m'
+        : '${millions.toStringAsFixed(1)}m';
+  }
+  if (tokens >= 1000) return '${(tokens / 1000).round()}k';
+  return '$tokens';
+}
+
 ParsedModelId parseModelId(String modelId) {
-  final tokens = modelId.split('-').where((part) => part.isNotEmpty).toList();
+  final coreId = modelId.endsWith('@max')
+      ? modelId.substring(0, modelId.length - 4)
+      : modelId;
+  final tokens = coreId.split('-').where((part) => part.isNotEmpty).toList();
   var fast = false;
   var thinking = false;
   final removed = <String>[];
@@ -166,7 +198,7 @@ ParsedModelId parseModelId(String modelId) {
       break;
     }
   }
-  final baseId = tokens.isEmpty ? modelId : tokens.join('-');
+  final baseId = tokens.isEmpty ? coreId : tokens.join('-');
   return ParsedModelId(
     baseId: baseId,
     effort: effort,
@@ -188,7 +220,10 @@ List<ModelGroup> groupModels(List<ModelView> models) {
       fast: parsed.fast,
     );
     groups
-        .putIfAbsent('${model.providerId}::${parsed.baseId}', () => [])
+        .putIfAbsent(
+          '${model.providerId}::${parsed.baseId}::${model.contextTokenLimit ?? ''}',
+          () => [],
+        )
         .add(variant);
   }
   return [

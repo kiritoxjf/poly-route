@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 ///
 /// Must be compatible with the Rust Core `CONTRACT_VERSION`: equal major and
 /// client minor not newer than Core minor.
-const String kCoreContractVersion = '1.3.0';
+const String kCoreContractVersion = '1.9.0';
 
 /// App version shown in About and sent during Core initialization.
 const String kAppVersion = '0.1.0';
@@ -88,9 +88,13 @@ class ProviderView {
     required this.id,
     required this.kind,
     required this.name,
+    this.protocol,
+    this.baseUrl,
     required this.hasAccount,
     required this.accountStatus,
     required this.modelCount,
+    this.enabled = true,
+    this.planName,
     required this.createdAtMs,
     required this.updatedAtMs,
   });
@@ -98,11 +102,38 @@ class ProviderView {
   final String id;
   final String kind;
   final String name;
+  final String? protocol;
+  final String? baseUrl;
   final bool hasAccount;
   final String? accountStatus;
   final int modelCount;
+  final bool enabled;
+  final String? planName;
   final int createdAtMs;
   final int updatedAtMs;
+}
+
+/// Current subscription-period usage. Money fields are USD cents.
+/// Missing values stay null instead of being shown as zero.
+@immutable
+class PlanUsageView {
+  const PlanUsageView({
+    this.spendCents,
+    this.limitCents,
+    this.remainingCents,
+    this.totalPercent,
+    this.autoPercent,
+    this.apiPercent,
+    this.cycleEndMs,
+  });
+
+  final int? spendCents;
+  final int? limitCents;
+  final int? remainingCents;
+  final double? totalPercent;
+  final double? autoPercent;
+  final double? apiPercent;
+  final int? cycleEndMs;
 }
 
 @immutable
@@ -113,6 +144,7 @@ class AccountView {
     required this.label,
     required this.status,
     required this.hasSecret,
+    this.secretHint,
     required this.createdAtMs,
     required this.updatedAtMs,
   });
@@ -122,6 +154,7 @@ class AccountView {
   final String label;
   final String status;
   final bool hasSecret;
+  final String? secretHint;
   final int createdAtMs;
   final int updatedAtMs;
 }
@@ -136,6 +169,9 @@ class ModelView {
     required this.supportsImages,
     required this.updatedAtMs,
     this.enabled = true,
+    this.contextTokenLimit,
+    this.contextTokenLimitMax,
+    this.priceMilli,
   });
 
   final String providerId;
@@ -145,6 +181,9 @@ class ModelView {
   final bool supportsImages;
   final int updatedAtMs;
   final bool enabled;
+  final int? contextTokenLimit;
+  final int? contextTokenLimitMax;
+  final int? priceMilli;
 }
 
 /// Persisted conversation summary.
@@ -413,8 +452,73 @@ abstract interface class CoreBridge {
   /// Lists providers with account and model summaries.
   Future<List<ProviderView>> providerList();
 
+  /// Enables or disables a provider.
+  Future<ProviderView> providerSetEnabled({
+    required String providerId,
+    required bool enabled,
+  });
+
+  /// Refreshes a subscription plan label when the upstream call succeeds.
+  Future<ProviderView> providerRefreshPlan({required String providerId});
+
+  /// Reads current subscription usage for one account. Returns null when unavailable.
+  Future<PlanUsageView?> accountPlanUsage({required String accountId});
+
+  /// Creates a custom API-key provider. The key is write-only.
+  Future<ProviderView> providerCreate({
+    required String name,
+    required String protocol,
+    required String baseUrl,
+    required String apiKey,
+    required bool allowInsecureHttp,
+    required List<String> modelIds,
+  });
+
+  /// Updates a custom provider. The API key is optional and write-only.
+  Future<ProviderView> providerUpdate({
+    required String providerId,
+    required String name,
+    required String protocol,
+    required String baseUrl,
+    required String apiKey,
+    required bool allowInsecureHttp,
+  });
+
+  /// Lists models from an endpoint before the provider is saved.
+  Future<List<ModelView>> providerProbeModels({
+    required String protocol,
+    required String baseUrl,
+    required String apiKey,
+    required bool allowInsecureHttp,
+  });
+
+  /// Sends one short request for a model id.
+  Future<int> providerTestModel({
+    required String protocol,
+    required String baseUrl,
+    required String apiKey,
+    required bool allowInsecureHttp,
+    required String modelId,
+  });
+
+  /// Adds model ids entered by hand.
+  Future<List<ModelView>> providerAddModels({
+    required String providerId,
+    required List<String> modelIds,
+  });
+
   /// Lists accounts, optionally filtered by provider.
   Future<List<AccountView>> accountList({String? providerId});
+
+  /// Adds an API key account to a custom provider. The key is write-only.
+  Future<AccountView> accountCreate({
+    required String providerId,
+    required String label,
+    required String apiKey,
+  });
+
+  /// Deletes an account and its stored secret, keeping at least one account.
+  Future<bool> accountDelete({required String accountId});
 
   /// Fetches and persists the provider's remote model catalog.
   Future<List<ModelView>> providerFetchModels({required String providerId});

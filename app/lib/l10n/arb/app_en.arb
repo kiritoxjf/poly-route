@@ -157,13 +157,147 @@
   "@providersEmptyTitle": {
     "description": "Empty state title on the Providers page."
   },
-  "providersEmptyMessage": "Use + in the top-right corner to add a provider.",
+  "providersEmptyMessage": "Use Add provider in the top-right corner to connect one.",
   "@providersEmptyMessage": {
     "description": "Empty state body explaining how to connect a provider."
   },
   "providersAddAction": "Add provider",
   "@providersAddAction": {
-    "description": "Button that adds a provider."
+    "description": "Button that opens the quick-add provider page."
+  },
+  "providersQuickAddTitle": "Add provider",
+  "@providersQuickAddTitle": {
+    "description": "Title of the add-provider page."
+  },
+  "providersCustomAddAction": "Custom provider",
+  "@providersCustomAddAction": {
+    "description": "Button that starts adding a custom provider."
+  },
+  "providersQuickAddMessage": "Choose a provider to connect.",
+  "@providersQuickAddMessage": {
+    "description": "Intro text on the quick-add provider page."
+  },
+  "providersCustomTitle": "Custom provider",
+  "@providersCustomTitle": {
+    "description": "Title of the custom provider form."
+  },
+  "providersCustomName": "Name",
+  "@providersCustomName": {
+    "description": "Custom provider name field."
+  },
+  "providersCustomProtocol": "Protocol",
+  "@providersCustomProtocol": {
+    "description": "Custom provider protocol field."
+  },
+  "providersProtocolOpenAiChat": "OpenAI Chat",
+  "@providersProtocolOpenAiChat": {
+    "description": "OpenAI Chat Completions protocol."
+  },
+  "providersProtocolOpenAiResponses": "OpenAI Responses",
+  "@providersProtocolOpenAiResponses": {
+    "description": "OpenAI Responses protocol."
+  },
+  "providersProtocolAnthropic": "Anthropic Messages",
+  "@providersProtocolAnthropic": {
+    "description": "Anthropic Messages protocol."
+  },
+  "providersProtocolGemini": "Gemini",
+  "@providersProtocolGemini": {
+    "description": "Gemini protocol."
+  },
+  "providersCustomBaseUrl": "Base URL",
+  "@providersCustomBaseUrl": {
+    "description": "Custom provider base URL field."
+  },
+  "providersCustomApiKey": "API key",
+  "@providersCustomApiKey": {
+    "description": "Custom provider API key field."
+  },
+  "providersCustomApiKeyHint": "Leave empty if the endpoint does not need a key",
+  "@providersCustomApiKeyHint": {
+    "description": "Hint that a local endpoint may omit the API key."
+  },
+  "providersCustomShowKey": "Show",
+  "@providersCustomShowKey": {
+    "description": "Reveals the API key field."
+  },
+  "providersCustomHideKey": "Hide",
+  "@providersCustomHideKey": {
+    "description": "Masks the API key field."
+  },
+  "providersCustomModels": "Model IDs",
+  "@providersCustomModels": {
+    "description": "Comma-separated model ids."
+  },
+  "providersCustomModelsHint": "Separate ids with commas",
+  "@providersCustomModelsHint": {
+    "description": "Hint for manual model ids."
+  },
+  "providersCustomFetchedModels": "Available models",
+  "@providersCustomFetchedModels": {
+    "description": "Heading for the models returned by the provider."
+  },
+  "providersCustomSelectAllModels": "Select all",
+  "@providersCustomSelectAllModels": {
+    "description": "Selects every fetched model."
+  },
+  "providersCustomClearModels": "Clear",
+  "@providersCustomClearModels": {
+    "description": "Clears the fetched model selection."
+  },
+  "providersCustomSearchModels": "Search models",
+  "@providersCustomSearchModels": {
+    "description": "Filters the fetched model list."
+  },
+  "providersCustomNoMatchingModels": "No matching models",
+  "@providersCustomNoMatchingModels": {
+    "description": "Shown when model search has no results."
+  },
+  "providersCustomFetch": "Fetch models",
+  "@providersCustomFetch": {
+    "description": "Fetches the model list from the endpoint."
+  },
+  "providersCustomTest": "Test model",
+  "@providersCustomTest": {
+    "description": "Sends one short request for the first model id."
+  },
+  "providersCustomSave": "Add",
+  "@providersCustomSave": {
+    "description": "Saves the custom provider."
+  },
+  "providersCustomSaveManual": "Save with these models",
+  "@providersCustomSaveManual": {
+    "description": "Finishes saving using the model ids entered by hand."
+  },
+  "providersCustomFetchFailed": "Could not fetch models. The provider is saved; you can retry or keep the model IDs you entered.",
+  "@providersCustomFetchFailed": {
+    "description": "Shown when model fetch fails after save."
+  },
+  "providersCustomTestOk": "The model responded in {duration} ms.",
+  "@providersCustomTestOk": {
+    "description": "Successful model probe.",
+    "placeholders": {
+      "duration": { "type": "int" }
+    }
+  },
+  "providersCleartextTitle": "Allow cleartext HTTP?",
+  "@providersCleartextTitle": {
+    "description": "Title of the cleartext confirmation."
+  },
+  "providersCleartextBody": "This address uses HTTP on a local network. Traffic, including the API key, is not encrypted.",
+  "@providersCleartextBody": {
+    "description": "Body of the cleartext confirmation."
+  },
+  "providersCleartextContinue": "Allow HTTP",
+  "@providersCleartextContinue": {
+    "description": "Confirms cleartext HTTP for this provider."
+  },
+  "providersCustomProtocolLabel": "{protocol}",
+  "@providersCustomProtocolLabel": {
+    "description": "Protocol shown on a custom provider card.",
+    "placeholders": {
+      "protocol": { "type": "String" }
+    }
   },
   "providersComingSoon": "Provider setup is not available in this milestone",
   "@providersComingSoon": {
@@ -362,6 +496,14 @@
   "@errorUpstreamProtocolError": {
     "description": "The upstream response could not be understood."
   },
+  "errorProviderAuthInvalid": "The API key was rejected. Check the key and try again.",
+  "@errorProviderAuthInvalid": {
+    "description": "The API key was rejected."
+  },
+  "errorProviderRateLimited": "The provider rate-limited this request. Wait and try again.",
+  "@errorProviderRateLimited": {
+    "description": "The provider rate-limited the request."
+  },
   "errorProviderNotFound": "The provider was not found.",
   "@errorProviderNotFound": {
     "description": "The provider was not found."
@@ -430,6 +572,22 @@
   "@providersConnected": {
     "description": "Connected"
   },
+  "providersEdit": "Edit provider",
+  "@providersEdit": {
+    "description": "Accessible label for opening a provider editor."
+  },
+  "providersAccountCount": "{count} accounts",
+  "@providersAccountCount": {
+    "description": "Account count shown for a provider."
+  },
+  "providersKeyCount": "{count} keys",
+  "@providersKeyCount": {
+    "description": "Key count shown for a provider."
+  },
+  "providersSecretConfigured": "Key configured",
+  "@providersSecretConfigured": {
+    "description": "Fallback when a key exists but has no display hint."
+  },
   "providersFetchModels": "Fetch models",
   "@providersFetchModels": {
     "description": "Fetch models"
@@ -446,6 +604,10 @@
   "@providersModelsTitle": {
     "description": "Models ({count})"
   },
+  "providersEnabledModelCount": "{count} models",
+  "@providersEnabledModelCount": {
+    "description": "Enabled model count shown in a provider summary row."
+  },
   "providersModelsEmpty": "No models cached yet",
   "@providersModelsEmpty": {
     "description": "No models cached yet"
@@ -458,13 +620,123 @@
   "@providersRetry": {
     "description": "Retry"
   },
+  "providersSubscriptionTag": "Subscription",
+  "@providersSubscriptionTag": {
+    "description": "Tag shown after a subscription provider name."
+  },
+  "providersSubscriptionAccount": "Subscription account",
+  "@providersSubscriptionAccount": {
+    "description": "Fallback when a subscription provider has no plan name."
+  },
+  "providersSubscriptionSummary": "{account}·{count} models",
+  "@providersSubscriptionSummary": {
+    "description": "Subscription account or plan, then the enabled model count.",
+    "placeholders": {
+      "account": {"type": "String"},
+      "count": {"type": "int"}
+    }
+  },
+  "providersEnable": "Enable provider",
+  "@providersEnable": {
+    "description": "Accessible label for the provider enable switch."
+  },
+  "providersEnableModel": "Enable model",
+  "@providersEnableModel": {
+    "description": "Accessible label for the model enable switch."
+  },
   "providersCursorAccountLabel": "Cursor subscription",
   "@providersCursorAccountLabel": {
     "description": "Cursor subscription"
   },
-  "providersModelAvailabilityHint": "Checked models are available in Chat. Changes apply to all listed variants of a model.",
+  "providersModelAvailabilityHint": "Enabled models are available in Chat. Changes apply to all listed variants of a model.",
   "@providersModelAvailabilityHint": {
-    "description": "Explains the catalog availability checkboxes on the Providers page."
+    "description": "Explains the catalog availability switches on the provider detail page."
+  },
+  "providersAccountsTitle": "Accounts",
+  "@providersAccountsTitle": {
+    "description": "Section title for accounts on the provider edit page."
+  },
+  "providersAddAccount": "Add account",
+  "@providersAddAccount": {
+    "description": "Button that adds another account to the provider."
+  },
+  "providersAddAccountLabel": "Account name",
+  "@providersAddAccountLabel": {
+    "description": "Label field for a new API-key account."
+  },
+  "providersAddAccountKey": "API Key",
+  "@providersAddAccountKey": {
+    "description": "Write-only API key field for a new account."
+  },
+  "providersAddAccountConfirm": "Add",
+  "@providersAddAccountConfirm": {
+    "description": "Confirms adding a new account."
+  },
+  "providersAddAccountMissing": "Enter an account name and API key.",
+  "@providersAddAccountMissing": {
+    "description": "Validation message when account name or key is missing."
+  },
+  "providersDeleteAccountTitle": "Delete account",
+  "@providersDeleteAccountTitle": {
+    "description": "Title of the account deletion confirmation dialog."
+  },
+  "providersDeleteAccountBody": "Delete account \"{label}\"? Its saved key will also be removed.",
+  "@providersDeleteAccountBody": {
+    "description": "Body of the account deletion confirmation dialog.",
+    "placeholders": {
+      "label": {"type": "String"}
+    }
+  },
+  "providersDelete": "Delete",
+  "@providersDelete": {
+    "description": "Destructive confirmation button for deleting an account."
+  },
+  "providersConfigTitle": "Provider configuration",
+  "@providersConfigTitle": {
+    "description": "Section title for editing a custom provider's connection settings."
+  },
+  "providersSaved": "Saved",
+  "@providersSaved": {
+    "description": "Confirmation shown after provider configuration is saved."
+  },
+  "providersPlanUsageTitle": "Plan usage",
+  "@providersPlanUsageTitle": {
+    "description": "Section title for subscription plan balance and usage."
+  },
+  "providersPlanUsageUnavailable": "Plan usage is unavailable right now",
+  "@providersPlanUsageUnavailable": {
+    "description": "Shown when the subscription usage request fails."
+  },
+  "providersPlanUsagePercent": "{percent}% used",
+  "@providersPlanUsagePercent": {
+    "description": "Percent of the subscription plan already used.",
+    "placeholders": {
+      "percent": { "type": "int" }
+    }
+  },
+  "providersPlanUsageAmounts": "Used {spent} · Limit {limit} · Left {remaining}",
+  "@providersPlanUsageAmounts": {
+    "description": "Spend, plan limit, and remaining balance for the current billing period.",
+    "placeholders": {
+      "spent": { "type": "String" },
+      "limit": { "type": "String" },
+      "remaining": { "type": "String" }
+    }
+  },
+  "providersPlanUsageResets": "Resets {date}",
+  "@providersPlanUsageResets": {
+    "description": "Billing-period end date for plan usage.",
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+
+  "providersModelPriceTag": "{multiplier}x",
+  "@providersModelPriceTag": {
+    "description": "Account-relative price multiplier tag on a model row.",
+    "placeholders": {
+      "multiplier": { "type": "String" }
+    }
   },
   "chatSelectDefaultModel": "Select default model",
   "@chatSelectDefaultModel": {

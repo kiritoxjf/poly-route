@@ -8,6 +8,9 @@
 #![forbid(unsafe_code)]
 #![allow(clippy::result_large_err)]
 
+mod custom;
+pub use custom::CustomClient;
+
 use std::time::Duration;
 
 use base64::Engine;
@@ -104,6 +107,12 @@ pub struct CursorModel {
     pub display_name: String,
     pub supports_thinking: bool,
     pub supports_images: bool,
+    /// Context window in tokens. Absent when the catalog omits it.
+    pub context_token_limit: Option<u32>,
+    /// Max-mode context window in tokens, when it differs from the base window.
+    pub context_token_limit_max: Option<u32>,
+    /// Account-relative price multiplier in thousandths. `1000` means `1x`.
+    pub price_milli: Option<u32>,
 }
 
 struct UsableModel {
@@ -127,13 +136,41 @@ struct PickerModel {
     display_name: String,
     supports_thinking: bool,
     supports_images: bool,
+    context_token_limit: Option<u32>,
+    context_token_limit_max: Option<u32>,
+    price_milli: Option<u32>,
     legacy_slugs: Vec<String>,
     variants: Vec<PickerVariant>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct PickerVariant {
     legacy_slug: Option<String>,
+    context_tokens: Option<u32>,
+    is_max_mode: bool,
+}
+
+fn context_tokens_from_str(value: &str) -> Option<u32> {
+    let text = value.trim().to_ascii_lowercase();
+    if text.is_empty() {
+        return None;
+    }
+    let (number, scale) = if let Some(number) = text.strip_suffix('k') {
+        (number, 1_000.0)
+    } else if let Some(number) = text.strip_suffix('m') {
+        (number, 1_000_000.0)
+    } else {
+        (text.as_str(), 1.0)
+    };
+    let parsed: f64 = number.trim().parse().ok()?;
+    if !parsed.is_finite() || parsed <= 0.0 {
+        return None;
+    }
+    let tokens = (parsed * scale).round();
+    if tokens <= 0.0 || tokens > f64::from(u32::MAX) {
+        return None;
+    }
+    Some(tokens as u32)
 }
 
 /// Blocking HTTP client for Cursor's public API surface.
@@ -231,39 +268,7 @@ impl CursorClient {
             })
             .filter(|value| !value.is_empty())
             .collect();
-        let mut models = Vec::new();
-        for model in picker {
-            let mut variant_ids: Vec<String> = model
-                .variants
-                .iter()
-                .filter_map(|variant| variant.legacy_slug.clone())
-                .collect();
-            if variant_ids.is_empty() {
-                variant_ids = model.legacy_slugs.clone();
-            }
-            if variant_ids.is_empty() {
-                variant_ids.push(model.name.clone());
-            }
-            let matched: Vec<String> = variant_ids
-                .iter()
-                .filter(|id| usable_ids.contains(id.as_str()))
-                .cloned()
-                .collect();
-            let selected = if matched.is_empty() {
-                variant_ids
-            } else {
-                matched
-            };
-            for id in selected {
-                push_model(
-                    &mut models,
-                    &id,
-                    Some(&model.display_name),
-                    model.supports_thinking,
-                    model.supports_images,
-                );
-            }
-        }
+        let models = select_models(picker, &usable_ids);
         if models.is_empty() {
             return Err(protocol_error());
         }
@@ -341,6 +346,246 @@ impl CursorClient {
             _ => Err(CoreError::from_code(codes::UPSTREAM_PROTOCOL_ERROR)),
         }
     }
+
+    /// Reads the subscription plan label. Failures return `None` and never
+    /// include the token or the upstream body.
+    pub fn fetch_plan_name(&self, access_token: &str) -> Option<String> {
+        if let Some(name) = self.fetch_dashboard_plan(access_token) {
+            return Some(name);
+        }
+        self.fetch_membership_plan(access_token)
+    }
+
+    fn fetch_dashboard_plan(&self, access_token: &str) -> Option<String> {
+        let url = format!("{}/aiserver.v1.DashboardService/GetPlanInfo", self.api_base);
+        let response = self
+            .apply_cursor_headers(self.http.post(url), access_token)
+            .header("content-type", "application/json")
+            .body("{}")
+            .send()
+            .ok()?;
+        if !response.status().is_success() {
+            return None;
+        }
+        let body: Value = response.json().ok()?;
+        plan_name_from_dashboard(&body)
+    }
+
+    /// Reads the signed-in email, or a username when no email is returned.
+    /// Failures return `None` and never include the token or the upstream body.
+    pub fn fetch_account_identity(&self, access_token: &str) -> Option<String> {
+        let url = format!("{}/aiserver.v1.AuthService/GetEmail", self.api_base);
+        let response = self
+            .apply_cursor_headers(self.http.post(url), access_token)
+            .header("content-type", "application/json")
+            .body("{}")
+            .send()
+            .ok()?;
+        if !response.status().is_success() {
+            return None;
+        }
+        let body: Value = response.json().ok()?;
+        account_identity_from_profile(&body)
+    }
+
+    /// Reads the current billing-period plan usage. Failures return `None`
+    /// and never include the token or the upstream body.
+    pub fn fetch_plan_usage(&self, access_token: &str) -> Option<PlanUsage> {
+        let url = format!(
+            "{}/aiserver.v1.DashboardService/GetCurrentPeriodUsage",
+            self.api_base
+        );
+        let response = self
+            .apply_cursor_headers(self.http.post(url), access_token)
+            .header("content-type", "application/json")
+            .body("{}")
+            .send()
+            .ok()?;
+        if !response.status().is_success() {
+            return None;
+        }
+        let body: Value = response.json().ok()?;
+        plan_usage_from_dashboard(&body)
+    }
+
+    fn fetch_membership_plan(&self, access_token: &str) -> Option<String> {
+        let url = format!("{}/auth/full_stripe_profile", self.api_base);
+        let response = self
+            .http
+            .get(url)
+            .bearer_auth(access_token)
+            .header("x-cursor-client-version", CURSOR_CLIENT_VERSION)
+            .header("x-cursor-client-type", "cli")
+            .send()
+            .ok()?;
+        if !response.status().is_success() {
+            return None;
+        }
+        let body: Value = response.json().ok()?;
+        plan_name_from_membership(&body)
+    }
+}
+
+fn account_identity_from_profile(body: &Value) -> Option<String> {
+    for key in ["email", "name", "username"] {
+        let Some(value) = body.get(key).and_then(Value::as_str).map(str::trim) else {
+            continue;
+        };
+        if value.is_empty() || value.chars().count() > 120 {
+            continue;
+        }
+        if key == "email" && !value.contains('@') {
+            continue;
+        }
+        return Some(value.to_string());
+    }
+    None
+}
+
+/// Current billing-period usage. Spend and limit are USD cents.
+/// Missing upstream fields stay `None` instead of being filled with zero.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlanUsage {
+    pub spend_cents: Option<i64>,
+    pub limit_cents: Option<i64>,
+    pub remaining_cents: Option<i64>,
+    pub total_percent: Option<f64>,
+    pub auto_percent: Option<f64>,
+    pub api_percent: Option<f64>,
+    pub cycle_end_ms: Option<i64>,
+}
+
+fn plan_usage_from_dashboard(body: &Value) -> Option<PlanUsage> {
+    let usage = body.get("planUsage")?;
+    let spend_cents =
+        json_cents(usage.get("includedSpend")).or_else(|| json_cents(usage.get("totalSpend")));
+    let limit_cents = json_cents(usage.get("limit")).filter(|limit| *limit > 0);
+    let remaining_cents = match (limit_cents, spend_cents) {
+        (Some(limit), Some(spend)) => Some(limit.saturating_sub(spend).max(0)),
+        _ => None,
+    };
+    let total_percent =
+        json_percent(usage.get("totalPercentUsed")).or_else(|| match (spend_cents, limit_cents) {
+            (Some(spend), Some(limit)) if limit > 0 => {
+                Some(((spend as f64) / (limit as f64) * 100.0).clamp(0.0, 100.0))
+            }
+            _ => None,
+        });
+    let parsed = PlanUsage {
+        spend_cents,
+        limit_cents,
+        remaining_cents,
+        total_percent,
+        auto_percent: json_percent(usage.get("autoPercentUsed")),
+        api_percent: json_percent(usage.get("apiPercentUsed")),
+        cycle_end_ms: body.get("billingCycleEnd").and_then(parse_cycle_ms),
+    };
+    if parsed.spend_cents.is_none()
+        && parsed.limit_cents.is_none()
+        && parsed.total_percent.is_none()
+        && parsed.auto_percent.is_none()
+        && parsed.api_percent.is_none()
+    {
+        return None;
+    }
+    Some(parsed)
+}
+
+fn json_cents(value: Option<&Value>) -> Option<i64> {
+    let number = json_number(value?)?;
+    if !number.is_finite() || number < 0.0 || number > i64::MAX as f64 {
+        return None;
+    }
+    Some(number.round() as i64)
+}
+
+fn json_percent(value: Option<&Value>) -> Option<f64> {
+    let number = json_number(value?)?;
+    if !number.is_finite() || number < 0.0 {
+        return None;
+    }
+    Some(number)
+}
+
+fn json_number(value: &Value) -> Option<f64> {
+    value
+        .as_f64()
+        .or_else(|| value.as_str().and_then(|text| text.trim().parse().ok()))
+}
+
+fn parse_cycle_ms(value: &Value) -> Option<i64> {
+    if let Some(number) = value.as_i64() {
+        return (number > 0).then_some(number);
+    }
+    let text = value.as_str()?.trim();
+    if text.is_empty() {
+        return None;
+    }
+    if let Ok(number) = text.parse::<i64>() {
+        return (number > 0).then_some(number);
+    }
+    parse_rfc3339_ms(text)
+}
+
+fn parse_rfc3339_ms(text: &str) -> Option<i64> {
+    let bytes = text.as_bytes();
+    if bytes.len() < 20 || bytes.get(4) != Some(&b'-') || bytes.get(7) != Some(&b'-') {
+        return None;
+    }
+    let year: i32 = text.get(0..4)?.parse().ok()?;
+    let month: u32 = text.get(5..7)?.parse().ok()?;
+    let day: u32 = text.get(8..10)?.parse().ok()?;
+    let hour: u32 = text.get(11..13)?.parse().ok()?;
+    let minute: u32 = text.get(14..16)?.parse().ok()?;
+    let second: u32 = text.get(17..19)?.parse().ok()?;
+    if !(1..=12).contains(&month) || day == 0 || day > 31 || hour > 23 || minute > 59 || second > 60
+    {
+        return None;
+    }
+    let days = days_from_civil(year, month, day)?;
+    let seconds = days
+        .checked_mul(86_400)?
+        .checked_add(i64::from(hour) * 3600 + i64::from(minute) * 60 + i64::from(second))?;
+    seconds.checked_mul(1000)
+}
+
+fn days_from_civil(year: i32, month: u32, day: u32) -> Option<i64> {
+    let year = if month <= 2 { year - 1 } else { year };
+    let era = if year >= 0 { year } else { year - 399 } / 400;
+    let yoe = (year - era * 400) as u32;
+    let mp = if month > 2 { month - 3 } else { month + 9 };
+    let doy = (153 * mp + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    Some(i64::from(era) * 146_097 + i64::from(doe) - 719_468)
+}
+
+fn plan_name_from_dashboard(body: &Value) -> Option<String> {
+    let name = body
+        .get("planInfo")
+        .and_then(|info| info.get("planName"))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|name| !name.is_empty() && name.chars().count() <= 80)?;
+    Some(name.to_string())
+}
+
+fn plan_name_from_membership(body: &Value) -> Option<String> {
+    let raw = body
+        .get("membershipType")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())?;
+    let label = match raw {
+        "free" => "Free",
+        "free_trial" => "Free Trial",
+        "pro" => "Pro",
+        "pro_plus" => "Pro+",
+        "ultra" => "Ultra",
+        "enterprise" => "Enterprise",
+        other if other.chars().count() <= 40 && !other.chars().any(char::is_whitespace) => other,
+        _ => return None,
+    };
+    Some(label.to_string())
 }
 
 fn retry_after_ms(response: &reqwest::blocking::Response) -> Option<u64> {
@@ -453,6 +698,23 @@ fn parse_picker_models(body: &Value) -> Result<Vec<PickerModel>, CoreError> {
             .or_else(|| map.get("supports_images"))
             .and_then(Value::as_bool)
             .unwrap_or(false);
+        let context_token_limit = json_u32(map.get("contextTokenLimit"))
+            .or_else(|| json_u32(map.get("context_token_limit")));
+        let context_token_limit_max = json_u32(map.get("contextTokenLimitForMaxMode"))
+            .or_else(|| json_u32(map.get("context_token_limit_for_max_mode")));
+        let price_milli = json_price_milli(
+            map.get("price")
+                .or_else(|| map.get("multiplier"))
+                .or_else(|| map.get("costMultiplier"))
+                .or_else(|| map.get("cost_multiplier"))
+                .or_else(|| map.get("usageMultiplier"))
+                .or_else(|| map.get("usage_multiplier"))
+                .or_else(|| {
+                    map.get("details").and_then(|details| {
+                        details.get("price").or_else(|| details.get("multiplier"))
+                    })
+                }),
+        );
         let legacy_slugs = string_array(map, &["legacySlugs", "legacy_slugs"]);
         let variants = map
             .get("variants")
@@ -468,7 +730,32 @@ fn parse_picker_models(body: &Value) -> Result<Vec<PickerModel>, CoreError> {
                             .map(str::trim)
                             .filter(|value| !value.is_empty())
                             .map(str::to_string);
-                        PickerVariant { legacy_slug }
+                        let context_tokens = variant
+                            .get("parameterValues")
+                            .or_else(|| variant.get("parameter_values"))
+                            .and_then(Value::as_array)
+                            .and_then(|parameters| {
+                                parameters.iter().find(|parameter| {
+                                    parameter
+                                        .get("id")
+                                        .and_then(Value::as_str)
+                                        .map(|id| id.eq_ignore_ascii_case("context"))
+                                        .unwrap_or(false)
+                                })
+                            })
+                            .and_then(|parameter| parameter.get("value"))
+                            .and_then(Value::as_str)
+                            .and_then(context_tokens_from_str);
+                        let is_max_mode = variant
+                            .get("isMaxMode")
+                            .or_else(|| variant.get("is_max_mode"))
+                            .and_then(Value::as_bool)
+                            .unwrap_or(false);
+                        PickerVariant {
+                            legacy_slug,
+                            context_tokens,
+                            is_max_mode,
+                        }
                     })
                     .collect()
             })
@@ -478,6 +765,9 @@ fn parse_picker_models(body: &Value) -> Result<Vec<PickerModel>, CoreError> {
             display_name,
             supports_thinking,
             supports_images,
+            context_token_limit,
+            context_token_limit_max,
+            price_milli,
             legacy_slugs,
             variants,
         });
@@ -547,27 +837,139 @@ fn parse_token_pair(body: &Value) -> Result<TokenPair, CoreError> {
     }
 }
 
+fn json_u32(value: Option<&Value>) -> Option<u32> {
+    let number = json_number(value?)?;
+    if !number.is_finite() || number <= 0.0 || number > f64::from(u32::MAX) {
+        return None;
+    }
+    Some(number.round() as u32)
+}
+
+fn json_price_milli(value: Option<&Value>) -> Option<u32> {
+    let value = value?;
+    let number = match value {
+        Value::String(text) => {
+            let trimmed = text.trim().trim_end_matches(['x', 'X']).trim();
+            trimmed.parse::<f64>().ok()?
+        }
+        other => json_number(other)?,
+    };
+    if !number.is_finite() || number <= 0.0 || number > 1000.0 {
+        return None;
+    }
+    let milli = (number * 1000.0).round();
+    if milli <= 0.0 || milli > f64::from(u32::MAX) {
+        return None;
+    }
+    Some(milli as u32)
+}
+
+fn select_models(
+    picker: Vec<PickerModel>,
+    usable_ids: &std::collections::HashSet<&str>,
+) -> Vec<CursorModel> {
+    let mut models = Vec::new();
+    for model in picker {
+        let mut candidates: Vec<PickerVariant> = model
+            .variants
+            .iter()
+            .filter(|variant| variant.legacy_slug.is_some())
+            .cloned()
+            .collect();
+        if candidates.is_empty() {
+            let mut slugs = model.legacy_slugs.clone();
+            if slugs.is_empty() {
+                slugs.push(model.name.clone());
+            }
+            candidates = slugs
+                .into_iter()
+                .map(|slug| PickerVariant {
+                    legacy_slug: Some(slug),
+                    context_tokens: None,
+                    is_max_mode: false,
+                })
+                .collect();
+        }
+        let matched: Vec<PickerVariant> = candidates
+            .iter()
+            .filter(|variant| {
+                variant
+                    .legacy_slug
+                    .as_deref()
+                    .map(|id| usable_ids.contains(id))
+                    .unwrap_or(false)
+            })
+            .cloned()
+            .collect();
+        let selected = if matched.is_empty() {
+            candidates
+        } else {
+            matched
+        };
+        for variant in selected {
+            let Some(slug) = variant.legacy_slug.as_deref().map(str::trim) else {
+                continue;
+            };
+            if slug.is_empty() {
+                continue;
+            }
+            let base_context = variant.context_tokens.or(model.context_token_limit);
+            if variant.is_max_mode {
+                let context = variant
+                    .context_tokens
+                    .or(model.context_token_limit_max)
+                    .or(base_context);
+                push_model(&mut models, &format!("{slug}@max"), &model, context);
+            } else {
+                push_model(&mut models, slug, &model, base_context);
+                if let Some(max_context) = model.context_token_limit_max {
+                    if base_context.map(|base| max_context > base).unwrap_or(true) {
+                        push_model(
+                            &mut models,
+                            &format!("{slug}@max"),
+                            &model,
+                            Some(max_context),
+                        );
+                    }
+                }
+            }
+        }
+    }
+    models
+}
+
 fn push_model(
     models: &mut Vec<CursorModel>,
     name: &str,
-    display: Option<&str>,
-    supports_thinking: bool,
-    supports_images: bool,
+    source: &PickerModel,
+    context_token_limit: Option<u32>,
 ) {
     let name = name.trim();
     if name.is_empty() || models.iter().any(|model| model.id == name) {
         return;
     }
-    let display_name = display
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .unwrap_or(name);
+    let display_name = source.display_name.trim();
+    let display_name = if display_name.is_empty() {
+        name
+    } else {
+        display_name
+    };
     models.push(CursorModel {
         id: name.to_string(),
         display_name: display_name.to_string(),
-        supports_thinking,
-        supports_images,
+        supports_thinking: source.supports_thinking,
+        supports_images: source.supports_images,
+        context_token_limit: context_token_limit.or(source.context_token_limit),
+        context_token_limit_max: source.context_token_limit_max,
+        price_milli: source.price_milli,
     });
+}
+
+fn split_max_mode_model_id(model_id: &str) -> (&str, bool) {
+    match model_id.strip_suffix("@max") {
+        Some(base) if !base.is_empty() => (base, true),
+        _ => (model_id, false),
+    }
 }
 
 /// One chat message sent to the upstream model.
@@ -847,12 +1249,17 @@ fn encode_chat_request(model_id: &str, conversation_id: &str, messages: &[ChatMe
     let mut action = Vec::new();
     pb_message(&mut action, 1, &user_action);
 
+    let (route_model_id, max_mode) = split_max_mode_model_id(model_id);
+    let max_mode_flag = u64::from(max_mode);
     let mut requested_model = Vec::new();
-    pb_string(&mut requested_model, 1, model_id);
+    pb_string(&mut requested_model, 1, route_model_id);
+    if max_mode {
+        pb_varint(&mut requested_model, 2, max_mode_flag);
+    }
 
     let mut model_details = Vec::new();
-    pb_string(&mut model_details, 1, model_id);
-    pb_varint(&mut model_details, 7, 0);
+    pb_string(&mut model_details, 1, route_model_id);
+    pb_varint(&mut model_details, 7, max_mode_flag);
 
     let mut run_request = Vec::new();
     let cursor_conversation_id = cursor_uuid(conversation_id);
@@ -1621,6 +2028,124 @@ mod tests {
         assert!(models[0].supports_thinking);
         assert!(models[0].supports_images);
         assert_eq!(models[0].variants.len(), 2);
+        assert_eq!(models[0].context_token_limit, None);
+        assert_eq!(models[0].price_milli, None);
+    }
+
+    #[test]
+    fn parses_picker_context_limit_and_price() {
+        let body = serde_json::json!({
+            "models": [{
+                "name": "claude-4-sonnet",
+                "contextTokenLimit": 200000,
+                "contextTokenLimitForMaxMode": 1000000,
+                "price": 2.5,
+                "variants": [{"legacySlug": "claude-4-sonnet"}]
+            }]
+        });
+        let models = parse_picker_models(&body).unwrap();
+        assert_eq!(models[0].context_token_limit, Some(200_000));
+        assert_eq!(models[0].context_token_limit_max, Some(1_000_000));
+        assert_eq!(models[0].price_milli, Some(2500));
+
+        let text = serde_json::json!({
+            "models": [{"name": "fast-model", "multiplier": "0.5x"}]
+        });
+        let models = parse_picker_models(&text).unwrap();
+        assert_eq!(models[0].price_milli, Some(500));
+    }
+
+    #[test]
+    fn splits_context_variants_and_synthesizes_max_mode() {
+        let body = serde_json::json!({
+            "models": [
+                {
+                    "name": "aws-bedrock-ergo-1-0-medium",
+                    "clientDisplayName": "Amazon Ergo",
+                    "contextTokenLimit": 300000,
+                    "contextTokenLimitForMaxMode": 1000000,
+                    "variants": [
+                        {
+                            "legacySlug": "aws-bedrock-ergo-1-0-medium",
+                            "parameterValues": [{"id": "context", "value": "300k"}]
+                        },
+                        {
+                            "legacySlug": "aws-bedrock-ergo-1-0-medium",
+                            "isMaxMode": true,
+                            "parameterValues": [{"id": "context", "value": "1m"}]
+                        }
+                    ]
+                },
+                {
+                    "name": "grok-4.7-low",
+                    "clientDisplayName": "Grok 4.7",
+                    "contextTokenLimit": 256000,
+                    "contextTokenLimitForMaxMode": 500000,
+                    "variants": [{
+                        "legacySlug": "grok-4.7-low",
+                        "parameterValues": [
+                            {"id": "context", "value": "256k"},
+                            {"id": "reasoning_effort", "value": "low"}
+                        ]
+                    }]
+                }
+            ]
+        });
+        let picker = parse_picker_models(&body).unwrap();
+        let usable: std::collections::HashSet<&str> =
+            ["aws-bedrock-ergo-1-0-medium", "grok-4.7-low"]
+                .into_iter()
+                .collect();
+        let models = select_models(picker, &usable);
+        let ids: Vec<&str> = models.iter().map(|model| model.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            vec![
+                "aws-bedrock-ergo-1-0-medium",
+                "aws-bedrock-ergo-1-0-medium@max",
+                "grok-4.7-low",
+                "grok-4.7-low@max"
+            ]
+        );
+        let limits: Vec<Option<u32>> = models
+            .iter()
+            .map(|model| model.context_token_limit)
+            .collect();
+        assert_eq!(
+            limits,
+            vec![Some(300_000), Some(1_000_000), Some(256_000), Some(500_000)]
+        );
+        assert_eq!(context_tokens_from_str("1m"), Some(1_000_000));
+        assert_eq!(context_tokens_from_str("256k"), Some(256_000));
+        assert_eq!(context_tokens_from_str(""), None);
+        assert_eq!(
+            split_max_mode_model_id("grok-4.7-low@max"),
+            ("grok-4.7-low", true)
+        );
+        assert_eq!(
+            split_max_mode_model_id("grok-4.7-low"),
+            ("grok-4.7-low", false)
+        );
+    }
+
+    #[test]
+    fn chat_request_sets_max_mode_for_max_models() {
+        let messages = [ChatMessage {
+            role: "user".to_string(),
+            content: "hello".to_string(),
+        }];
+        let base = encode_chat_request("grok-4.7-low", "conv", &messages);
+        let max = encode_chat_request("grok-4.7-low@max", "conv", &messages);
+        let base_payload = &base[5..];
+        let max_payload = &max[5..];
+        assert!(max_payload
+            .windows(12)
+            .any(|window| window == b"grok-4.7-low"));
+        assert!(!max_payload
+            .windows(16)
+            .any(|window| window == b"grok-4.7-low@max"));
+        assert!(max_payload.windows(2).any(|window| window == [0x38, 0x01]));
+        assert!(!base_payload.windows(2).any(|window| window == [0x38, 0x01]));
     }
 
     #[test]
@@ -1638,6 +2163,107 @@ mod tests {
         assert_eq!(models[0].display_model_id.as_deref(), Some("default"));
         assert_eq!(models[0].display_name, "Auto");
         assert_eq!(models[1].display_name, "gpt-5");
+    }
+
+    #[test]
+    fn plan_name_prefers_dashboard_label_and_maps_membership() {
+        assert_eq!(
+            plan_name_from_dashboard(&serde_json::json!({"planInfo": {"planName": " Ultra "}}))
+                .as_deref(),
+            Some("Ultra")
+        );
+        assert_eq!(
+            plan_name_from_membership(&serde_json::json!({"membershipType": "pro_plus"}))
+                .as_deref(),
+            Some("Pro+")
+        );
+        assert!(plan_name_from_dashboard(&serde_json::json!({"planInfo": {}})).is_none());
+    }
+
+    #[test]
+    fn account_identity_prefers_email_then_username() {
+        assert_eq!(
+            account_identity_from_profile(&serde_json::json!({
+                "email": " dev@example.com ",
+                "name": "dev"
+            }))
+            .as_deref(),
+            Some("dev@example.com")
+        );
+        assert_eq!(
+            account_identity_from_profile(&serde_json::json!({"name": "dev"})).as_deref(),
+            Some("dev")
+        );
+        assert!(
+            account_identity_from_profile(&serde_json::json!({"email": "not-an-email"})).is_none()
+        );
+    }
+
+    #[test]
+    fn plan_usage_reads_cents_percents_and_cycle_end() {
+        let usage = plan_usage_from_dashboard(&serde_json::json!({
+            "billingCycleEnd": "1771077734000",
+            "planUsage": {
+                "totalSpend": 23222,
+                "includedSpend": 23222,
+                "limit": 40000,
+                "autoPercentUsed": 12.5,
+                "apiPercentUsed": 46.444,
+                "totalPercentUsed": 58.055
+            }
+        }))
+        .expect("usage");
+        assert_eq!(usage.spend_cents, Some(23222));
+        assert_eq!(usage.limit_cents, Some(40000));
+        assert_eq!(usage.remaining_cents, Some(16778));
+        assert_eq!(usage.total_percent, Some(58.055));
+        assert_eq!(usage.auto_percent, Some(12.5));
+        assert_eq!(usage.api_percent, Some(46.444));
+        assert_eq!(usage.cycle_end_ms, Some(1_771_077_734_000));
+    }
+
+    #[test]
+    fn plan_usage_derives_percent_and_accepts_rfc3339_cycle_end() {
+        let usage = plan_usage_from_dashboard(&serde_json::json!({
+            "billingCycleEnd": "2026-02-14T12:00:00Z",
+            "planUsage": { "includedSpend": "1000", "limit": "4000" }
+        }))
+        .expect("usage");
+        assert_eq!(usage.remaining_cents, Some(3000));
+        assert_eq!(usage.total_percent, Some(25.0));
+        assert_eq!(usage.cycle_end_ms, Some(1_771_070_400_000));
+    }
+
+    #[test]
+    fn plan_usage_rejects_empty_or_negative_payloads() {
+        assert!(plan_usage_from_dashboard(&serde_json::json!({})).is_none());
+        assert!(plan_usage_from_dashboard(&serde_json::json!({"planUsage": {}})).is_none());
+        assert!(plan_usage_from_dashboard(&serde_json::json!({
+            "planUsage": { "includedSpend": -1, "limit": 0 }
+        }))
+        .is_none());
+    }
+
+    #[test]
+    fn fetch_plan_usage_reads_dashboard_without_exposing_token() {
+        let base = spawn_once(
+            "200 OK",
+            r#"{"planUsage":{"includedSpend":100,"limit":400,"totalPercentUsed":25}}"#,
+        );
+        let client = CursorClient::new(&base, &base);
+        let usage = client.fetch_plan_usage("fake-token").expect("usage");
+        assert_eq!(usage.remaining_cents, Some(300));
+        assert!(!format!("{usage:?}").contains("fake-token"));
+    }
+
+    #[test]
+    fn fetch_plan_name_reads_dashboard_without_exposing_token() {
+        let base = spawn_once("200 OK", r#"{"planInfo":{"planName":"Ultra"}}"#);
+        let client = CursorClient::new(&base, &base);
+        assert_eq!(
+            client.fetch_plan_name("fake-token").as_deref(),
+            Some("Ultra")
+        );
     }
 
     #[test]

@@ -100,4 +100,36 @@ void main() {
 
     expect(group.displayLabel, 'claude-4-sonnet');
   });
+
+  test('splits context windows into separate model groups', () {
+    final standard = ModelView(
+      providerId: 'p',
+      modelId: 'grok-4.7-low',
+      displayName: 'Grok 4.7',
+      supportsThinking: false,
+      supportsImages: false,
+      updatedAtMs: 1,
+      contextTokenLimit: 256000,
+    );
+    final max = ModelView(
+      providerId: 'p',
+      modelId: 'grok-4.7-low@max',
+      displayName: 'Grok 4.7',
+      supportsThinking: false,
+      supportsImages: false,
+      updatedAtMs: 1,
+      contextTokenLimit: 500000,
+    );
+    final groups = groupModels([standard, max]);
+
+    expect(groups, hasLength(2));
+    expect(groups[0].displayLabel, 'Grok 4.7 @ 256k');
+    expect(groups[0].baseId, 'grok-4.7');
+    expect(groups[0].switchKey, 'grok-4.7@256000');
+    expect(groups[1].displayLabel, 'Grok 4.7 @ 500k');
+    expect(groups[1].switchKey, 'grok-4.7@500000');
+    expect(parseModelId('grok-4.7-low@max').baseId, 'grok-4.7');
+    expect(formatContextWindow(1048576), '1m');
+    expect(formatContextWindow(300000), '300k');
+  });
 }
