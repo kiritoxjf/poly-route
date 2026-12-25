@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:polyroute/core/ffi/core_bridge.dart';
 import 'package:polyroute/core/shell/polyroute_navigation.dart';
 import 'package:polyroute/l10n/generated/app_localizations.dart';
 import 'package:polyroute/main.dart' as app;
@@ -34,7 +35,7 @@ void main() {
     final l10n = await AppLocalizations.delegate.load(const Locale('en'));
     final rail = find.byType(PolyRouteNavRail);
     expect(rail, findsOneWidget);
-    expect(find.text(l10n.chatEmptyTitle), findsOneWidget);
+    expect(find.text(l10n.chatNoEnabledModelsTitle), findsOneWidget);
     for (final label in [
       l10n.tabChat,
       l10n.tabRouting,
@@ -68,9 +69,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(l10n.m1SkeletonTitle), findsOneWidget);
-    expect(find.text('1.0.0'), findsOneWidget);
-    expect(find.text('0.1.0'), findsOneWidget);
-    expect(find.text('dev.echo'), findsOneWidget);
+    expect(find.text(kCoreContractVersion), findsOneWidget);
+    expect(find.text(kAppVersion), findsOneWidget);
+    expect(find.textContaining('dev.echo'), findsOneWidget);
     expect(find.text(l10n.echoStatusIdle), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'hello polyroute windows');
@@ -105,11 +106,15 @@ void main() {
     await tester.tap(find.byIcon(LucideIcons.arrowLeft));
     await tester.pumpAndSettle();
 
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
     await tapRail(l10n.tabChat);
-    expect(find.text(l10n.chatEmptyTitle), findsOneWidget);
+    expect(find.text(l10n.chatNoEnabledModelsTitle), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
