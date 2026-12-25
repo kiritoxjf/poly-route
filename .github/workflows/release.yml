@@ -1,0 +1,147 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  android:
+    name: Android release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3
+          channel: stable
+          cache: true
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+          targets: armv7-linux-androideabi,aarch64-linux-android,x86_64-linux-android,i686-linux-android
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          key: android-release
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Generate localization
+        run: flutter gen-l10n
+
+      - name: Build release APK
+        run: flutter build apk --release --no-pub
+
+      - name: Stage APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk "polyroute-${GITHUB_REF_NAME}-android.apk"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-apk
+          path: app/polyroute-${{ github.ref_name }}-android.apk
+          if-no-files-found: error
+
+  windows:
+    name: Windows release
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3
+          channel: stable
+          cache: true
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          key: windows-release
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Ensure Windows plugin junctions
+        working-directory: .
+        shell: pwsh
+        run: pwsh -File tools/ensure_windows_plugin_junctions.ps1
+
+      - name: Generate localization
+        run: flutter gen-l10n
+
+      - name: Build Windows release
+        run: flutter build windows --release --no-pub
+
+      - name: Zip Windows release
+        shell: pwsh
+        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "polyroute-${env:GITHUB_REF_NAME}-windows-x64.zip"
+
+      - name: Upload Windows zip
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-zip
+          path: app/polyroute-${{ github.ref_name }}-windows-x64.zip
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/* \
+            --title "PolyRoute ${GITHUB_REF_NAME}" \
+            --prerelease \
+            --notes "$(cat <<'EOF'
+          M2 preview. Experimental Cursor sign-in, model catalog, and streaming chat are included.
+          API-key providers, routing, and the usage ledger are not finished.
+
+          - Android APK is signed with the debug key and is for sideload testing only.
+          - Windows build is an unsigned x64 zip.
+          EOF
+          )"

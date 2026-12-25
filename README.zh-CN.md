@@ -434,7 +434,7 @@ polyroute/
 │   ├── ios/
 │   └── android/
 ├── tools/                     # 构建/代码生成/检查脚本（Windows junction 辅助脚本）
-└── .github/workflows/         # CI（Rust、Flutter、FRB 代码漂移检查）
+└── .github/workflows/         # CI，以及由版本标签触发的 GitHub Release 构建
 ```
 
 ## 快速开始
@@ -461,6 +461,11 @@ flutter test --no-pub
 
 # 运行 M1 回显骨架（Windows 桌面或 Android 真机/模拟器）
 flutter run -d windows
+
+# 推送版本标签后，由 GitHub Actions 构建 Android APK 与 Windows 压缩包并创建预发布。
+# Android APK 目前使用 debug 签名，仅供侧载测试。
+git tag v0.1.0
+git push origin v0.1.0
 
 # 修改 FFI 暴露接口后重新生成桥接代码
 flutter_rust_bridge_codegen generate

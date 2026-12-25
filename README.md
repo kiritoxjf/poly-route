@@ -435,7 +435,7 @@ polyroute/
 │   ├── ios/
 │   └── android/
 ├── tools/                     # Build/codegen/check scripts (Windows junction helper)
-└── .github/workflows/         # CI (Rust, Flutter, FRB drift checks)
+└── .github/workflows/         # CI and tag-triggered GitHub Release builds
 ```
 
 ## Getting Started
@@ -462,6 +462,11 @@ flutter test --no-pub
 
 # Run the M1 echo skeleton (Windows desktop or Android device/emulator)
 flutter run -d windows
+
+# Publish a GitHub Release from a version tag. The workflow builds the Android APK
+# and Windows zip, then creates a prerelease. The Android APK is debug-signed.
+git tag v0.1.0
+git push origin v0.1.0
 
 # Regenerate bridge bindings after changing the FFI surface
 flutter_rust_bridge_codegen generate
