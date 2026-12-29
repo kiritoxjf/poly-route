@@ -21,7 +21,7 @@ pub use error::{
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// SQLite schema version owned by the storage crate.
-pub const SCHEMA_VERSION: u32 = 8;
+pub const SCHEMA_VERSION: u32 = 9;
 
 /// Handshake information returned to the Flutter shell.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -91,7 +91,7 @@ mod tests {
 
         assert_eq!(info.contract_version, CONTRACT_VERSION);
         assert_eq!(info.core_version, env!("CARGO_PKG_VERSION"));
-        assert_eq!(info.schema_version, 8);
+        assert_eq!(info.schema_version, 9);
         assert_eq!(
             info.capabilities,
             vec![

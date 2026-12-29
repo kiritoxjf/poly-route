@@ -23,8 +23,8 @@ use polyroute_core::{
 };
 use polyroute_protocol::{check_base_url, ProtocolKind, ProtocolMessage};
 use polyroute_provider::{
-    generate_pkce, generate_uuid, ChatDelta, ChatMessage, CursorClient, CustomClient, ModelMeta,
-    ModelsDevClient, PlanUsage, PollOutcome,
+    generate_pkce, generate_uuid, ChatDelta, ChatMessage, CursorClient, CursorTurnState,
+    CustomClient, ModelMeta, ModelsDevClient, PlanUsage, PollOutcome,
 };
 use polyroute_storage::{
     is_api_key_provider_kind, AssistantTurnMeta, ChatMessageRecord, ConversationRecord,
@@ -1437,13 +1437,33 @@ impl CoreEngine {
             role: "user".to_string(),
             content: text.to_string(),
         });
+        let cursor_state = if provider.kind == "cursor" {
+            let (checkpoint, blobs) = self
+                .storage
+                .load_cursor_state(&conversation_id)
+                .map_err(CoreError::from)?;
+            CursorTurnState { checkpoint, blobs }
+        } else {
+            CursorTurnState::default()
+        };
         Ok(ChatStart {
             conversation_id,
             model_id: model.model_id,
             access_token,
             messages,
+            cursor_state,
             backend: chat_backend(&provider, &self.client, &self.custom)?,
         })
+    }
+
+    fn save_cursor_state(
+        &mut self,
+        conversation_id: &str,
+        state: &CursorTurnState,
+    ) -> Result<(), CoreError> {
+        self.storage
+            .save_cursor_state(conversation_id, &state.checkpoint, &state.blobs, now_ms())
+            .map_err(CoreError::from)
     }
 
     fn append_assistant_message(
@@ -1465,6 +1485,7 @@ struct ChatStart {
     model_id: String,
     access_token: Zeroizing<String>,
     messages: Vec<ChatMessage>,
+    cursor_state: CursorTurnState,
     backend: ChatBackend,
 }
 
@@ -1714,6 +1735,7 @@ fn chat_backend(
 
 fn stream_started_chat(
     start: &ChatStart,
+    state: &mut CursorTurnState,
     on_delta: &mut dyn FnMut(ChatDelta),
 ) -> Result<String, CoreError> {
     match &start.backend {
@@ -1722,6 +1744,7 @@ fn stream_started_chat(
             &start.model_id,
             &start.conversation_id,
             &start.messages,
+            state,
             on_delta,
         ),
         ChatBackend::Custom {
@@ -1976,7 +1999,8 @@ pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
         let mut input_tokens = None;
         let mut output_tokens = None;
         let started = std::time::Instant::now();
-        let result = stream_started_chat(&start, &mut |delta| match delta {
+        let mut cursor_state = start.cursor_state.clone();
+        let result = stream_started_chat(&start, &mut cursor_state, &mut |delta| match delta {
             ChatDelta::Text(text) => {
                 assistant.push_str(&text);
                 let _ = sink.add(ChatEventDto {
@@ -2006,6 +2030,17 @@ pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
             ChatDelta::Thinking(_) => {}
         });
         let duration_ms = Some(started.elapsed().as_millis() as u64);
+        let save_error = if matches!(start.backend, ChatBackend::Cursor(_)) {
+            with_runtime(|runtime| {
+                runtime
+                    .engine_mut()?
+                    .save_cursor_state(&conversation_id, &cursor_state)
+            })
+            .err()
+            .map(|error| error.code)
+        } else {
+            None
+        };
         match result {
             Ok(full_text) => {
                 let meta = AssistantTurnMeta {
@@ -2025,7 +2060,7 @@ pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
                     })
                     .map_err(|error| error.code)
                 };
-                let error_code = persisted.err();
+                let error_code = persisted.err().or(save_error);
                 let _ = sink.add(ChatEventDto {
                     seq,
                     conversation_id,
@@ -2061,7 +2096,7 @@ pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
                     conversation_id,
                     delta: String::new(),
                     done: true,
-                    error_code: Some(error.code),
+                    error_code: Some(error.code).or(save_error),
                     model_id: None,
                     duration_ms: None,
                     input_tokens: None,

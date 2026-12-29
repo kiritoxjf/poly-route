@@ -20,7 +20,10 @@ use thiserror::Error;
 use zeroize::Zeroize;
 
 /// Current schema version. Bump only by appending a migration.
-pub const SCHEMA_VERSION: u32 = 8;
+pub const SCHEMA_VERSION: u32 = 9;
+
+/// Cursor checkpoint bytes and KV blob pairs stored for one conversation.
+pub type CursorConversationState = (Vec<u8>, Vec<(Vec<u8>, Vec<u8>)>);
 
 /// Provider kinds backed by API-key accounts: custom plus built-in presets.
 pub const API_KEY_PROVIDER_KINDS: &[&str] = &[
@@ -1028,6 +1031,76 @@ impl Storage {
         }
         Ok(messages)
     }
+
+    /// Loads the Cursor checkpoint and KV blobs saved for a conversation.
+    ///
+    /// Missing state is an empty checkpoint and no blobs. Blob bytes stay in
+    /// this process and must not be logged.
+    pub fn load_cursor_state(
+        &self,
+        conversation_id: &str,
+    ) -> Result<CursorConversationState, StorageError> {
+        let checkpoint = self
+            .connection
+            .query_row(
+                "SELECT checkpoint FROM cursor_checkpoints WHERE conversation_id = ?1",
+                params![conversation_id],
+                |row| row.get::<_, Vec<u8>>(0),
+            )
+            .optional()?
+            .unwrap_or_default();
+        let mut statement = self.connection.prepare(
+            "SELECT blob_id, blob_data FROM cursor_blobs
+             WHERE conversation_id = ?1 ORDER BY blob_id ASC",
+        )?;
+        let rows = statement.query_map(params![conversation_id], |row| {
+            Ok((row.get::<_, Vec<u8>>(0)?, row.get::<_, Vec<u8>>(1)?))
+        })?;
+        let mut blobs = Vec::new();
+        for row in rows {
+            blobs.push(row?);
+        }
+        Ok((checkpoint, blobs))
+    }
+
+    /// Replaces the Cursor checkpoint and KV blobs for a conversation.
+    pub fn save_cursor_state(
+        &mut self,
+        conversation_id: &str,
+        checkpoint: &[u8],
+        blobs: &[(Vec<u8>, Vec<u8>)],
+        now_ms: i64,
+    ) -> Result<(), StorageError> {
+        let tx = self.connection.transaction()?;
+        if checkpoint.is_empty() {
+            tx.execute(
+                "DELETE FROM cursor_checkpoints WHERE conversation_id = ?1",
+                params![conversation_id],
+            )?;
+        } else {
+            tx.execute(
+                "INSERT INTO cursor_checkpoints (conversation_id, checkpoint, updated_at_ms)
+                 VALUES (?1, ?2, ?3)
+                 ON CONFLICT(conversation_id) DO UPDATE SET
+                   checkpoint = excluded.checkpoint,
+                   updated_at_ms = excluded.updated_at_ms",
+                params![conversation_id, checkpoint, now_ms],
+            )?;
+        }
+        tx.execute(
+            "DELETE FROM cursor_blobs WHERE conversation_id = ?1",
+            params![conversation_id],
+        )?;
+        for (blob_id, blob_data) in blobs {
+            tx.execute(
+                "INSERT INTO cursor_blobs (conversation_id, blob_id, blob_data, updated_at_ms)
+                 VALUES (?1, ?2, ?3, ?4)",
+                params![conversation_id, blob_id, blob_data, now_ms],
+            )?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
 }
 
 fn migrate(connection: &Connection) -> Result<(), StorageError> {
@@ -1162,6 +1235,25 @@ fn migrate(connection: &Connection) -> Result<(), StorageError> {
              ALTER TABLE models ADD COLUMN input_price_micros INTEGER;
              ALTER TABLE models ADD COLUMN output_price_micros INTEGER;
              PRAGMA user_version = 8;
+             COMMIT;",
+        )?;
+    }
+    if current < 9 {
+        connection.execute_batch(
+            "BEGIN;
+             CREATE TABLE cursor_checkpoints (
+               conversation_id TEXT PRIMARY KEY REFERENCES conversations(id) ON DELETE CASCADE,
+               checkpoint BLOB NOT NULL,
+               updated_at_ms INTEGER NOT NULL
+             );
+             CREATE TABLE cursor_blobs (
+               conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+               blob_id BLOB NOT NULL,
+               blob_data BLOB NOT NULL,
+               updated_at_ms INTEGER NOT NULL,
+               PRIMARY KEY (conversation_id, blob_id)
+             );
+             PRAGMA user_version = 9;
              COMMIT;",
         )?;
     }
@@ -1337,6 +1429,8 @@ mod tests {
                  ALTER TABLE models DROP COLUMN reasoning_levels;
                  ALTER TABLE models DROP COLUMN input_price_micros;
                  ALTER TABLE models DROP COLUMN output_price_micros;
+                 DROP TABLE cursor_blobs;
+                 DROP TABLE cursor_checkpoints;
                  PRAGMA user_version = 2;",
             )
             .unwrap();
@@ -1519,6 +1613,8 @@ mod tests {
                  ALTER TABLE models DROP COLUMN reasoning_levels;
                  ALTER TABLE models DROP COLUMN input_price_micros;
                  ALTER TABLE models DROP COLUMN output_price_micros;
+                 DROP TABLE cursor_blobs;
+                 DROP TABLE cursor_checkpoints;
                  PRAGMA user_version = 3;",
             )
             .unwrap();
@@ -1531,6 +1627,58 @@ mod tests {
         let messages = storage.list_messages(&conversation.id).unwrap();
         assert_eq!(messages.len(), 1);
         assert!(messages[0].duration_ms.is_none());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn cursor_state_round_trips_and_cascades() {
+        let dir = temp_dir("cursor-state");
+        let mut storage = Storage::open(&dir, &[4u8; 32]).unwrap();
+        let conversation = storage
+            .create_conversation("provider-1", "gpt-5", "Hello", 10)
+            .unwrap();
+        storage
+            .save_cursor_state(
+                &conversation.id,
+                b"checkpoint",
+                &[(b"blob".to_vec(), b"state".to_vec())],
+                11,
+            )
+            .unwrap();
+        let (checkpoint, blobs) = storage.load_cursor_state(&conversation.id).unwrap();
+        assert_eq!(checkpoint, b"checkpoint");
+        assert_eq!(blobs, vec![(b"blob".to_vec(), b"state".to_vec())]);
+        storage
+            .connection
+            .execute(
+                "DELETE FROM conversations WHERE id = ?1",
+                params![conversation.id],
+            )
+            .unwrap();
+        let (checkpoint, blobs) = storage.load_cursor_state(&conversation.id).unwrap();
+        assert!(checkpoint.is_empty());
+        assert!(blobs.is_empty());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn migrates_v8_database_to_cursor_state() {
+        let dir = temp_dir("migrate-v8");
+        let storage = Storage::open(&dir, &[5u8; 32]).unwrap();
+        storage
+            .connection
+            .execute_batch(
+                "DROP TABLE cursor_blobs;
+                 DROP TABLE cursor_checkpoints;
+                 PRAGMA user_version = 8;",
+            )
+            .unwrap();
+        drop(storage);
+        let storage = Storage::open(&dir, &[5u8; 32]).unwrap();
+        assert_eq!(storage.schema_version().unwrap(), SCHEMA_VERSION);
+        let (checkpoint, blobs) = storage.load_cursor_state("missing").unwrap();
+        assert!(checkpoint.is_empty());
+        assert!(blobs.is_empty());
         let _ = std::fs::remove_dir_all(dir);
     }
 }

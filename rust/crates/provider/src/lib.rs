@@ -981,6 +981,21 @@ pub struct ChatMessage {
     pub content: String,
 }
 
+/// Cursor checkpoint and KV blobs carried from one turn to the next.
+///
+/// Blob bytes are conversation state. Do not log them.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct CursorTurnState {
+    pub checkpoint: Vec<u8>,
+    pub blobs: Vec<(Vec<u8>, Vec<u8>)>,
+}
+
+const MAX_CURSOR_CHECKPOINT_BYTES: usize = 8 * 1024 * 1024;
+const MAX_CURSOR_BLOB_BYTES: usize = 8 * 1024 * 1024;
+const MAX_CURSOR_BLOB_ID_BYTES: usize = 1024;
+const MAX_CURSOR_BLOBS: usize = 256;
+const MAX_CURSOR_BLOB_TOTAL_BYTES: usize = 32 * 1024 * 1024;
+
 /// Incremental output from a chat turn.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ChatDelta {
@@ -1004,9 +1019,11 @@ impl CursorClient {
         model_id: &str,
         conversation_id: &str,
         messages: &[ChatMessage],
+        state: &mut CursorTurnState,
         on_delta: &mut dyn FnMut(ChatDelta),
     ) -> Result<String, CoreError> {
-        let frame = encode_chat_request(model_id, conversation_id, messages);
+        validate_cursor_state(state)?;
+        let frame = encode_chat_request(model_id, conversation_id, messages, state);
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -1095,7 +1112,7 @@ impl CursorClient {
             let mut buffer: Vec<u8> = Vec::new();
             let mut full_text = String::new();
             let mut kv_blobs: std::collections::HashMap<Vec<u8>, Vec<u8>> =
-                std::collections::HashMap::new();
+                state.blobs.iter().cloned().collect();
             'stream: while let Some(chunk) = stream.next().await {
                 let bytes = chunk.map_err(map_transport_error)?;
                 buffer.extend_from_slice(&bytes);
@@ -1120,6 +1137,14 @@ impl CursorClient {
                         body = decompressed;
                     }
                     let decoded = decode_chat_payload(&body)?;
+                    if let Some(checkpoint) = decoded.checkpoint {
+                        if checkpoint.len() > MAX_CURSOR_CHECKPOINT_BYTES {
+                            return Err(protocol_error());
+                        }
+                        if !checkpoint.is_empty() {
+                            state.checkpoint = checkpoint;
+                        }
+                    }
                     if decoded.respond_request_context {
                         body_sender
                             .send(request_context_response_frame())
@@ -1145,7 +1170,15 @@ impl CursorClient {
                             blob_id, blob_data, ..
                         } = request
                         {
-                            kv_blobs.insert(blob_id.clone(), blob_data.clone());
+                            remember_cursor_blob(
+                                &mut kv_blobs,
+                                blob_id.clone(),
+                                blob_data.clone(),
+                            )?;
+                            state.blobs = kv_blobs
+                                .iter()
+                                .map(|(id, data)| (id.clone(), data.clone()))
+                                .collect();
                         }
                         let response_frame = kv_response_frame(request, &kv_blobs);
                         body_sender
@@ -1227,7 +1260,46 @@ fn check_trailer_error(payload: &[u8]) -> Result<(), CoreError> {
     Err(protocol_error())
 }
 
-fn encode_chat_request(model_id: &str, conversation_id: &str, messages: &[ChatMessage]) -> Vec<u8> {
+fn validate_cursor_state(state: &CursorTurnState) -> Result<(), CoreError> {
+    if state.checkpoint.len() > MAX_CURSOR_CHECKPOINT_BYTES {
+        return Err(protocol_error());
+    }
+    let mut blobs = std::collections::HashMap::new();
+    for (blob_id, blob_data) in &state.blobs {
+        remember_cursor_blob(&mut blobs, blob_id.clone(), blob_data.clone())?;
+    }
+    Ok(())
+}
+
+fn remember_cursor_blob(
+    blobs: &mut std::collections::HashMap<Vec<u8>, Vec<u8>>,
+    blob_id: Vec<u8>,
+    blob_data: Vec<u8>,
+) -> Result<(), CoreError> {
+    if blob_id.len() > MAX_CURSOR_BLOB_ID_BYTES || blob_data.len() > MAX_CURSOR_BLOB_BYTES {
+        return Err(protocol_error());
+    }
+    let previous = blobs.get(&blob_id).map(Vec::len).unwrap_or(0);
+    let total = blobs
+        .values()
+        .map(Vec::len)
+        .sum::<usize>()
+        .saturating_sub(previous)
+        .saturating_add(blob_data.len());
+    let count = blobs.len() + usize::from(!blobs.contains_key(&blob_id));
+    if count > MAX_CURSOR_BLOBS || total > MAX_CURSOR_BLOB_TOTAL_BYTES {
+        return Err(protocol_error());
+    }
+    blobs.insert(blob_id, blob_data);
+    Ok(())
+}
+
+fn encode_chat_request(
+    model_id: &str,
+    conversation_id: &str,
+    messages: &[ChatMessage],
+    state: &CursorTurnState,
+) -> Vec<u8> {
     let latest = messages
         .iter()
         .rev()
@@ -1263,7 +1335,7 @@ fn encode_chat_request(model_id: &str, conversation_id: &str, messages: &[ChatMe
 
     let mut run_request = Vec::new();
     let cursor_conversation_id = cursor_uuid(conversation_id);
-    pb_bytes(&mut run_request, 1, &[]);
+    pb_bytes(&mut run_request, 1, &state.checkpoint);
     pb_message(&mut run_request, 2, &action);
     pb_bytes(&mut run_request, 4, &[]);
     pb_string(&mut run_request, 5, &cursor_conversation_id);
@@ -1273,6 +1345,12 @@ fn encode_chat_request(model_id: &str, conversation_id: &str, messages: &[ChatMe
     pb_string(&mut run_request, 16, &cursor_conversation_id);
     pb_string(&mut run_request, 25, &generate_uuid());
     pb_varint(&mut run_request, 34, 0);
+    for (blob_id, blob_data) in &state.blobs {
+        let mut entry = Vec::new();
+        pb_bytes(&mut entry, 1, blob_id);
+        pb_bytes(&mut entry, 2, blob_data);
+        pb_message(&mut run_request, 17, &entry);
+    }
 
     let mut client_message = Vec::new();
     pb_message(&mut client_message, 1, &run_request);
@@ -1352,6 +1430,7 @@ struct DecodedAgentPayload {
     tool_requests: Vec<ToolRequest>,
     interaction_queries: Vec<InteractionQuery>,
     kv_requests: Vec<KvRequest>,
+    checkpoint: Option<Vec<u8>>,
     turn_ended: bool,
 }
 
@@ -1707,6 +1786,8 @@ fn decode_agent_message(
                     decode_interaction_update(sub, decoded)?;
                 } else if field == 2 {
                     decode_exec_server_message(sub, decoded)?;
+                } else if field == 3 {
+                    decoded.checkpoint = Some(sub.to_vec());
                 } else if field == 4 {
                     decode_kv_server_message(sub, decoded)?;
                 } else if field == 7 {
@@ -2266,8 +2347,9 @@ mod tests {
             role: "user".to_string(),
             content: "hello".to_string(),
         }];
-        let base = encode_chat_request("grok-4.7-low", "conv", &messages);
-        let max = encode_chat_request("grok-4.7-low@max", "conv", &messages);
+        let state = CursorTurnState::default();
+        let base = encode_chat_request("grok-4.7-low", "conv", &messages, &state);
+        let max = encode_chat_request("grok-4.7-low@max", "conv", &messages, &state);
         let base_payload = &base[5..];
         let max_payload = &max[5..];
         assert!(max_payload
@@ -2503,6 +2585,7 @@ mod tests {
         let base = format!("http://{address}");
         let client = CursorClient::new(&base, &base);
         let mut deltas = Vec::new();
+        let mut state = CursorTurnState::default();
         let text = client
             .stream_chat(
                 "fake-token",
@@ -2512,11 +2595,213 @@ mod tests {
                     role: "user".to_string(),
                     content: "hi".to_string(),
                 }],
+                &mut state,
                 &mut |delta| deltas.push(delta),
             )
             .unwrap();
         assert_eq!(text, "Hello");
         assert_eq!(deltas.len(), 2);
+    }
+
+    fn test_frame(payload: &[u8]) -> Vec<u8> {
+        let mut frame = vec![0u8];
+        frame.extend_from_slice(&(payload.len() as u32).to_be_bytes());
+        frame.extend_from_slice(payload);
+        frame
+    }
+
+    fn first_length_field(payload: &[u8], wanted: u32) -> Option<Vec<u8>> {
+        let mut pos = 0usize;
+        while pos < payload.len() {
+            let key = decode_varint(payload, &mut pos)?;
+            let field = (key >> 3) as u32;
+            let wire = (key & 7) as u8;
+            match wire {
+                0 => {
+                    decode_varint(payload, &mut pos)?;
+                }
+                2 => {
+                    let len = decode_varint(payload, &mut pos)? as usize;
+                    let end = pos.checked_add(len)?;
+                    if end > payload.len() {
+                        return None;
+                    }
+                    if field == wanted {
+                        return Some(payload[pos..end].to_vec());
+                    }
+                    pos = end;
+                }
+                _ => return None,
+            }
+        }
+        None
+    }
+
+    fn run_request_from_frame(frame: &[u8]) -> Vec<u8> {
+        let client = &frame[5..];
+        first_length_field(client, 1).expect("run request")
+    }
+
+    #[test]
+    fn chat_request_echoes_checkpoint_and_prefetch_blobs() {
+        let state = CursorTurnState {
+            checkpoint: b"prior-state".to_vec(),
+            blobs: vec![(b"blob".to_vec(), b"state".to_vec())],
+        };
+        let frame = encode_chat_request(
+            "gpt-5",
+            "conversation-1",
+            &[ChatMessage {
+                role: "user".to_string(),
+                content: "next".to_string(),
+            }],
+            &state,
+        );
+        let run = run_request_from_frame(&frame);
+        assert_eq!(
+            first_length_field(&run, 1).as_deref(),
+            Some(&b"prior-state"[..])
+        );
+        let blob = first_length_field(&run, 17).expect("prefetch blob");
+        assert_eq!(first_length_field(&blob, 1).as_deref(), Some(&b"blob"[..]));
+        assert_eq!(first_length_field(&blob, 2).as_deref(), Some(&b"state"[..]));
+    }
+
+    #[test]
+    fn checkpoint_update_is_decoded() {
+        let mut outer = Vec::new();
+        pb_bytes(&mut outer, 3, b"server-state");
+        let decoded = decode_chat_payload(&outer).expect("checkpoint");
+        assert_eq!(decoded.checkpoint.as_deref(), Some(&b"server-state"[..]));
+    }
+
+    #[test]
+    fn oversized_cursor_blob_is_rejected() {
+        let mut state = CursorTurnState {
+            checkpoint: Vec::new(),
+            blobs: vec![(b"blob".to_vec(), vec![0u8; MAX_CURSOR_BLOB_BYTES + 1])],
+        };
+        let error = validate_cursor_state(&state).unwrap_err();
+        assert_eq!(error.code, codes::UPSTREAM_PROTOCOL_ERROR);
+        state.blobs.clear();
+        state.checkpoint = vec![0u8; MAX_CURSOR_CHECKPOINT_BYTES + 1];
+        let error = validate_cursor_state(&state).unwrap_err();
+        assert_eq!(error.code, codes::UPSTREAM_PROTOCOL_ERROR);
+    }
+
+    #[test]
+    fn second_turn_sends_saved_checkpoint_and_blob() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+        let address = listener.local_addr().unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        thread::spawn(move || {
+            for turn in 0..2 {
+                let Ok((mut stream, _)) = listener.accept() else {
+                    return;
+                };
+                let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(2)));
+                let mut buffer = Vec::new();
+                let mut chunk = [0u8; 8192];
+                let marker = if turn == 0 {
+                    b"hi".as_slice()
+                } else {
+                    b"prior-state".as_slice()
+                };
+                loop {
+                    match stream.read(&mut chunk) {
+                        Ok(0) | Err(_) => break,
+                        Ok(read) => buffer.extend_from_slice(&chunk[..read]),
+                    }
+                    if buffer.windows(marker.len()).any(|window| window == marker) {
+                        break;
+                    }
+                }
+                let _ = tx.send(buffer);
+                let mut frames = Vec::new();
+                if turn == 0 {
+                    let mut set_args = Vec::new();
+                    pb_bytes(&mut set_args, 1, b"blob");
+                    pb_bytes(&mut set_args, 2, b"state");
+                    let mut kv_server = Vec::new();
+                    pb_varint(&mut kv_server, 1, 4);
+                    pb_message(&mut kv_server, 3, &set_args);
+                    let mut kv_outer = Vec::new();
+                    pb_message(&mut kv_outer, 4, &kv_server);
+                    frames.extend_from_slice(&test_frame(&kv_outer));
+
+                    let mut checkpoint = Vec::new();
+                    pb_bytes(&mut checkpoint, 3, b"prior-state");
+                    frames.extend_from_slice(&test_frame(&checkpoint));
+                }
+                let mut delta = Vec::new();
+                pb_string(&mut delta, 1, if turn == 0 { "Hello" } else { "Again" });
+                let mut interaction = Vec::new();
+                pb_message(&mut interaction, 1, &delta);
+                let mut outer = Vec::new();
+                pb_message(&mut outer, 1, &interaction);
+                frames.extend_from_slice(&test_frame(&outer));
+                let mut ended = Vec::new();
+                pb_message(&mut ended, 14, &[]);
+                let mut interaction = Vec::new();
+                pb_message(&mut interaction, 1, &ended);
+                let mut outer = Vec::new();
+                pb_message(&mut outer, 1, &interaction);
+                frames.extend_from_slice(&test_frame(&outer));
+                let header = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/connect+proto\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    frames.len()
+                );
+                let _ = stream.write_all(header.as_bytes());
+                let _ = stream.write_all(&frames);
+                loop {
+                    match stream.read(&mut chunk) {
+                        Ok(0) | Err(_) => break,
+                        Ok(_) => {}
+                    }
+                }
+            }
+        });
+        let base = format!("http://{address}");
+        let client = CursorClient::new(&base, &base);
+        let mut state = CursorTurnState::default();
+        let first = client
+            .stream_chat(
+                "fake-token",
+                "gpt-5",
+                "conversation-1",
+                &[ChatMessage {
+                    role: "user".to_string(),
+                    content: "hi".to_string(),
+                }],
+                &mut state,
+                &mut |_| {},
+            )
+            .unwrap();
+        assert_eq!(first, "Hello");
+        assert_eq!(state.checkpoint, b"prior-state");
+        assert_eq!(state.blobs, vec![(b"blob".to_vec(), b"state".to_vec())]);
+        let second = client
+            .stream_chat(
+                "fake-token",
+                "gpt-5",
+                "conversation-1",
+                &[ChatMessage {
+                    role: "user".to_string(),
+                    content: "next".to_string(),
+                }],
+                &mut state,
+                &mut |_| {},
+            )
+            .unwrap();
+        assert_eq!(second, "Again");
+        let _first_request = rx.recv().unwrap();
+        let second_request = rx.recv().unwrap();
+        assert!(second_request
+            .windows(b"prior-state".len())
+            .any(|window| window == b"prior-state"));
+        assert!(second_request
+            .windows(b"blob".len())
+            .any(|window| window == b"blob"));
     }
 
     #[test]
@@ -2529,6 +2814,7 @@ mod tests {
                 role: "user".to_string(),
                 content: "hello".to_string(),
             }],
+            &CursorTurnState::default(),
         );
         assert_eq!(frame[0], 0);
         let payload = &frame[5..];
