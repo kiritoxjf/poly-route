@@ -656,6 +656,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String providersModelTokenPrice(String input, String output) {
+    return '\$$input / \$$output';
+  }
+
+  @override
+  String providersModelMaxOutput(String limit) {
+    return 'out $limit';
+  }
+
+  @override
   String get chatSelectDefaultModel => 'Select default model';
 
   @override

@@ -1233,6 +1233,18 @@ abstract class AppLocalizations {
   /// **'{multiplier}x'**
   String providersModelPriceTag(String multiplier);
 
+  /// USD price per million input and output tokens.
+  ///
+  /// In en, this message translates to:
+  /// **'\${input} / \${output}'**
+  String providersModelTokenPrice(String input, String output);
+
+  /// Max output token tag on a model row.
+  ///
+  /// In en, this message translates to:
+  /// **'out {limit}'**
+  String providersModelMaxOutput(String limit);
+
   /// Select default model
   ///
   /// In en, this message translates to:

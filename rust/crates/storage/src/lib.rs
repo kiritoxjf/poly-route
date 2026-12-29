@@ -20,7 +20,7 @@ use thiserror::Error;
 use zeroize::Zeroize;
 
 /// Current schema version. Bump only by appending a migration.
-pub const SCHEMA_VERSION: u32 = 7;
+pub const SCHEMA_VERSION: u32 = 8;
 
 /// Provider kinds backed by API-key accounts: custom plus built-in presets.
 pub const API_KEY_PROVIDER_KINDS: &[&str] = &[
@@ -103,6 +103,14 @@ pub struct ModelRecord {
     pub context_token_limit: Option<u32>,
     pub context_token_limit_max: Option<u32>,
     pub price_milli: Option<u32>,
+    /// Max output tokens from models.dev, when known.
+    pub max_output_tokens: Option<u32>,
+    /// Comma-separated reasoning effort values from models.dev.
+    pub reasoning_levels: Option<String>,
+    /// USD per million input tokens, in micro-USD.
+    pub input_price_micros: Option<i64>,
+    /// USD per million output tokens, in micro-USD.
+    pub output_price_micros: Option<i64>,
     pub updated_at_ms: i64,
     pub enabled: bool,
 }
@@ -604,7 +612,8 @@ impl Storage {
             tx.execute(
                 "INSERT INTO models (provider_id, model_id, display_name, supports_thinking,
                  supports_images, updated_at_ms, context_token_limit, context_token_limit_max,
-                 price_milli) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                 price_milli, max_output_tokens, reasoning_levels, input_price_micros,
+                 output_price_micros) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
                 params![
                     provider_id,
                     model.model_id,
@@ -614,7 +623,11 @@ impl Storage {
                     now_ms,
                     model.context_token_limit.map(i64::from),
                     model.context_token_limit_max.map(i64::from),
-                    model.price_milli.map(i64::from)
+                    model.price_milli.map(i64::from),
+                    model.max_output_tokens.map(i64::from),
+                    model.reasoning_levels,
+                    model.input_price_micros,
+                    model.output_price_micros
                 ],
             )?;
         }
@@ -638,13 +651,20 @@ impl Storage {
             tx.execute(
                 "INSERT INTO models (provider_id, model_id, display_name, supports_thinking,
                  supports_images, updated_at_ms, context_token_limit, context_token_limit_max,
-                 price_milli) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+                 price_milli, max_output_tokens, reasoning_levels, input_price_micros,
+                 output_price_micros) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
                  ON CONFLICT(provider_id, model_id) DO UPDATE SET
                    display_name = excluded.display_name,
+                   supports_thinking = excluded.supports_thinking,
+                   supports_images = excluded.supports_images,
                    updated_at_ms = excluded.updated_at_ms,
                    context_token_limit = excluded.context_token_limit,
                    context_token_limit_max = excluded.context_token_limit_max,
-                   price_milli = excluded.price_milli",
+                   price_milli = excluded.price_milli,
+                   max_output_tokens = excluded.max_output_tokens,
+                   reasoning_levels = excluded.reasoning_levels,
+                   input_price_micros = excluded.input_price_micros,
+                   output_price_micros = excluded.output_price_micros",
                 params![
                     provider_id,
                     model.model_id,
@@ -654,7 +674,11 @@ impl Storage {
                     now_ms,
                     model.context_token_limit.map(i64::from),
                     model.context_token_limit_max.map(i64::from),
-                    model.price_milli.map(i64::from)
+                    model.price_milli.map(i64::from),
+                    model.max_output_tokens.map(i64::from),
+                    model.reasoning_levels,
+                    model.input_price_micros,
+                    model.output_price_micros
                 ],
             )?;
         }
@@ -713,7 +737,8 @@ impl Storage {
         let mut statement = self.connection.prepare(
             "SELECT m.provider_id, m.model_id, m.display_name, m.supports_thinking,
              m.supports_images, m.updated_at_ms, d.model_id IS NULL,
-             m.context_token_limit, m.context_token_limit_max, m.price_milli
+             m.context_token_limit, m.context_token_limit_max, m.price_milli,
+             m.max_output_tokens, m.reasoning_levels, m.input_price_micros, m.output_price_micros
              FROM models m LEFT JOIN disabled_models d USING (provider_id, model_id)
              WHERE m.provider_id = ?1 ORDER BY m.model_id ASC",
         )?;
@@ -729,6 +754,10 @@ impl Storage {
                 context_token_limit: row.get::<_, Option<i64>>(7)?.and_then(u32_from_i64),
                 context_token_limit_max: row.get::<_, Option<i64>>(8)?.and_then(u32_from_i64),
                 price_milli: row.get::<_, Option<i64>>(9)?.and_then(u32_from_i64),
+                max_output_tokens: row.get::<_, Option<i64>>(10)?.and_then(u32_from_i64),
+                reasoning_levels: row.get(11)?,
+                input_price_micros: row.get(12)?,
+                output_price_micros: row.get(13)?,
             })
         })?;
         let mut models = Vec::new();
@@ -748,7 +777,8 @@ impl Storage {
             .query_row(
                 "SELECT m.provider_id, m.model_id, m.display_name, m.supports_thinking,
                  m.supports_images, m.updated_at_ms, d.model_id IS NULL,
-                 m.context_token_limit, m.context_token_limit_max, m.price_milli
+                 m.context_token_limit, m.context_token_limit_max, m.price_milli,
+                 m.max_output_tokens, m.reasoning_levels, m.input_price_micros, m.output_price_micros
                  FROM models m LEFT JOIN disabled_models d USING (provider_id, model_id)
                  WHERE m.provider_id = ?1 AND m.model_id = ?2",
                 params![provider_id, model_id],
@@ -766,6 +796,10 @@ impl Storage {
                             .get::<_, Option<i64>>(8)?
                             .and_then(u32_from_i64),
                         price_milli: row.get::<_, Option<i64>>(9)?.and_then(u32_from_i64),
+                        max_output_tokens: row.get::<_, Option<i64>>(10)?.and_then(u32_from_i64),
+                        reasoning_levels: row.get(11)?,
+                        input_price_micros: row.get(12)?,
+                        output_price_micros: row.get(13)?,
                     })
                 },
             )
@@ -1120,6 +1154,17 @@ fn migrate(connection: &Connection) -> Result<(), StorageError> {
              COMMIT;",
         )?;
     }
+    if current < 8 {
+        connection.execute_batch(
+            "BEGIN;
+             ALTER TABLE models ADD COLUMN max_output_tokens INTEGER;
+             ALTER TABLE models ADD COLUMN reasoning_levels TEXT;
+             ALTER TABLE models ADD COLUMN input_price_micros INTEGER;
+             ALTER TABLE models ADD COLUMN output_price_micros INTEGER;
+             PRAGMA user_version = 8;
+             COMMIT;",
+        )?;
+    }
     Ok(())
 }
 
@@ -1257,6 +1302,10 @@ mod tests {
             context_token_limit: None,
             context_token_limit_max: None,
             price_milli: None,
+            max_output_tokens: None,
+            reasoning_levels: None,
+            input_price_micros: None,
+            output_price_micros: None,
             updated_at_ms: 2,
             enabled: true,
         };
@@ -1284,6 +1333,10 @@ mod tests {
                  ALTER TABLE models DROP COLUMN context_token_limit;
                  ALTER TABLE models DROP COLUMN context_token_limit_max;
                  ALTER TABLE models DROP COLUMN price_milli;
+                 ALTER TABLE models DROP COLUMN max_output_tokens;
+                 ALTER TABLE models DROP COLUMN reasoning_levels;
+                 ALTER TABLE models DROP COLUMN input_price_micros;
+                 ALTER TABLE models DROP COLUMN output_price_micros;
                  PRAGMA user_version = 2;",
             )
             .unwrap();
@@ -1426,6 +1479,10 @@ mod tests {
             context_token_limit: None,
             context_token_limit_max: None,
             price_milli: None,
+            max_output_tokens: None,
+            reasoning_levels: None,
+            input_price_micros: None,
+            output_price_micros: None,
             updated_at_ms: 10,
             enabled: true,
         }];
@@ -1458,6 +1515,10 @@ mod tests {
                  ALTER TABLE models DROP COLUMN context_token_limit;
                  ALTER TABLE models DROP COLUMN context_token_limit_max;
                  ALTER TABLE models DROP COLUMN price_milli;
+                 ALTER TABLE models DROP COLUMN max_output_tokens;
+                 ALTER TABLE models DROP COLUMN reasoning_levels;
+                 ALTER TABLE models DROP COLUMN input_price_micros;
+                 ALTER TABLE models DROP COLUMN output_price_micros;
                  PRAGMA user_version = 3;",
             )
             .unwrap();

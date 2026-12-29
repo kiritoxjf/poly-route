@@ -48,7 +48,7 @@ class _FakeCoreBridge implements CoreBridge {
     return const HandshakeView(
       contractVersion: kCoreContractVersion,
       coreVersion: '0.1.0',
-      schemaVersion: 7,
+      schemaVersion: 8,
       capabilities: ['dev.echo', 'provider.subscription.cursor', 'chat.cursor'],
       initializedAtMs: 0,
     );
@@ -291,10 +291,14 @@ class _FakeCoreBridge implements CoreBridge {
       const ModelView(
         providerId: '',
         modelId: 'gpt-local',
-        displayName: 'gpt-local',
-        supportsThinking: false,
+        displayName: 'Local GPT',
+        supportsThinking: true,
         supportsImages: false,
         updatedAtMs: 1,
+        contextTokenLimit: 128000,
+        maxOutputTokens: 16000,
+        inputPriceMicros: 2000000,
+        outputPriceMicros: 10000000,
       ),
     ];
   }
@@ -347,10 +351,14 @@ class _FakeCoreBridge implements CoreBridge {
         ModelView(
           providerId: providerId,
           modelId: 'gpt-local',
-          displayName: 'gpt-local',
-          supportsThinking: false,
+          displayName: 'Local GPT',
+          supportsThinking: true,
           supportsImages: false,
           updatedAtMs: 2,
+          contextTokenLimit: 128000,
+          maxOutputTokens: 16000,
+          inputPriceMicros: 2000000,
+          outputPriceMicros: 10000000,
         ),
       ];
     }
@@ -1162,6 +1170,11 @@ void main() {
       findsOneWidget,
     );
     expect(find.text(l10n.providersCustomFetchedModels), findsOneWidget);
+    expect(find.text('Local GPT'), findsOneWidget);
+    expect(
+      find.text('gpt-local · 128k · \$2 / \$10'),
+      findsOneWidget,
+    );
   });
 
   testWidgets(

@@ -9,7 +9,9 @@
 #![allow(clippy::result_large_err)]
 
 mod custom;
+mod models_dev;
 pub use custom::CustomClient;
+pub use models_dev::{ModelMeta, ModelsDevCatalog, ModelsDevClient};
 
 use std::time::Duration;
 

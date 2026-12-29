@@ -1555,6 +1555,10 @@ impl SseDecode for crate::api::ModelDto {
         let mut var_contextTokenLimit = <Option<u32>>::sse_decode(deserializer);
         let mut var_contextTokenLimitMax = <Option<u32>>::sse_decode(deserializer);
         let mut var_priceMilli = <Option<u32>>::sse_decode(deserializer);
+        let mut var_maxOutputTokens = <Option<u32>>::sse_decode(deserializer);
+        let mut var_reasoningLevels = <Option<String>>::sse_decode(deserializer);
+        let mut var_inputPriceMicros = <Option<i64>>::sse_decode(deserializer);
+        let mut var_outputPriceMicros = <Option<i64>>::sse_decode(deserializer);
         let mut var_updatedAtMs = <i64>::sse_decode(deserializer);
         let mut var_enabled = <Option<bool>>::sse_decode(deserializer);
         return crate::api::ModelDto {
@@ -1566,6 +1570,10 @@ impl SseDecode for crate::api::ModelDto {
             context_token_limit: var_contextTokenLimit,
             context_token_limit_max: var_contextTokenLimitMax,
             price_milli: var_priceMilli,
+            max_output_tokens: var_maxOutputTokens,
+            reasoning_levels: var_reasoningLevels,
+            input_price_micros: var_inputPriceMicros,
+            output_price_micros: var_outputPriceMicros,
             updated_at_ms: var_updatedAtMs,
             enabled: var_enabled,
         };
@@ -2361,6 +2369,10 @@ impl flutter_rust_bridge::IntoDart for crate::api::ModelDto {
             self.context_token_limit.into_into_dart().into_dart(),
             self.context_token_limit_max.into_into_dart().into_dart(),
             self.price_milli.into_into_dart().into_dart(),
+            self.max_output_tokens.into_into_dart().into_dart(),
+            self.reasoning_levels.into_into_dart().into_dart(),
+            self.input_price_micros.into_into_dart().into_dart(),
+            self.output_price_micros.into_into_dart().into_dart(),
             self.updated_at_ms.into_into_dart().into_dart(),
             self.enabled.into_into_dart().into_dart(),
         ]
@@ -2999,6 +3011,10 @@ impl SseEncode for crate::api::ModelDto {
         <Option<u32>>::sse_encode(self.context_token_limit, serializer);
         <Option<u32>>::sse_encode(self.context_token_limit_max, serializer);
         <Option<u32>>::sse_encode(self.price_milli, serializer);
+        <Option<u32>>::sse_encode(self.max_output_tokens, serializer);
+        <Option<String>>::sse_encode(self.reasoning_levels, serializer);
+        <Option<i64>>::sse_encode(self.input_price_micros, serializer);
+        <Option<i64>>::sse_encode(self.output_price_micros, serializer);
         <i64>::sse_encode(self.updated_at_ms, serializer);
         <Option<bool>>::sse_encode(self.enabled, serializer);
     }

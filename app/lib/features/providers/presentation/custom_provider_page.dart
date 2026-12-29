@@ -6,10 +6,20 @@ import 'package:material_ui/material_ui.dart';
 import 'package:polyroute/core/errors/core_error_l10n.dart';
 import 'package:polyroute/core/ffi/core_bridge.dart';
 import 'package:polyroute/core/ffi/core_providers.dart';
+import 'package:polyroute/core/models/model_catalog.dart';
 import 'package:polyroute/core/theme/polyroute_theme.dart';
+import 'package:polyroute/core/theme/polyroute_tokens.dart';
 import 'package:polyroute/core/widgets/polyroute_page.dart';
 import 'package:polyroute/features/providers/presentation/provider_presets.dart';
 import 'package:polyroute/l10n/generated/app_localizations.dart';
+
+String _formatUsd(int micros) {
+  final dollars = micros / 1000000;
+  if (dollars == dollars.roundToDouble()) return dollars.round().toString();
+  var text = dollars.toStringAsFixed(4);
+  text = text.replaceFirst(RegExp(r'0+$'), '');
+  return text.replaceFirst(RegExp(r'\.$'), '');
+}
 
 const _protocols = <(String, String)>[
   ('openai_chat', 'providersProtocolOpenAiChat'),
@@ -503,16 +513,30 @@ class _CustomProviderPageState extends ConsumerState<CustomProviderPage> {
                         : model.displayName,
                     style: context.monoText(color: colors.ink),
                   ),
-                  subtitle: model.displayName == model.modelId
-                      ? null
-                      : Text(
-                          model.modelId,
-                          style: context.monoText(color: colors.inkMuted),
-                        ),
+                  subtitle: _fetchedSubtitle(model, colors),
                 ),
               ),
         ],
       ),
+    );
+  }
+
+  Widget? _fetchedSubtitle(ModelView model, PolyRouteColors colors) {
+    final parts = <String>[
+      if (model.displayName != model.modelId) model.modelId,
+      if (model.contextTokenLimit case final limit?)
+        formatContextWindow(limit),
+      if (model.inputPriceMicros case final input?)
+        if (model.outputPriceMicros case final output?)
+          AppLocalizations.of(context).providersModelTokenPrice(
+            _formatUsd(input),
+            _formatUsd(output),
+          ),
+    ];
+    if (parts.isEmpty) return null;
+    return Text(
+      parts.join(' · '),
+      style: context.monoText(color: colors.inkMuted),
     );
   }
 

@@ -23,8 +23,8 @@ use polyroute_core::{
 };
 use polyroute_protocol::{check_base_url, ProtocolKind, ProtocolMessage};
 use polyroute_provider::{
-    generate_pkce, generate_uuid, ChatDelta, ChatMessage, CursorClient, CustomClient, PlanUsage,
-    PollOutcome,
+    generate_pkce, generate_uuid, ChatDelta, ChatMessage, CursorClient, CustomClient, ModelMeta,
+    ModelsDevClient, PlanUsage, PollOutcome,
 };
 use polyroute_storage::{
     is_api_key_provider_kind, AssistantTurnMeta, ChatMessageRecord, ConversationRecord,
@@ -374,6 +374,7 @@ struct CoreEngine {
     storage: Storage,
     client: CursorClient,
     custom: CustomClient,
+    models_dev: ModelsDevClient,
     pending_auth: HashMap<String, PendingAuth>,
 }
 
@@ -452,6 +453,7 @@ impl CoreRuntime {
             storage,
             client: CursorClient::new(&api_base, &login_base),
             custom: CustomClient::new(),
+            models_dev: ModelsDevClient::new(PathBuf::from(&init.data_dir).as_path()),
             pending_auth: HashMap::new(),
         };
         let _ = &mut engine;
@@ -693,6 +695,14 @@ pub struct ModelDto {
     pub context_token_limit_max: Option<u32>,
     /// Account-relative price multiplier in thousandths. `1000` means `1x`.
     pub price_milli: Option<u32>,
+    /// Max output tokens from models.dev, when known.
+    pub max_output_tokens: Option<u32>,
+    /// Comma-separated reasoning effort values from models.dev.
+    pub reasoning_levels: Option<String>,
+    /// USD per million input tokens, in micro-USD.
+    pub input_price_micros: Option<i64>,
+    /// USD per million output tokens, in micro-USD.
+    pub output_price_micros: Option<i64>,
     pub updated_at_ms: i64,
     pub enabled: Option<bool>,
 }
@@ -1079,6 +1089,10 @@ impl CoreEngine {
                 context_token_limit: model.context_token_limit,
                 context_token_limit_max: model.context_token_limit_max,
                 price_milli: model.price_milli,
+                max_output_tokens: None,
+                reasoning_levels: None,
+                input_price_micros: None,
+                output_price_micros: None,
                 updated_at_ms: now,
                 enabled: true,
             })
@@ -1104,7 +1118,8 @@ impl CoreEngine {
             .fetch_models(protocol, base_url, &api_key, provider.allow_insecure_http)
             .map_err(sanitize_provider_error)?;
         let now = now_ms();
-        let records = catalog_records(&provider.id, models, now);
+        let mut records = catalog_records(&provider.id, models, now);
+        self.enrich_records(&provider.kind, provider.base_url.as_deref(), &mut records);
         self.storage
             .insert_models(&provider.id, &records, now)
             .map_err(CoreError::from)?;
@@ -1161,7 +1176,8 @@ impl CoreEngine {
             .upsert_account(&provider.id, name, request.api_key.trim(), "", now)
             .map_err(CoreError::from)?;
         if !model_ids.is_empty() {
-            let records = manual_records(&provider.id, &model_ids, now);
+            let mut records = manual_records(&provider.id, &model_ids, now);
+            self.enrich_records(kind, Some(&endpoint.base_url), &mut records);
             self.storage
                 .insert_models(&provider.id, &records, now)
                 .map_err(CoreError::from)?;
@@ -1240,7 +1256,8 @@ impl CoreEngine {
             ));
         }
         let now = now_ms();
-        let records = manual_records(provider_id, &model_ids, now);
+        let mut records = manual_records(provider_id, &model_ids, now);
+        self.enrich_records(&provider.kind, provider.base_url.as_deref(), &mut records);
         self.storage
             .insert_models(provider_id, &records, now)
             .map_err(CoreError::from)?;
@@ -1509,6 +1526,10 @@ fn model_dto(row: &ModelRecord) -> ModelDto {
         context_token_limit: row.context_token_limit,
         context_token_limit_max: row.context_token_limit_max,
         price_milli: row.price_milli,
+        max_output_tokens: row.max_output_tokens,
+        reasoning_levels: row.reasoning_levels.clone(),
+        input_price_micros: row.input_price_micros,
+        output_price_micros: row.output_price_micros,
         updated_at_ms: row.updated_at_ms,
         enabled: Some(row.enabled),
     }
@@ -1573,6 +1594,10 @@ fn catalog_records(
             context_token_limit: None,
             context_token_limit_max: None,
             price_milli: None,
+            max_output_tokens: None,
+            reasoning_levels: None,
+            input_price_micros: None,
+            output_price_micros: None,
             updated_at_ms: now_ms,
             enabled: true,
         })
@@ -1614,10 +1639,51 @@ fn manual_records(provider_id: &str, model_ids: &[String], now_ms: i64) -> Vec<M
             context_token_limit: None,
             context_token_limit_max: None,
             price_milli: None,
+            max_output_tokens: None,
+            reasoning_levels: None,
+            input_price_micros: None,
+            output_price_micros: None,
             updated_at_ms: now_ms,
             enabled: true,
         })
         .collect()
+}
+
+impl CoreEngine {
+    fn enrich_records(&self, kind: &str, base_url: Option<&str>, records: &mut [ModelRecord]) {
+        if kind == "cursor" || records.is_empty() {
+            return;
+        }
+        let catalog = self.models_dev.load();
+        for record in records {
+            if let Some(meta) = catalog.lookup(kind, base_url, &record.model_id) {
+                apply_meta(record, meta);
+            }
+        }
+    }
+}
+
+fn apply_meta(record: &mut ModelRecord, meta: &ModelMeta) {
+    let bare_name = record.display_name.trim().is_empty()
+        || record.display_name == record.model_id
+        || record
+            .model_id
+            .rsplit_once('/')
+            .is_some_and(|(_, rest)| record.display_name == rest);
+    if bare_name && !meta.name.trim().is_empty() {
+        record.display_name = meta.name.clone();
+    }
+    if record.context_token_limit.is_none() {
+        record.context_token_limit = meta.context;
+    }
+    record.max_output_tokens = meta.output;
+    record.supports_thinking = record.supports_thinking || meta.reasoning;
+    record.supports_images = record.supports_images || meta.image;
+    if !meta.efforts.is_empty() {
+        record.reasoning_levels = Some(meta.efforts.join(","));
+    }
+    record.input_price_micros = meta.input_price_micros;
+    record.output_price_micros = meta.output_price_micros;
 }
 
 fn chat_backend(
@@ -1775,21 +1841,9 @@ pub fn provider_probe_models(request: ProviderProbeDto) -> Result<Vec<ModelDto>,
                 request.allow_insecure_http,
             )
             .map_err(sanitize_provider_error)?;
-        Ok(models
-            .into_iter()
-            .map(|model| ModelDto {
-                provider_id: String::new(),
-                model_id: model.id,
-                display_name: model.display_name,
-                supports_thinking: false,
-                supports_images: false,
-                context_token_limit: None,
-                context_token_limit_max: None,
-                price_milli: None,
-                updated_at_ms: 0,
-                enabled: Some(true),
-            })
-            .collect())
+        let mut records = catalog_records("", models, 0);
+        engine.enrich_records("custom", Some(&request.base_url), &mut records);
+        Ok(records.iter().map(model_dto).collect())
     })
 }
 
@@ -2076,6 +2130,7 @@ mod tests {
     use polyroute_core::ERROR_CODE_REGISTRY;
 
     fn init(version: &str) -> CoreInitDto {
+        std::env::set_var("POLYROUTE_MODELS_DEV_URL", "offline");
         CoreInitDto {
             client_contract_version: version.to_string(),
             app_version: "0.1.0".to_string(),
@@ -2119,6 +2174,10 @@ mod tests {
                     context_token_limit: None,
                     context_token_limit_max: None,
                     price_milli: None,
+                    max_output_tokens: None,
+                    reasoning_levels: None,
+                    input_price_micros: None,
+                    output_price_micros: None,
                     updated_at_ms: 1,
                     enabled: true,
                 }],
@@ -2280,6 +2339,40 @@ mod tests {
     }
 
     #[test]
+    fn manual_models_are_enriched_from_the_offline_seed() {
+        let mut runtime = CoreRuntime::default();
+        let request = init(CONTRACT_VERSION);
+        let data_dir = request.data_dir.clone();
+        runtime.initialize(request).unwrap();
+        let engine = runtime.engine_mut().unwrap();
+        let provider = engine
+            .create_custom_provider(ProviderCreateDto {
+                name: "ChatGPT".to_string(),
+                protocol: "openai_chat".to_string(),
+                base_url: "https://api.openai.com/v1".to_string(),
+                api_key: "preset-key".to_string(),
+                allow_insecure_http: false,
+                model_ids: vec!["gpt-4o".to_string()],
+                kind: "chatgpt".to_string(),
+            })
+            .unwrap();
+        let models = engine.list_models(&provider.id).unwrap();
+        let model = models
+            .iter()
+            .find(|item| item.model_id == "gpt-4o")
+            .unwrap();
+        assert_eq!(model.display_name, "GPT-4o");
+        assert_eq!(model.context_token_limit, Some(128000));
+        assert_eq!(model.max_output_tokens, Some(16384));
+        assert_eq!(model.input_price_micros, Some(2_500_000));
+        assert_eq!(model.output_price_micros, Some(10_000_000));
+        assert!(model.supports_images);
+        assert_eq!(model.price_milli, None);
+        drop(runtime);
+        std::fs::remove_dir_all(data_dir).unwrap();
+    }
+
+    #[test]
     fn api_key_presets_validate_kind_and_key_requirements() {
         let mut runtime = CoreRuntime::default();
         let request = init(CONTRACT_VERSION);
@@ -2397,7 +2490,7 @@ mod tests {
             ]
         );
 
-        let newer_client = runtime.initialize(init("1.12.0")).unwrap_err();
+        let newer_client = runtime.initialize(init("1.13.0")).unwrap_err();
         assert_eq!(newer_client.code, "core.contract_incompatible");
         assert!(runtime.handshake().is_err());
     }

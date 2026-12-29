@@ -761,6 +761,21 @@
   },
 
   "providersModelPriceTag": "{multiplier}x",
+  "providersModelTokenPrice": "${input} / ${output}",
+  "@providersModelTokenPrice": {
+    "description": "USD price per million input and output tokens.",
+    "placeholders": {
+      "input": { "type": "String" },
+      "output": { "type": "String" }
+    }
+  },
+  "providersModelMaxOutput": "out {limit}",
+  "@providersModelMaxOutput": {
+    "description": "Max output token tag on a model row.",
+    "placeholders": {
+      "limit": { "type": "String" }
+    }
+  },
   "@providersModelPriceTag": {
     "description": "Account-relative price multiplier tag on a model row.",
     "placeholders": {

@@ -970,6 +970,14 @@ class _ProviderDetailPageState extends ConsumerState<ProviderDetailPage> {
                         label: l10n.providersModelPriceTag(
                           _formatMultiplier(price),
                         ),
+                      )
+                    else if (_groupTokenPrice(group) case final price?)
+                      _Tag(label: price),
+                    if (_groupMaxOutput(group) case final limit?)
+                      _Tag(
+                        label: l10n.providersModelMaxOutput(
+                          formatContextWindow(limit),
+                        ),
                       ),
                   ],
                 ),
@@ -1010,6 +1018,27 @@ class _ProviderDetailPageState extends ConsumerState<ProviderDetailPage> {
     for (final variant in group.variants) {
       final price = variant.model.priceMilli;
       if (price != null) return price;
+    }
+    return null;
+  }
+
+  String? _groupTokenPrice(ModelGroup group) {
+    for (final variant in group.variants) {
+      final input = variant.model.inputPriceMicros;
+      final output = variant.model.outputPriceMicros;
+      if (input == null || output == null) continue;
+      return AppLocalizations.of(context).providersModelTokenPrice(
+        _formatUsd(input),
+        _formatUsd(output),
+      );
+    }
+    return null;
+  }
+
+  int? _groupMaxOutput(ModelGroup group) {
+    for (final variant in group.variants) {
+      final limit = variant.model.maxOutputTokens;
+      if (limit != null) return limit;
     }
     return null;
   }
@@ -1109,6 +1138,14 @@ class _ProviderDetailPageState extends ConsumerState<ProviderDetailPage> {
       _ => l10n.providersProtocolGemini,
     };
   }
+}
+
+String _formatUsd(int micros) {
+  final dollars = micros / 1000000;
+  if (dollars == dollars.roundToDouble()) return dollars.round().toString();
+  var text = dollars.toStringAsFixed(4);
+  text = text.replaceFirst(RegExp(r'0+$'), '');
+  return text.replaceFirst(RegExp(r'\.$'), '');
 }
 
 String _formatMultiplier(int priceMilli) {

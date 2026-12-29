@@ -1500,8 +1500,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ModelDto dco_decode_model_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 10)
-      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    if (arr.length != 14)
+      throw Exception('unexpected arr length: expect 14 but see ${arr.length}');
     return ModelDto(
       providerId: dco_decode_String(arr[0]),
       modelId: dco_decode_String(arr[1]),
@@ -1511,8 +1511,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       contextTokenLimit: dco_decode_opt_box_autoadd_u_32(arr[5]),
       contextTokenLimitMax: dco_decode_opt_box_autoadd_u_32(arr[6]),
       priceMilli: dco_decode_opt_box_autoadd_u_32(arr[7]),
-      updatedAtMs: dco_decode_i_64(arr[8]),
-      enabled: dco_decode_opt_box_autoadd_bool(arr[9]),
+      maxOutputTokens: dco_decode_opt_box_autoadd_u_32(arr[8]),
+      reasoningLevels: dco_decode_opt_String(arr[9]),
+      inputPriceMicros: dco_decode_opt_box_autoadd_i_64(arr[10]),
+      outputPriceMicros: dco_decode_opt_box_autoadd_i_64(arr[11]),
+      updatedAtMs: dco_decode_i_64(arr[12]),
+      enabled: dco_decode_opt_box_autoadd_bool(arr[13]),
     );
   }
 
@@ -2314,6 +2318,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       deserializer,
     );
     var var_priceMilli = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_maxOutputTokens = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_reasoningLevels = sse_decode_opt_String(deserializer);
+    var var_inputPriceMicros = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_outputPriceMicros = sse_decode_opt_box_autoadd_i_64(deserializer);
     var var_updatedAtMs = sse_decode_i_64(deserializer);
     var var_enabled = sse_decode_opt_box_autoadd_bool(deserializer);
     return ModelDto(
@@ -2325,6 +2333,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       contextTokenLimit: var_contextTokenLimit,
       contextTokenLimitMax: var_contextTokenLimitMax,
       priceMilli: var_priceMilli,
+      maxOutputTokens: var_maxOutputTokens,
+      reasoningLevels: var_reasoningLevels,
+      inputPriceMicros: var_inputPriceMicros,
+      outputPriceMicros: var_outputPriceMicros,
       updatedAtMs: var_updatedAtMs,
       enabled: var_enabled,
     );
@@ -3156,6 +3168,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_u_32(self.contextTokenLimit, serializer);
     sse_encode_opt_box_autoadd_u_32(self.contextTokenLimitMax, serializer);
     sse_encode_opt_box_autoadd_u_32(self.priceMilli, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.maxOutputTokens, serializer);
+    sse_encode_opt_String(self.reasoningLevels, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.inputPriceMicros, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.outputPriceMicros, serializer);
     sse_encode_i_64(self.updatedAtMs, serializer);
     sse_encode_opt_box_autoadd_bool(self.enabled, serializer);
   }

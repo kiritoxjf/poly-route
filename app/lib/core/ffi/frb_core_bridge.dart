@@ -527,6 +527,10 @@ ModelView _mapModel(rust.ModelDto dto) {
     contextTokenLimit: dto.contextTokenLimit,
     contextTokenLimitMax: dto.contextTokenLimitMax,
     priceMilli: dto.priceMilli,
+    maxOutputTokens: dto.maxOutputTokens,
+    reasoningLevels: dto.reasoningLevels,
+    inputPriceMicros: dto.inputPriceMicros?.toInt(),
+    outputPriceMicros: dto.outputPriceMicros?.toInt(),
   );
 }
 

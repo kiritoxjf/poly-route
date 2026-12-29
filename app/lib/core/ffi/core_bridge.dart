@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 ///
 /// Must be compatible with the Rust Core `CONTRACT_VERSION`: equal major and
 /// client minor not newer than Core minor.
-const String kCoreContractVersion = '1.11.0';
+const String kCoreContractVersion = '1.12.0';
 
 /// App version shown in About and sent during Core initialization.
 const String kAppVersion = '0.1.0';
@@ -172,6 +172,10 @@ class ModelView {
     this.contextTokenLimit,
     this.contextTokenLimitMax,
     this.priceMilli,
+    this.maxOutputTokens,
+    this.reasoningLevels,
+    this.inputPriceMicros,
+    this.outputPriceMicros,
   });
 
   final String providerId;
@@ -184,6 +188,10 @@ class ModelView {
   final int? contextTokenLimit;
   final int? contextTokenLimitMax;
   final int? priceMilli;
+  final int? maxOutputTokens;
+  final String? reasoningLevels;
+  final int? inputPriceMicros;
+  final int? outputPriceMicros;
 }
 
 /// Persisted conversation summary.

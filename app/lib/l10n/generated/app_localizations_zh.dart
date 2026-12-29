@@ -619,6 +619,16 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String providersModelTokenPrice(String input, String output) {
+    return '\$$input / \$$output';
+  }
+
+  @override
+  String providersModelMaxOutput(String limit) {
+    return '输出 $limit';
+  }
+
+  @override
   String get chatSelectDefaultModel => '选择默认模型';
 
   @override

@@ -199,6 +199,8 @@
   "providersPlanUsageAmounts": "已用 {spent} · 上限 {limit} · 余额 {remaining}",
   "providersPlanUsageResets": "{date} 重置",
   "providersModelPriceTag": "{multiplier}x",
+  "providersModelTokenPrice": "${input} / ${output}",
+  "providersModelMaxOutput": "输出 {limit}",
   "chatSelectDefaultModel": "选择默认模型",
   "chatGoProviders": "前往供应商",
   "chatNoDefaultModelTitle": "尚未选择默认模型",
