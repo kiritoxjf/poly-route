@@ -189,6 +189,7 @@ class _FakeCoreBridge implements CoreBridge {
   List<ProviderView> customProviders = [];
   bool failFetch = false;
   int probeCalls = 0;
+  String? lastCreatedKind;
 
   @override
   Future<ProviderView> providerSetEnabled({
@@ -231,10 +232,12 @@ class _FakeCoreBridge implements CoreBridge {
     required String apiKey,
     required bool allowInsecureHttp,
     required List<String> modelIds,
+    String kind = 'custom',
   }) async {
+    lastCreatedKind = kind;
     final view = ProviderView(
       id: 'prov-custom',
-      kind: 'custom',
+      kind: kind,
       name: name,
       protocol: protocol,
       baseUrl: baseUrl,
@@ -704,6 +707,8 @@ void main() {
     await tester.tap(addProvider);
     await tester.pumpAndSettle();
     expect(find.text(l10n.providersQuickAddTitle), findsOneWidget);
+    expect(find.text(l10n.providersQuickAddSubscription), findsOneWidget);
+    expect(find.text(l10n.providersQuickAddApi), findsOneWidget);
     expect(find.text(l10n.providersCursorName), findsOneWidget);
     final customAdd = find.byKey(const ValueKey('quick_add_custom'));
     expect(customAdd, findsOneWidget);
@@ -718,6 +723,17 @@ void main() {
       find.ancestor(of: customAdd, matching: find.byType(PolyRoutePage)),
     );
     expect(customRect.center.dx, greaterThan(addPageRect.center.dx));
+    final messageRect = tester.getRect(
+      find.text(l10n.providersQuickAddMessage),
+    );
+    expect(messageRect.center.dy, closeTo(customRect.center.dy, 8));
+    expect(messageRect.right, lessThanOrEqualTo(customRect.left));
+    expect(
+      customRect.bottom,
+      lessThan(
+        tester.getRect(find.text(l10n.providersQuickAddSubscription)).top,
+      ),
+    );
     expect(find.text(l10n.providersCursorSubtitle), findsNothing);
     final cursorItem = find.byKey(const ValueKey('quick_add_cursor'));
     expect(cursorItem, findsOneWidget);
@@ -801,10 +817,7 @@ void main() {
     await tester.tap(find.text('gpt-5 @ 200k·Work Cursor').hitTestable());
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('gpt-5 @ 200k·Work Cursor').hitTestable(),
-      findsOneWidget,
-    );
+    expect(find.text('gpt-5 @ 200k·Work Cursor').hitTestable(), findsOneWidget);
     expect(bridge.defaultModel?.modelId, 'gpt-5');
   });
 
@@ -1240,6 +1253,130 @@ void main() {
       expect(find.text(l10n.providersSubscriptionTag), findsNothing);
     },
   );
+
+  testWidgets('adds the ChatGPT API key preset from quick add', (tester) async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    final bridge = _FakeCoreBridge();
+    await tester.pumpWidget(_buildApp(bridge));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(l10n.tabProviders));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(OutlinedButton, l10n.providersAddAction),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('quick_add_chatgpt')), findsOneWidget);
+    expect(find.text(l10n.providersChatGptName), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('quick_add_chatgpt')));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.providersChatGptName), findsWidgets);
+    final name = tester.widget<TextField>(
+      find.byKey(const ValueKey('custom_provider_name')),
+    );
+    final baseUrl = tester.widget<TextField>(
+      find.byKey(const ValueKey('custom_provider_base_url')),
+    );
+    expect(name.controller?.text, 'ChatGPT');
+    expect(baseUrl.controller?.text, 'https://api.openai.com/v1');
+    expect(find.text(l10n.providersChatGptApiKeyHint), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('custom_provider_save')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(l10n.providersPresetApiKeyRequired('ChatGPT')),
+      findsOneWidget,
+    );
+    expect(bridge.customProviders, isEmpty);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('custom_provider_api_key')),
+      'fake-openai-key',
+    );
+    await tester.tap(find.byKey(const ValueKey('custom_provider_save')));
+    await tester.pumpAndSettle();
+
+    expect(bridge.lastCreatedKind, 'chatgpt');
+    expect(bridge.customProviders, hasLength(1));
+    expect(bridge.customProviders.single.kind, 'chatgpt');
+    expect(find.text(l10n.providersChatGptName), findsOneWidget);
+    expect(find.text(l10n.providersSubscriptionTag), findsNothing);
+  });
+
+  testWidgets('adds built-in API key presets from quick add', (tester) async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    final bridge = _FakeCoreBridge();
+    await tester.pumpWidget(_buildApp(bridge));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(l10n.tabProviders));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(OutlinedButton, l10n.providersAddAction),
+    );
+    await tester.pumpAndSettle();
+
+    final anthropicItem = find.byKey(const ValueKey('quick_add_anthropic'));
+    await tester.ensureVisible(anthropicItem);
+    await tester.pumpAndSettle();
+    await tester.tap(anthropicItem);
+    await tester.pumpAndSettle();
+
+    final name = tester.widget<TextField>(
+      find.byKey(const ValueKey('custom_provider_name')),
+    );
+    final baseUrl = tester.widget<TextField>(
+      find.byKey(const ValueKey('custom_provider_base_url')),
+    );
+    expect(name.controller?.text, 'Anthropic');
+    expect(baseUrl.controller?.text, 'https://api.anthropic.com');
+    expect(find.text(l10n.providersPresetApiKeyHint), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('custom_provider_save')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(l10n.providersPresetApiKeyRequired('Anthropic')),
+      findsOneWidget,
+    );
+    expect(bridge.customProviders, isEmpty);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('custom_provider_api_key')),
+      'fake-anthropic-key',
+    );
+    await tester.tap(find.byKey(const ValueKey('custom_provider_save')));
+    await tester.pumpAndSettle();
+    expect(bridge.lastCreatedKind, 'anthropic');
+    expect(bridge.customProviders.single.kind, 'anthropic');
+    expect(bridge.customProviders.single.protocol, 'anthropic_messages');
+    expect(bridge.customProviders.single.baseUrl, 'https://api.anthropic.com');
+
+    // Local presets allow an empty key and explain the cleartext endpoint.
+    bridge.customProviders.clear();
+    await tester.tap(
+      find.widgetWithText(OutlinedButton, l10n.providersAddAction),
+    );
+    await tester.pumpAndSettle();
+    final ollamaItem = find.byKey(const ValueKey('quick_add_ollama'));
+    await tester.ensureVisible(ollamaItem);
+    await tester.pumpAndSettle();
+    await tester.tap(ollamaItem);
+    await tester.pumpAndSettle();
+    final ollamaBaseUrl = tester.widget<TextField>(
+      find.byKey(const ValueKey('custom_provider_base_url')),
+    );
+    expect(ollamaBaseUrl.controller?.text, 'http://localhost:11434/v1');
+    expect(find.text(l10n.providersCustomApiKeyHint), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('custom_provider_save')));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.providersCleartextTitle), findsOneWidget);
+    await tester.tap(find.text(l10n.providersCleartextContinue));
+    await tester.pumpAndSettle();
+    expect(bridge.lastCreatedKind, 'ollama');
+    expect(bridge.customProviders, hasLength(1));
+    expect(bridge.customProviders.single.kind, 'ollama');
+  });
 
   testWidgets('opens provider detail to manage accounts and models', (
     tester,

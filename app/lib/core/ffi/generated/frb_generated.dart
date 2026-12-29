@@ -1601,8 +1601,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ProviderCreateDto dco_decode_provider_create_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return ProviderCreateDto(
       name: dco_decode_String(arr[0]),
       protocol: dco_decode_String(arr[1]),
@@ -1610,6 +1610,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       apiKey: dco_decode_String(arr[3]),
       allowInsecureHttp: dco_decode_bool(arr[4]),
       modelIds: dco_decode_list_String(arr[5]),
+      kind: dco_decode_String(arr[6]),
     );
   }
 
@@ -2477,6 +2478,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_apiKey = sse_decode_String(deserializer);
     var var_allowInsecureHttp = sse_decode_bool(deserializer);
     var var_modelIds = sse_decode_list_String(deserializer);
+    var var_kind = sse_decode_String(deserializer);
     return ProviderCreateDto(
       name: var_name,
       protocol: var_protocol,
@@ -2484,6 +2486,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       apiKey: var_apiKey,
       allowInsecureHttp: var_allowInsecureHttp,
       modelIds: var_modelIds,
+      kind: var_kind,
     );
   }
 
@@ -3296,6 +3299,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.apiKey, serializer);
     sse_encode_bool(self.allowInsecureHttp, serializer);
     sse_encode_list_String(self.modelIds, serializer);
+    sse_encode_String(self.kind, serializer);
   }
 
   @protected

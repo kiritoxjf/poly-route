@@ -144,7 +144,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get providersCustomAddAction => '自定义供应商';
 
   @override
-  String get providersQuickAddMessage => '选择要连接的供应商。';
+  String get providersQuickAddMessage => '订阅账号与 API 密钥供应商分开添加。';
+
+  @override
+  String get providersQuickAddSubscription => '订阅';
+
+  @override
+  String get providersQuickAddApi => 'API';
+
+  @override
+  String get providersChatGptName => 'ChatGPT';
+
+  @override
+  String get providersChatGptApiKeyHint => '使用 OpenAI API 密钥，不是 ChatGPT 订阅登录';
+
+  @override
+  String providersPresetApiKeyRequired(String name) {
+    return '请输入 $name 的 API 密钥。';
+  }
+
+  @override
+  String get providersPresetApiKeyHint => '此供应商需要 API 密钥';
 
   @override
   String get providersCustomTitle => '自定义供应商';

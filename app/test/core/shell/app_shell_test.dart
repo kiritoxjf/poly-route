@@ -65,6 +65,7 @@ class _EmptyBridge implements CoreBridge {
     required String apiKey,
     required bool allowInsecureHttp,
     required List<String> modelIds,
+    String kind = 'custom',
   }) => throw UnimplementedError();
 
   @override

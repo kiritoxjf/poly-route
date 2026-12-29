@@ -11,6 +11,7 @@ import 'package:polyroute/core/ffi/core_providers.dart';
 import 'package:polyroute/core/models/model_catalog.dart';
 import 'package:polyroute/core/platform/external_browser.dart';
 import 'package:polyroute/features/providers/presentation/provider_logo.dart';
+import 'package:polyroute/features/providers/presentation/provider_presets.dart';
 import 'package:polyroute/core/theme/polyroute_theme.dart';
 import 'package:polyroute/core/widgets/polyroute_page.dart';
 import 'package:polyroute/l10n/generated/app_localizations.dart';
@@ -90,7 +91,7 @@ class _ProvidersPageState extends ConsumerState<ProvidersPage> {
     if (_adding || _auth != null) return;
     final kind = await context.push<String>('/providers/add');
     if (!mounted || kind == null) return;
-    if (kind == 'custom') {
+    if (isApiKeyProviderKind(kind)) {
       ref.read(modelCatalogRevisionProvider.notifier).bump();
       await _load();
       return;

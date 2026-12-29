@@ -27,7 +27,8 @@ use polyroute_provider::{
     PollOutcome,
 };
 use polyroute_storage::{
-    AssistantTurnMeta, ChatMessageRecord, ConversationRecord, ModelRecord, Storage,
+    is_api_key_provider_kind, AssistantTurnMeta, ChatMessageRecord, ConversationRecord,
+    ModelRecord, Storage, API_KEY_PROVIDER_KINDS,
 };
 use sha2::{Digest, Sha256};
 use zeroize::{Zeroize, Zeroizing};
@@ -572,7 +573,11 @@ pub struct AuthCancelAckDto {
     pub cancelled: bool,
 }
 
-/// Write-only payload for creating a custom API-key provider.
+/// Write-only payload for creating an API-key provider.
+///
+/// `kind` is `custom` or a built-in API-key preset (`chatgpt`, `openai`,
+/// `anthropic`, `gemini`, `deepseek`, `kimi`, `glm`, `minimax`, `qwen`,
+/// `openrouter`, `ollama`, `lmstudio`). An empty `kind` is treated as `custom`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProviderCreateDto {
     pub name: String,
@@ -581,6 +586,7 @@ pub struct ProviderCreateDto {
     pub api_key: String,
     pub allow_insecure_http: bool,
     pub model_ids: Vec<String>,
+    pub kind: String,
 }
 
 /// Editable fields for an existing custom provider. The API key is optional and
@@ -975,10 +981,10 @@ impl CoreEngine {
             .find_provider(provider_id)
             .map_err(CoreError::from)?
             .ok_or_else(|| CoreError::from_code(codes::PROVIDER_NOT_FOUND))?;
-        if provider.kind != "custom" {
+        if !is_api_key_kind(&provider.kind) {
             return Err(CoreError::invalid_argument(
                 "provider_id",
-                "only custom providers accept API key accounts",
+                "only API key providers accept API key accounts",
             ));
         }
         let label = label.trim();
@@ -1031,7 +1037,7 @@ impl CoreEngine {
             .find_provider(provider_id)
             .map_err(CoreError::from)?
             .ok_or_else(|| CoreError::from_code(codes::PROVIDER_NOT_FOUND))?;
-        if provider.kind == "custom" {
+        if is_api_key_kind(&provider.kind) {
             return self.fetch_custom_models(&provider);
         }
         if provider.kind != "cursor" {
@@ -1132,10 +1138,18 @@ impl CoreEngine {
             .ok_or_else(|| CoreError::invalid_argument("protocol", "unsupported protocol"))?;
         let endpoint = check_base_url(&request.base_url, request.allow_insecure_http)?;
         let model_ids = normalize_model_ids(&request.model_ids)?;
+        let kind = api_key_provider_kind(&request.kind)?;
+        if preset_requires_api_key(kind) && request.api_key.trim().is_empty() {
+            return Err(CoreError::invalid_argument(
+                "api_key",
+                "API key is required",
+            ));
+        }
         let now = now_ms();
         let provider = self
             .storage
-            .create_custom_provider(
+            .create_api_key_provider(
+                kind,
                 name,
                 protocol.as_str(),
                 &endpoint.base_url,
@@ -1174,10 +1188,10 @@ impl CoreEngine {
             .find_provider(&request.provider_id)
             .map_err(CoreError::from)?
             .ok_or_else(|| CoreError::from_code(codes::PROVIDER_NOT_FOUND))?;
-        if provider.kind != "custom" {
+        if !is_api_key_kind(&provider.kind) {
             return Err(CoreError::invalid_argument(
                 "provider_id",
-                "only custom providers can be edited",
+                "only API key providers can be edited",
             ));
         }
         let now = now_ms();
@@ -1212,10 +1226,10 @@ impl CoreEngine {
             .find_provider(provider_id)
             .map_err(CoreError::from)?
             .ok_or_else(|| CoreError::from_code(codes::PROVIDER_NOT_FOUND))?;
-        if provider.kind != "custom" {
+        if !is_api_key_kind(&provider.kind) {
             return Err(CoreError::invalid_argument(
                 "provider_id",
-                "manual models require a custom provider",
+                "manual models require an API key provider",
             ));
         }
         let model_ids = normalize_model_ids(model_ids)?;
@@ -1565,6 +1579,29 @@ fn catalog_records(
         .collect()
 }
 
+/// API-key providers share catalog fetch, edit, and chat. Built-in presets
+/// keep their own kind; `chatgpt` is an API-key preset, not a subscription
+/// login.
+fn is_api_key_kind(kind: &str) -> bool {
+    is_api_key_provider_kind(kind)
+}
+
+fn api_key_provider_kind(kind: &str) -> Result<&'static str, CoreError> {
+    match kind.trim() {
+        "" | "custom" => Ok("custom"),
+        value => API_KEY_PROVIDER_KINDS
+            .iter()
+            .copied()
+            .find(|preset| *preset != "custom" && *preset == value)
+            .ok_or_else(|| CoreError::invalid_argument("kind", "unsupported provider kind")),
+    }
+}
+
+/// Local presets accept an empty API key; hosted presets require one.
+fn preset_requires_api_key(kind: &str) -> bool {
+    !matches!(kind, "custom" | "ollama" | "lmstudio")
+}
+
 fn manual_records(provider_id: &str, model_ids: &[String], now_ms: i64) -> Vec<ModelRecord> {
     model_ids
         .iter()
@@ -1591,7 +1628,7 @@ fn chat_backend(
     if provider.kind == "cursor" {
         return Ok(ChatBackend::Cursor(cursor.clone()));
     }
-    if provider.kind != "custom" {
+    if !is_api_key_kind(&provider.kind) {
         return Err(CoreError::invalid_argument(
             "provider_id",
             "unsupported provider kind",
@@ -1705,7 +1742,7 @@ pub fn provider_fetch_models(provider_id: String) -> Result<Vec<ModelDto>, CoreE
     with_runtime(|runtime| runtime.engine_mut()?.fetch_models(&provider_id))
 }
 
-/// Creates a custom API-key provider. The API key is write-only.
+/// Creates an API-key provider. The API key is write-only.
 pub fn provider_create(request: ProviderCreateDto) -> Result<ProviderDto, CoreErrorDto> {
     with_runtime(|runtime| runtime.engine_mut()?.create_custom_provider(request))
 }
@@ -2156,6 +2193,7 @@ mod tests {
                 api_key: "first-key".to_string(),
                 allow_insecure_http: false,
                 model_ids: vec![],
+                kind: String::new(),
             })
             .unwrap();
         let added = engine
@@ -2173,6 +2211,139 @@ mod tests {
         assert_eq!(error.code, codes::VALIDATION_INVALID_ARGUMENT);
         let missing = engine.delete_account("missing").unwrap_err();
         assert_eq!(missing.code, codes::ACCOUNT_NOT_FOUND);
+        drop(runtime);
+        std::fs::remove_dir_all(data_dir).unwrap();
+    }
+
+    #[test]
+    fn chatgpt_preset_stores_kind_and_requires_an_api_key() {
+        let mut runtime = CoreRuntime::default();
+        let request = init(CONTRACT_VERSION);
+        let data_dir = request.data_dir.clone();
+        runtime.initialize(request).unwrap();
+        let engine = runtime.engine_mut().unwrap();
+        let missing_key = engine
+            .create_custom_provider(ProviderCreateDto {
+                name: "ChatGPT".to_string(),
+                protocol: "openai_chat".to_string(),
+                base_url: "https://api.openai.com/v1".to_string(),
+                api_key: " ".to_string(),
+                allow_insecure_http: false,
+                model_ids: vec![],
+                kind: "chatgpt".to_string(),
+            })
+            .unwrap_err();
+        assert_eq!(missing_key.code, codes::VALIDATION_INVALID_ARGUMENT);
+        let provider = engine
+            .create_custom_provider(ProviderCreateDto {
+                name: "ChatGPT".to_string(),
+                protocol: "openai_chat".to_string(),
+                base_url: "https://api.openai.com/v1".to_string(),
+                api_key: "preset-key".to_string(),
+                allow_insecure_http: false,
+                model_ids: vec![],
+                kind: "chatgpt".to_string(),
+            })
+            .unwrap();
+        assert_eq!(provider.kind, "chatgpt");
+        assert_eq!(
+            provider.base_url.as_deref(),
+            Some("https://api.openai.com/v1")
+        );
+        assert!(!format!("{provider:?}").contains("preset-key"));
+        let updated = engine
+            .update_custom_provider(ProviderUpdateDto {
+                provider_id: provider.id.clone(),
+                name: "ChatGPT".to_string(),
+                protocol: "openai_responses".to_string(),
+                base_url: "https://api.openai.com/v1".to_string(),
+                api_key: String::new(),
+                allow_insecure_http: false,
+            })
+            .unwrap();
+        assert_eq!(updated.kind, "chatgpt");
+        assert_eq!(updated.protocol.as_deref(), Some("openai_responses"));
+        let rejected = engine
+            .create_custom_provider(ProviderCreateDto {
+                name: "Other".to_string(),
+                protocol: "openai_chat".to_string(),
+                base_url: "https://api.openai.com/v1".to_string(),
+                api_key: "preset-key".to_string(),
+                allow_insecure_http: false,
+                model_ids: vec![],
+                kind: "cursor".to_string(),
+            })
+            .unwrap_err();
+        assert_eq!(rejected.code, codes::VALIDATION_INVALID_ARGUMENT);
+        drop(runtime);
+        std::fs::remove_dir_all(data_dir).unwrap();
+    }
+
+    #[test]
+    fn api_key_presets_validate_kind_and_key_requirements() {
+        let mut runtime = CoreRuntime::default();
+        let request = init(CONTRACT_VERSION);
+        let data_dir = request.data_dir.clone();
+        runtime.initialize(request).unwrap();
+        let engine = runtime.engine_mut().unwrap();
+
+        for kind in ["anthropic", "gemini", "deepseek", "openrouter"] {
+            let missing_key = engine
+                .create_custom_provider(ProviderCreateDto {
+                    name: kind.to_string(),
+                    protocol: "openai_chat".to_string(),
+                    base_url: "https://example.com/v1".to_string(),
+                    api_key: String::new(),
+                    allow_insecure_http: false,
+                    model_ids: vec![],
+                    kind: kind.to_string(),
+                })
+                .unwrap_err();
+            assert_eq!(missing_key.code, codes::VALIDATION_INVALID_ARGUMENT);
+        }
+
+        let anthropic = engine
+            .create_custom_provider(ProviderCreateDto {
+                name: "Anthropic".to_string(),
+                protocol: "anthropic_messages".to_string(),
+                base_url: "https://api.anthropic.com".to_string(),
+                api_key: "preset-key".to_string(),
+                allow_insecure_http: false,
+                model_ids: vec![],
+                kind: "anthropic".to_string(),
+            })
+            .unwrap();
+        assert_eq!(anthropic.kind, "anthropic");
+        let updated = engine
+            .update_custom_provider(ProviderUpdateDto {
+                provider_id: anthropic.id.clone(),
+                name: "Anthropic".to_string(),
+                protocol: "anthropic_messages".to_string(),
+                base_url: "https://api.anthropic.com".to_string(),
+                api_key: String::new(),
+                allow_insecure_http: false,
+            })
+            .unwrap();
+        assert_eq!(updated.kind, "anthropic");
+
+        for (kind, base_url) in [
+            ("ollama", "http://localhost:11434/v1"),
+            ("lmstudio", "http://localhost:1234/v1"),
+        ] {
+            let provider = engine
+                .create_custom_provider(ProviderCreateDto {
+                    name: kind.to_string(),
+                    protocol: "openai_chat".to_string(),
+                    base_url: base_url.to_string(),
+                    api_key: String::new(),
+                    allow_insecure_http: true,
+                    model_ids: vec![],
+                    kind: kind.to_string(),
+                })
+                .unwrap();
+            assert_eq!(provider.kind, kind);
+            assert_eq!(provider.base_url.as_deref(), Some(base_url));
+        }
         drop(runtime);
         std::fs::remove_dir_all(data_dir).unwrap();
     }
@@ -2226,7 +2397,7 @@ mod tests {
             ]
         );
 
-        let newer_client = runtime.initialize(init("1.10.0")).unwrap_err();
+        let newer_client = runtime.initialize(init("1.12.0")).unwrap_err();
         assert_eq!(newer_client.code, "core.contract_incompatible");
         assert!(runtime.handshake().is_err());
     }

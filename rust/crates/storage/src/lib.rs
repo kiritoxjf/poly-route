@@ -22,6 +22,28 @@ use zeroize::Zeroize;
 /// Current schema version. Bump only by appending a migration.
 pub const SCHEMA_VERSION: u32 = 7;
 
+/// Provider kinds backed by API-key accounts: custom plus built-in presets.
+pub const API_KEY_PROVIDER_KINDS: &[&str] = &[
+    "custom",
+    "chatgpt",
+    "openai",
+    "anthropic",
+    "gemini",
+    "deepseek",
+    "kimi",
+    "glm",
+    "minimax",
+    "qwen",
+    "openrouter",
+    "ollama",
+    "lmstudio",
+];
+
+/// Returns whether `kind` is an API-key (custom or preset) provider.
+pub fn is_api_key_provider_kind(kind: &str) -> bool {
+    API_KEY_PROVIDER_KINDS.contains(&kind)
+}
+
 /// Storage failure mapped to a stable Core error at the FFI boundary.
 #[derive(Debug, Error)]
 pub enum StorageError {
@@ -200,13 +222,34 @@ impl Storage {
         allow_insecure_http: bool,
         now_ms: i64,
     ) -> Result<ProviderRecord, StorageError> {
+        self.create_api_key_provider(
+            "custom",
+            name,
+            protocol,
+            base_url,
+            allow_insecure_http,
+            now_ms,
+        )
+    }
+
+    /// Inserts an API-key provider with an explicit kind and returns the stored row.
+    pub fn create_api_key_provider(
+        &mut self,
+        kind: &str,
+        name: &str,
+        protocol: &str,
+        base_url: &str,
+        allow_insecure_http: bool,
+        now_ms: i64,
+    ) -> Result<ProviderRecord, StorageError> {
         let id = new_id();
         self.connection.execute(
             "INSERT INTO providers (id, kind, name, protocol, base_url, allow_insecure_http,
              created_at_ms, updated_at_ms)
-             VALUES (?1, 'custom', ?2, ?3, ?4, ?5, ?6, ?6)",
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)",
             params![
                 id,
+                kind,
                 name,
                 protocol,
                 base_url,
@@ -216,7 +259,7 @@ impl Storage {
         )?;
         Ok(ProviderRecord {
             id,
-            kind: "custom".to_string(),
+            kind: kind.to_string(),
             name: name.to_string(),
             protocol: Some(protocol.to_string()),
             base_url: Some(base_url.to_string()),
@@ -240,16 +283,23 @@ impl Storage {
         now_ms: i64,
     ) -> Result<ProviderRecord, StorageError> {
         let tx = self.connection.transaction()?;
-        let old_name: Option<String> = tx
+        let existing: Option<(String, String)> = tx
             .query_row(
-                "SELECT name FROM providers WHERE id = ?1 AND kind = 'custom'",
+                "SELECT kind, name FROM providers WHERE id = ?1",
                 params![provider_id],
-                |row| row.get(0),
+                |row| Ok((row.get(0)?, row.get(1)?)),
             )
             .optional()?;
+        let Some((kind, old_name)) = existing else {
+            return Err(StorageError::Database(rusqlite::Error::QueryReturnedNoRows));
+        };
+        if !is_api_key_provider_kind(&kind) {
+            return Err(StorageError::Database(rusqlite::Error::QueryReturnedNoRows));
+        }
         let changed = tx.execute(
             "UPDATE providers SET name = ?1, protocol = ?2, base_url = ?3,
-             allow_insecure_http = ?4, updated_at_ms = ?5 WHERE id = ?6 AND kind = 'custom'",
+             allow_insecure_http = ?4, updated_at_ms = ?5
+             WHERE id = ?6",
             params![
                 name,
                 protocol,
@@ -259,12 +309,12 @@ impl Storage {
                 provider_id
             ],
         )?;
-        if changed == 0 || old_name.is_none() {
+        if changed == 0 {
             return Err(StorageError::Database(rusqlite::Error::QueryReturnedNoRows));
         }
         // Accounts created with the provider name as their default label follow
         // a rename, while explicitly named accounts keep their own label.
-        if old_name.as_deref() != Some(name) {
+        if old_name != name {
             tx.execute(
                 "UPDATE accounts SET label = ?1, updated_at_ms = ?2
                  WHERE provider_id = ?3 AND label = ?4",

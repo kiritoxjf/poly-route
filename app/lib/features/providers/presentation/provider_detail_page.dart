@@ -14,6 +14,7 @@ import 'package:polyroute/core/platform/external_browser.dart';
 import 'package:polyroute/core/theme/polyroute_theme.dart';
 import 'package:polyroute/core/widgets/polyroute_page.dart';
 import 'package:polyroute/features/providers/presentation/provider_logo.dart';
+import 'package:polyroute/features/providers/presentation/provider_presets.dart';
 import 'package:polyroute/l10n/generated/app_localizations.dart';
 
 const _protocols = [
@@ -126,7 +127,7 @@ class _ProviderDetailPageState extends ConsumerState<ProviderDetailPage> {
         _accountUsage = usage;
         _loading = false;
         _loadError = null;
-        if (!_configInitialized && loaded.kind == 'custom') {
+        if (!_configInitialized && _isApiKeyProvider(loaded.kind)) {
           _configInitialized = true;
           _nameController.text = loaded.name;
           _baseUrlController.text = loaded.baseUrl ?? '';
@@ -152,6 +153,8 @@ class _ProviderDetailPageState extends ConsumerState<ProviderDetailPage> {
   String _providerTitle(ProviderView provider, AppLocalizations l10n) {
     return provider.kind == 'cursor' ? l10n.providersCursorName : provider.name;
   }
+
+  bool _isApiKeyProvider(String kind) => isApiKeyProviderKind(kind);
 
   Future<void> _addAccount() async {
     final provider = _provider;
@@ -522,7 +525,7 @@ class _ProviderDetailPageState extends ConsumerState<ProviderDetailPage> {
                 _buildAccountsSection(context, provider, l10n),
                 SizedBox(height: tokens.spacing.s24),
                 _buildModelsSection(context, l10n),
-                if (provider.kind == 'custom') ...[
+                if (_isApiKeyProvider(provider.kind)) ...[
                   SizedBox(height: tokens.spacing.s24),
                   _buildConfigSection(context, l10n),
                 ],

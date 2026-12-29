@@ -126,6 +126,7 @@ class FrbCoreBridge implements CoreBridge {
     required String apiKey,
     required bool allowInsecureHttp,
     required List<String> modelIds,
+    String kind = 'custom',
   }) async {
     try {
       return _mapProvider(
@@ -137,6 +138,7 @@ class FrbCoreBridge implements CoreBridge {
             apiKey: apiKey,
             allowInsecureHttp: allowInsecureHttp,
             modelIds: modelIds,
+            kind: kind,
           ),
         ),
       );

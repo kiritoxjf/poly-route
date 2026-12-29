@@ -151,7 +151,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get providersCustomAddAction => 'Custom provider';
 
   @override
-  String get providersQuickAddMessage => 'Choose a provider to connect.';
+  String get providersQuickAddMessage =>
+      'Subscription accounts and API-key providers are added separately.';
+
+  @override
+  String get providersQuickAddSubscription => 'Subscription';
+
+  @override
+  String get providersQuickAddApi => 'API';
+
+  @override
+  String get providersChatGptName => 'ChatGPT';
+
+  @override
+  String get providersChatGptApiKeyHint =>
+      'Uses an OpenAI API key, not a ChatGPT subscription sign-in';
+
+  @override
+  String providersPresetApiKeyRequired(String name) {
+    return 'Enter an API key for $name.';
+  }
+
+  @override
+  String get providersPresetApiKeyHint => 'This provider requires an API key';
 
   @override
   String get providersCustomTitle => 'Custom provider';

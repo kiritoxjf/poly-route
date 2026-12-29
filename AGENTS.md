@@ -4,7 +4,7 @@
 
 ## 0. 当前阶段
 
-- 仓库处于 **M2 供应商与对话 MVP**：M0 设计与 M1 骨架已完成。已落地加密保险库、SQLite schema v7、实验性 Cursor 订阅登录、模型目录与启用管理、默认模型、自定义 API Key 供应商（OpenAI Chat / Responses、Anthropic Messages、Gemini）与四种协议及 Cursor 的流式对话和会话持久化。预设供应商、models.dev、Cursor 多轮上下文、流式取消、推理展示和用量账本尚未完成。对话折叠属 M3，精炼在 M3 之后，见 `docs/design/conversation-memory.md`。
+- 仓库处于 **M2 供应商与对话 MVP**：M0 设计与 M1 骨架已完成。已落地加密保险库、SQLite schema v7、实验性 Cursor 订阅登录、模型目录与启用管理、默认模型、自定义 API Key 供应商（OpenAI Chat / Responses、Anthropic Messages、Gemini）、内置 API Key 预设（ChatGPT、OpenAI、Anthropic、Gemini、DeepSeek、Kimi、GLM、MiniMax、Qwen、OpenRouter、Ollama、LM Studio），以及四种协议与 Cursor 的流式对话和会话持久化。models.dev、Cursor 多轮上下文、流式取消、推理展示和用量账本尚未完成。对话折叠属 M3，精炼在 M3 之后，见 `docs/design/conversation-memory.md`。
 - 未经任务明确要求，不要凭空扩展后续里程碑范围或改动设计决策；需要落地 M2+ 功能时，先确认对应里程碑（见 README 的 Roadmap / 路线图章节）。
 - 若实现与文档冲突，以 README 的产品/架构约定为准；若文档本身需要变更，在同一变更中更新文档并说明原因。
 

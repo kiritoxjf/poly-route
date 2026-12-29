@@ -45,7 +45,7 @@
 | 路由组编辑页 | 名称、成员增删/排序、模式、stays、listed、嵌套组、权重（按模式） | 校验错误、保存中、成员不可用提示 |
 | 路由追踪页 | 按请求/会话查看决策、候选顺序、排除原因、实际尝试、耗时 | 空、加载、按会话筛选 |
 | 供应商列表 | 右上角「+ 添加供应商」。每张卡片只有两行文本，右侧先是启用 Switch，再是进入详情的箭头。第一行是名称；订阅供应商名称后标「订阅」，行末显示套餐名。第二行是邮箱或用户名和模型数量。API Key 供应商第一行末显示掩码 Key | 空、加载、部分失败、已禁用 |
-| 添加供应商 | 右上角「+自定义供应商」，深蓝背景。两列列出供应商，仅 Logo 与名称。当前仅 Cursor；自定义进入 API Key 表单 | 空列表暂不出现 |
+| 添加供应商 | 说明文字与右上角「+自定义供应商」同一行，按钮为深蓝背景。下方分为「订阅」与「API」两个区。订阅区列出订阅供应商（当前为 Cursor），点选后走订阅登录。API 区列出 API Key 预设（ChatGPT、OpenAI、Anthropic、Gemini、DeepSeek、Kimi、GLM、MiniMax、Qwen、OpenRouter、Ollama、LM Studio）。两列仅显示 Logo 与名称 | 空列表暂不出现 |
 | 供应商详情 | 点击供应商卡片进入。账号列表（添加账号、删除账号，至少保留一个）；每个订阅账号条内展示该账号的套餐用量、余额与重置时间；不同上下文窗口拆成独立模型行，名称显示为「模型名 @ 上下文」（如 `Grok 4.7 @ 256k`）；倍率以标签紧跟名称右侧（目录未提供时不显示）；右侧 Switch 启用/禁用与刷新；自定义供应商可编辑名称、协议与 Base URL | 加载、空模型、用量读取失败、拉取/保存/删除失败、授权等待与取消、API Key 已掩码且只写不读 |
 | 添加供应商向导 | 预设选择 / 自定义 / 订阅 / 远程 magpie；表单；模型拉取；测试 | 表单校验、模型拉取失败可重试/手动输入、保存中 |
 | 订阅登录流程 | 风险提示（实验性适配器）、系统浏览器授权/设备码、粘贴 code、配额读取 | 等待授权、授权失败/取消、需重新登录、无可用配额 |
@@ -76,7 +76,7 @@
 
 ### 3.2 添加 API Key 供应商
 
-1. 供应商 tab → 主内容区右上角「+ 添加供应商」→ 添加供应商页选择供应商（当前为 Cursor）。该页右上角「+自定义供应商」进入自定义 API Key 供应商页：名称、协议（OpenAI Chat / Responses、Anthropic Messages、Gemini）、Base URL、掩码 API Key、模型 ID；先保存再拉取模型，失败保留草稿与供应商，可重试或手填模型 ID。
+1. 供应商 tab → 主内容区右上角「+ 添加供应商」→ 添加供应商页按「订阅」与「API」分区。订阅区当前为 Cursor，点选后走订阅登录。API 区列出内置 API Key 预设：ChatGPT、OpenAI、Anthropic、Gemini、DeepSeek、Kimi、GLM、MiniMax、Qwen、OpenRouter、Ollama、LM Studio。点选预设后表单预填名称、协议与 Base URL（如 ChatGPT `https://api.openai.com/v1`、Anthropic `https://api.anthropic.com`、Gemini `https://generativelanguage.googleapis.com`、Ollama `http://localhost:11434/v1`），用户填写 API Key 后保存并拉取模型；ChatGPT 是 OpenAI API Key 预设，不是 ChatGPT 订阅登录；Ollama 与 LM Studio 允许空 API Key，HTTP 端点需确认明文风险。该页右上角「+自定义供应商」进入自定义 API Key 供应商页：名称、协议（OpenAI Chat / Responses、Anthropic Messages、Gemini）、Base URL、掩码 API Key、模型 ID；先保存再拉取模型，失败保留草稿与供应商，可重试或手填模型 ID。
 2. 表单：名称（预设自动填充）、Base URL、协议形状（OpenAI Chat / Anthropic / Gemini 等）、API Key（掩码输入）、可选 headers/代理。
 3. 保存 → 自动拉取模型列表：
    - 成功：进入模型暴露选择（默认可用全部；可搜索/全选/清空），保存。
@@ -86,7 +86,7 @@
 
 ### 3.3 订阅账号登录（实验性适配器）
 
-1. 供应商 tab → `+` → 订阅账号 → 选择厂商。
+1. 供应商 tab → `+` → 添加供应商页的「订阅」区 → 选择厂商。
 2. 若为非官方/实验性适配器：先展示 Bottom Sheet 风险说明（非官方客户端、可能受条款/接口变更影响、仅使用自己的账号），用户确认后继续；可随时在设置中关闭该适配器。
 3. 默认采用系统浏览器打开授权页（或设备码流程）：
    - 用户完成授权后复制 code 粘贴回 App；或轮询设备码状态。

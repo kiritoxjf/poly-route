@@ -7,7 +7,7 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `account_dto`, `account_plan_usage`, `add_models`, `append_assistant_message`, `cancel_auth`, `catalog_records`, `chat_backend`, `chat_message_dto`, `complete_cursor_auth`, `conversation_dto`, `create_api_key_account`, `create_custom_provider`, `cursor_access_token`, `custom_protocol`, `delete_account`, `engine_mut`, `fetch_custom_models`, `fetch_models`, `get_default_model`, `handshake`, `initialize`, `list_accounts`, `list_chat_messages`, `list_conversations`, `list_models`, `list_providers`, `manual_records`, `map_action`, `map_detail`, `map_field_error`, `model_dto`, `normalize_model_ids`, `now_ms`, `provider_secret`, `refresh_plan`, `require_enabled_model`, `require_enabled_provider`, `run_guarded`, `runtime`, `sanitize_provider_error`, `set_default_model`, `set_lifecycle`, `set_models_enabled`, `set_provider_enabled`, `start_chat`, `start_cursor_auth`, `stream_started_chat`, `update_custom_provider`, `with_runtime`
+// These functions are ignored because they are not marked as `pub`: `account_dto`, `account_plan_usage`, `add_models`, `api_key_provider_kind`, `append_assistant_message`, `cancel_auth`, `catalog_records`, `chat_backend`, `chat_message_dto`, `complete_cursor_auth`, `conversation_dto`, `create_api_key_account`, `create_custom_provider`, `cursor_access_token`, `custom_protocol`, `delete_account`, `engine_mut`, `fetch_custom_models`, `fetch_models`, `get_default_model`, `handshake`, `initialize`, `is_api_key_kind`, `list_accounts`, `list_chat_messages`, `list_conversations`, `list_models`, `list_providers`, `manual_records`, `map_action`, `map_detail`, `map_field_error`, `model_dto`, `normalize_model_ids`, `now_ms`, `preset_requires_api_key`, `provider_secret`, `refresh_plan`, `require_enabled_model`, `require_enabled_provider`, `run_guarded`, `runtime`, `sanitize_provider_error`, `set_default_model`, `set_lifecycle`, `set_models_enabled`, `set_provider_enabled`, `start_chat`, `start_cursor_auth`, `stream_started_chat`, `update_custom_provider`, `with_runtime`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `ChatBackend`, `ChatStart`, `CoreEngine`, `CoreRuntime`, `InitializedCore`, `PendingAuth`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`
 // These functions are ignored (category: IgnoreBecauseOwnerTyShouldIgnore): `default`
@@ -63,7 +63,7 @@ Future<bool> accountDelete({required String accountId}) =>
 Future<List<ModelDto>> providerFetchModels({required String providerId}) =>
     RustLib.instance.api.crateApiProviderFetchModels(providerId: providerId);
 
-/// Creates a custom API-key provider. The API key is write-only.
+/// Creates an API-key provider. The API key is write-only.
 Future<ProviderDto> providerCreate({required ProviderCreateDto request}) =>
     RustLib.instance.api.crateApiProviderCreate(request: request);
 
@@ -870,7 +870,11 @@ class PlanUsageDto {
           cycleEndMs == other.cycleEndMs;
 }
 
-/// Write-only payload for creating a custom API-key provider.
+/// Write-only payload for creating an API-key provider.
+///
+/// `kind` is `custom` or a built-in API-key preset (`chatgpt`, `openai`,
+/// `anthropic`, `gemini`, `deepseek`, `kimi`, `glm`, `minimax`, `qwen`,
+/// `openrouter`, `ollama`, `lmstudio`). An empty `kind` is treated as `custom`.
 class ProviderCreateDto {
   final String name;
   final String protocol;
@@ -878,6 +882,7 @@ class ProviderCreateDto {
   final String apiKey;
   final bool allowInsecureHttp;
   final List<String> modelIds;
+  final String kind;
 
   const ProviderCreateDto({
     required this.name,
@@ -886,6 +891,7 @@ class ProviderCreateDto {
     required this.apiKey,
     required this.allowInsecureHttp,
     required this.modelIds,
+    required this.kind,
   });
 
   @override
@@ -895,7 +901,8 @@ class ProviderCreateDto {
       baseUrl.hashCode ^
       apiKey.hashCode ^
       allowInsecureHttp.hashCode ^
-      modelIds.hashCode;
+      modelIds.hashCode ^
+      kind.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -907,7 +914,8 @@ class ProviderCreateDto {
           baseUrl == other.baseUrl &&
           apiKey == other.apiKey &&
           allowInsecureHttp == other.allowInsecureHttp &&
-          modelIds == other.modelIds;
+          modelIds == other.modelIds &&
+          kind == other.kind;
 }
 
 /// Provider summary exposed to Flutter. Never includes secret references.

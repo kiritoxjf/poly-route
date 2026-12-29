@@ -8,6 +8,7 @@ import 'package:polyroute/core/ffi/core_bridge.dart';
 import 'package:polyroute/core/ffi/core_providers.dart';
 import 'package:polyroute/core/theme/polyroute_theme.dart';
 import 'package:polyroute/core/widgets/polyroute_page.dart';
+import 'package:polyroute/features/providers/presentation/provider_presets.dart';
 import 'package:polyroute/l10n/generated/app_localizations.dart';
 
 const _protocols = <(String, String)>[
@@ -17,11 +18,15 @@ const _protocols = <(String, String)>[
   ('gemini', 'providersProtocolGemini'),
 ];
 
-/// Form for adding a custom API-key provider. Returns `true` after saving.
+/// Form for adding or editing a custom or preset API-key provider.
 class CustomProviderPage extends ConsumerStatefulWidget {
-  const CustomProviderPage({super.key, this.providerId});
+  const CustomProviderPage({super.key, this.providerId, this.presetKind});
 
   final String? providerId;
+
+  /// When set to a built-in preset kind, the form is prefilled and the saved
+  /// provider keeps that kind.
+  final String? presetKind;
 
   @override
   ConsumerState<CustomProviderPage> createState() => _CustomProviderPageState();
@@ -45,11 +50,19 @@ class _CustomProviderPageState extends ConsumerState<CustomProviderPage> {
 
   CoreBridge get _bridge => ref.read(coreBridgeProvider);
   bool get _isEditing => widget.providerId != null;
+  ProviderPreset? get _preset => providerPresetByKind(widget.presetKind);
+  bool get _isChatGptPreset => _preset?.kind == 'chatgpt';
 
   @override
   void initState() {
     super.initState();
-    if (_isEditing) _loadProvider();
+    if (_isEditing) {
+      _loadProvider();
+    } else if (_preset != null) {
+      _name.text = _preset!.name;
+      _protocol = _preset!.protocol;
+      _baseUrl.text = _preset!.baseUrl;
+    }
   }
 
   Future<void> _loadProvider() async {
@@ -121,6 +134,12 @@ class _CustomProviderPageState extends ConsumerState<CustomProviderPage> {
     if (_name.text.trim().isEmpty) return l10n.errorValidationInvalidArgument;
     if (_baseUrl.text.trim().isEmpty) {
       return l10n.errorValidationInvalidArgument;
+    }
+    if (_preset != null &&
+        _preset!.requiresApiKey &&
+        !_isEditing &&
+        _apiKey.text.trim().isEmpty) {
+      return l10n.providersPresetApiKeyRequired(_preset!.name);
     }
     return null;
   }
@@ -264,6 +283,7 @@ class _CustomProviderPageState extends ConsumerState<CustomProviderPage> {
         apiKey: _apiKey.text.trim(),
         allowInsecureHttp: _allowInsecureHttp,
         modelIds: _modelIds(),
+        kind: _preset?.kind ?? 'custom',
       );
     } on CoreErrorView catch (error) {
       if (!mounted) return;
@@ -504,7 +524,9 @@ class _CustomProviderPageState extends ConsumerState<CustomProviderPage> {
     final colors = tokens.colors;
 
     return PolyRoutePage(
-      title: _isEditing ? l10n.providersEdit : l10n.providersCustomTitle,
+      title: _isEditing
+          ? l10n.providersEdit
+          : _preset?.name ?? l10n.providersCustomTitle,
       leading: IconButton(
         tooltip: MaterialLocalizations.of(context).backButtonTooltip,
         onPressed: _busy || _loadingProvider ? null : () => context.pop(),
@@ -578,7 +600,11 @@ class _CustomProviderPageState extends ConsumerState<CustomProviderPage> {
             enableSuggestions: false,
             decoration: InputDecoration(
               labelText: l10n.providersCustomApiKey,
-              helperText: l10n.providersCustomApiKeyHint,
+              helperText: _isChatGptPreset
+                  ? l10n.providersChatGptApiKeyHint
+                  : _preset != null && _preset!.requiresApiKey
+                  ? l10n.providersPresetApiKeyHint
+                  : l10n.providersCustomApiKeyHint,
               suffixIcon: TextButton(
                 onPressed: () => setState(() => _showKey = !_showKey),
                 child: Text(

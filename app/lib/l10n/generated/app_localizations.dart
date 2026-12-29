@@ -350,8 +350,44 @@ abstract class AppLocalizations {
   /// Intro text on the quick-add provider page.
   ///
   /// In en, this message translates to:
-  /// **'Choose a provider to connect.'**
+  /// **'Subscription accounts and API-key providers are added separately.'**
   String get providersQuickAddMessage;
+
+  /// Section title for subscription providers on the add-provider page.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription'**
+  String get providersQuickAddSubscription;
+
+  /// Section title for API-key providers on the add-provider page.
+  ///
+  /// In en, this message translates to:
+  /// **'API'**
+  String get providersQuickAddApi;
+
+  /// Name of the ChatGPT API-key preset.
+  ///
+  /// In en, this message translates to:
+  /// **'ChatGPT'**
+  String get providersChatGptName;
+
+  /// Helper text on the ChatGPT preset API key field.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses an OpenAI API key, not a ChatGPT subscription sign-in'**
+  String get providersChatGptApiKeyHint;
+
+  /// Validation error when an API-key preset is saved without a key.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an API key for {name}.'**
+  String providersPresetApiKeyRequired(String name);
+
+  /// Helper text on the API key field for presets that require a key.
+  ///
+  /// In en, this message translates to:
+  /// **'This provider requires an API key'**
+  String get providersPresetApiKeyHint;
 
   /// Title of the custom provider form.
   ///

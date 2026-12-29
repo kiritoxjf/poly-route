@@ -1713,6 +1713,7 @@ impl SseDecode for crate::api::ProviderCreateDto {
         let mut var_apiKey = <String>::sse_decode(deserializer);
         let mut var_allowInsecureHttp = <bool>::sse_decode(deserializer);
         let mut var_modelIds = <Vec<String>>::sse_decode(deserializer);
+        let mut var_kind = <String>::sse_decode(deserializer);
         return crate::api::ProviderCreateDto {
             name: var_name,
             protocol: var_protocol,
@@ -1720,6 +1721,7 @@ impl SseDecode for crate::api::ProviderCreateDto {
             api_key: var_apiKey,
             allow_insecure_http: var_allowInsecureHttp,
             model_ids: var_modelIds,
+            kind: var_kind,
         };
     }
 }
@@ -2402,6 +2404,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::ProviderCreateDto {
             self.api_key.into_into_dart().into_dart(),
             self.allow_insecure_http.into_into_dart().into_dart(),
             self.model_ids.into_into_dart().into_dart(),
+            self.kind.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -3123,6 +3126,7 @@ impl SseEncode for crate::api::ProviderCreateDto {
         <String>::sse_encode(self.api_key, serializer);
         <bool>::sse_encode(self.allow_insecure_http, serializer);
         <Vec<String>>::sse_encode(self.model_ids, serializer);
+        <String>::sse_encode(self.kind, serializer);
     }
 }
 

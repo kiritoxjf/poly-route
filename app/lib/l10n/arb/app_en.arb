@@ -173,9 +173,38 @@
   "@providersCustomAddAction": {
     "description": "Button that starts adding a custom provider."
   },
-  "providersQuickAddMessage": "Choose a provider to connect.",
+  "providersQuickAddMessage": "Subscription accounts and API-key providers are added separately.",
   "@providersQuickAddMessage": {
     "description": "Intro text on the quick-add provider page."
+  },
+  "providersQuickAddSubscription": "Subscription",
+  "@providersQuickAddSubscription": {
+    "description": "Section title for subscription providers on the add-provider page."
+  },
+  "providersQuickAddApi": "API",
+  "@providersQuickAddApi": {
+    "description": "Section title for API-key providers on the add-provider page."
+  },
+  "providersChatGptName": "ChatGPT",
+  "@providersChatGptName": {
+    "description": "Name of the ChatGPT API-key preset."
+  },
+  "providersChatGptApiKeyHint": "Uses an OpenAI API key, not a ChatGPT subscription sign-in",
+  "@providersChatGptApiKeyHint": {
+    "description": "Helper text on the ChatGPT preset API key field."
+  },
+  "providersPresetApiKeyRequired": "Enter an API key for {name}.",
+  "@providersPresetApiKeyRequired": {
+    "description": "Validation error when an API-key preset is saved without a key.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "providersPresetApiKeyHint": "This provider requires an API key",
+  "@providersPresetApiKeyHint": {
+    "description": "Helper text on the API key field for presets that require a key."
   },
   "providersCustomTitle": "Custom provider",
   "@providersCustomTitle": {

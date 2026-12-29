@@ -51,8 +51,8 @@ PolyRoute 把用户付费购买的各种模型来源 —— API Key、Coding Pla
 
 - **里程碑：** M2 — 供应商与对话 MVP 进行中。M0 与 M1 已完成。
 - **仓库内容：** `README.md`、`README.zh-CN.md`、`AGENTS.md`、`DESIGN.md`、`docs/`（设计、契约、ADR）、Rust workspace（`rust/`）、Flutter 应用（`app/`，含 5 tab 主题/导航壳、初始化握手与阻塞式错误页、诊断回显、关于/开源许可证页）、FRB 桥接与开发 CLI、CI 工作流（`.github/workflows/`）、Husky/commitlint（`package.json`、`.husky/`）、工具脚本（`tools/`）
-- **已落地的 M2 切片：** SQLite schema v7 + AES-256-GCM 加密保险库；Core 初始化接入应用数据目录与系统安全存储提供的主密钥；实验性 Cursor 订阅登录（系统浏览器 PKCE + 轮询）、令牌加密存储、远程模型目录拉取/缓存、模型启用/禁用、默认模型选择；自定义 API Key 供应商（OpenAI Chat、OpenAI Responses、Anthropic Messages、Gemini），先保存再拉取模型，失败时可手动填写模型 ID；Cursor 与自定义供应商的流式聊天、会话/消息持久化，并记录每轮模型、耗时与上游回报的 token。未完成项见[路线图](#路线图)。Cursor 限制见 [docs/compat/cursor.md](./docs/compat/cursor.md)。
-- 在供应商页主内容区右上角点击「+ 添加供应商」进入添加供应商页，列出带 Logo 和名称的 Cursor，右上角「+自定义供应商」进入 API Key 供应商表单（名称、协议、Base URL、掩码 Key、模型 ID）。Key 只进保险库；公网地址必须 HTTPS，仅显式确认的本机/局域网地址可用 HTTP。每张供应商卡片右侧先是启用开关，再是进入详情的箭头。每张供应商卡片只有两行文本。订阅供应商第一行在名称后标注「订阅」，行末显示套餐名，第二行显示邮箱或用户名和模型数量；API Key 供应商第一行末显示掩码 Key。点击供应商卡片进入详情页，可添加或删除账号（至少保留一个账号），每个订阅账号条内展示该账号的套餐用量和余额，并用 Switch 启用或禁用模型分组。不同上下文窗口拆成独立模型行，名称形如 `Grok 4.7 @ 256k`；目录提供倍率时，倍率标签紧跟名称右侧；对话页从已启用的模型中选择默认模型，并在名称中带上供应商名。详见[模型选择规则](./docs/design/screens-and-flows.md#37-对话与流式回复)。
+- **已落地的 M2 切片：** SQLite schema v7 + AES-256-GCM 加密保险库；Core 初始化接入应用数据目录与系统安全存储提供的主密钥；实验性 Cursor 订阅登录（系统浏览器 PKCE + 轮询）、令牌加密存储、远程模型目录拉取/缓存、模型启用/禁用、默认模型选择；自定义 API Key 供应商（OpenAI Chat、OpenAI Responses、Anthropic Messages、Gemini）与内置 API Key 预设（ChatGPT、OpenAI、Anthropic、Gemini、DeepSeek、Kimi、GLM、MiniMax、Qwen、OpenRouter、Ollama、LM Studio），先保存再拉取模型，失败时可手动填写模型 ID；Cursor 与 API Key 供应商的流式聊天、会话/消息持久化，并记录每轮模型、耗时与上游回报的 token。未完成项见[路线图](#路线图)。Cursor 限制见 [docs/compat/cursor.md](./docs/compat/cursor.md)。
+- 在供应商页主内容区右上角点击「+ 添加供应商」进入添加供应商页，按「订阅」和「API」分区。订阅区列出 Cursor，点选后走订阅登录。API 区列出内置 API Key 预设（ChatGPT、OpenAI、Anthropic、Gemini、DeepSeek、Kimi、GLM、MiniMax、Qwen、OpenRouter、Ollama、LM Studio）。页面右上角「+自定义供应商」进入自定义表单。点选预设后表单预填名称、协议与 Base URL，用户填写 API Key（Ollama 与 LM Studio 可留空）后拉取模型。ChatGPT 是 OpenAI API Key 预设，不是 ChatGPT 订阅登录。每个预设都显示官方 Logo，仅用于识别。自定义供应商进入 API Key 表单（名称、协议、Base URL、掩码 Key、模型 ID）。Key 只进保险库；公网地址必须 HTTPS，仅显式确认的本机/局域网地址可用 HTTP。每张供应商卡片右侧先是启用开关，再是进入详情的箭头。每张供应商卡片只有两行文本。订阅供应商第一行在名称后标注「订阅」，行末显示套餐名，第二行显示邮箱或用户名和模型数量；API Key 供应商第一行末显示掩码 Key。点击供应商卡片进入详情页，可添加或删除账号（至少保留一个账号），每个订阅账号条内展示该账号的套餐用量和余额，并用 Switch 启用或禁用模型分组。不同上下文窗口拆成独立模型行，名称形如 `Grok 4.7 @ 256k`；目录提供倍率时，倍率标签紧跟名称右侧；对话页从已启用的模型中选择默认模型，并在名称中带上供应商名。详见[模型选择规则](./docs/design/screens-and-flows.md#37-对话与流式回复)。
 - **下一里程碑：** 完成 M2 供应商与对话 MVP
 
 ## 项目简介
@@ -494,7 +494,7 @@ Android 注意事项：
 | --- | --- | --- |
 | **M0 设计**（已完成） | `README.md`、`README.zh-CN.md`、`AGENTS.md`、提交规范、设计契约、ADR | 架构与边界达成一致 |
 | **M1 骨架**（已完成） | Rust workspace + Flutter App + FRB 桥接 + CLI 测试壳 + CI | 双端可构建；`cargo test`/`flutter test` 通过；最小流式回显通道可用 |
-| **M2 供应商与对话 MVP**（当前） | 加密保险库、SQLite、API Key 预设/自定义、models.dev 目录、OpenAI Chat + Anthropic + Gemini 适配器、流式聊天 UI、会话持久化、用量账本。已落地：保险库、SQLite、Cursor 对话切片、自定义 API Key 供应商与四种协议适配器。未完成：预设供应商、models.dev、Cursor 多轮上下文、流式取消、推理展示、用量账本。 | 添加供应商 → 拉取模型 → 选择模型 → 流式对话 → 重启后历史保留 |
+| **M2 供应商与对话 MVP**（当前） | 加密保险库、SQLite、API Key 预设/自定义、models.dev 目录、OpenAI Chat + Anthropic + Gemini 适配器、流式聊天 UI、会话持久化、用量账本。已落地：保险库、SQLite、Cursor 对话切片、自定义 API Key 供应商与四种协议适配器、内置 API Key 预设。未完成：models.dev、Cursor 多轮上下文、流式取消、推理展示、用量账本。 | 添加供应商 → 拉取模型 → 选择模型 → 流式对话 → 重启后历史保留 |
 | **M3 端侧 Agent + MCP** | Agent 循环、工具审批、MCP Streamable HTTP/OAuth、内置 web_search/web_fetch/file_read/share、上下文压缩、取消与恢复 | 模型可调用 MCP 工具完成多步任务；审批/取消/错误路径有测试；已压缩历史可展开，原文仍保留 |
 | **M4 路由与账号池** | 路由组（order/rotate/usage/smart）、多 Key/账号、故障转移、粘性、配额展示、订阅适配器（ChatGPT/Copilot 实验性）、远程 magpie provider | 配额耗尽自动切换；路由追踪可见；远程 magpie 模型可对话 |
 | **M5 同步与增强** | 加密备份/恢复、WebDAV/S3/GitHub 同步、magpie 备份导入、pace/weight/fast 模式、隐私脱敏规则、远程 magpie 配额/用量/MCP Hub/只读管理 | 备份跨设备恢复；兼容性测试通过；脱敏流式还原正确 |

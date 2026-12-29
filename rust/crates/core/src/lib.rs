@@ -43,6 +43,8 @@ pub fn handshake_info() -> HandshakeInfo {
             "provider.subscription.cursor".to_string(),
             "chat.cursor".to_string(),
             "provider.custom".to_string(),
+            "provider.preset.chatgpt".to_string(),
+            "provider.presets".to_string(),
             "chat.api_key".to_string(),
         ],
     }
@@ -96,6 +98,8 @@ mod tests {
                 "provider.subscription.cursor".to_string(),
                 "chat.cursor".to_string(),
                 "provider.custom".to_string(),
+                "provider.preset.chatgpt".to_string(),
+                "provider.presets".to_string(),
                 "chat.api_key".to_string()
             ]
         );

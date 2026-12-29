@@ -67,6 +67,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                         name: 'providers-add-custom',
                         builder: (context, state) => const CustomProviderPage(),
                       ),
+                      GoRoute(
+                        path: 'preset/:presetKind',
+                        name: 'providers-add-preset',
+                        builder: (context, state) => CustomProviderPage(
+                          presetKind: state.pathParameters['presetKind'],
+                        ),
+                      ),
                     ],
                   ),
                 ],

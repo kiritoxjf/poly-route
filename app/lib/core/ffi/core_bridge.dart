@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 ///
 /// Must be compatible with the Rust Core `CONTRACT_VERSION`: equal major and
 /// client minor not newer than Core minor.
-const String kCoreContractVersion = '1.9.0';
+const String kCoreContractVersion = '1.11.0';
 
 /// App version shown in About and sent during Core initialization.
 const String kAppVersion = '0.1.0';
@@ -464,7 +464,10 @@ abstract interface class CoreBridge {
   /// Reads current subscription usage for one account. Returns null when unavailable.
   Future<PlanUsageView?> accountPlanUsage({required String accountId});
 
-  /// Creates a custom API-key provider. The key is write-only.
+  /// Creates an API-key provider. The key is write-only.
+  ///
+  /// `kind` is `custom` or a built-in API-key preset kind (for example
+  /// `chatgpt`, `anthropic`, `gemini`, `ollama`).
   Future<ProviderView> providerCreate({
     required String name,
     required String protocol,
@@ -472,6 +475,7 @@ abstract interface class CoreBridge {
     required String apiKey,
     required bool allowInsecureHttp,
     required List<String> modelIds,
+    String kind = 'custom',
   });
 
   /// Updates a custom provider. The API key is optional and write-only.
