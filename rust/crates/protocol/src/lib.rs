@@ -77,6 +77,8 @@ pub struct StreamPiece {
     pub input_tokens: Option<u64>,
     /// Output tokens reported by the upstream, if present.
     pub output_tokens: Option<u64>,
+    /// Cache-read tokens reported by the upstream, if present.
+    pub cache_read_tokens: Option<u64>,
     /// True when the upstream signaled the end of the stream.
     pub done: bool,
 }
@@ -491,6 +493,21 @@ fn read_usage(usage: Option<&Value>, piece: &mut StreamPiece) {
         .or_else(|| usage.get("candidatesTokenCount"))
         .and_then(Value::as_u64)
         .or(piece.output_tokens);
+    piece.cache_read_tokens = usage
+        .get("cache_read_input_tokens")
+        .or_else(|| usage.get("cachedContentTokenCount"))
+        .or_else(|| {
+            usage
+                .get("prompt_tokens_details")
+                .and_then(|details| details.get("cached_tokens"))
+        })
+        .or_else(|| {
+            usage
+                .get("input_tokens_details")
+                .and_then(|details| details.get("cached_tokens"))
+        })
+        .and_then(Value::as_u64)
+        .or(piece.cache_read_tokens);
 }
 
 fn openai_message(message: &ProtocolMessage) -> Value {
@@ -696,5 +713,43 @@ mod tests {
         );
         let quiet = chat_body(ProtocolKind::Gemini, "gemini-test", &messages, 16, false);
         assert!(quiet.get("generationConfig").is_none());
+    }
+
+    #[test]
+    fn decodes_reported_cache_reads() {
+        let chat = decode_stream_data(
+            ProtocolKind::OpenAiChat,
+            r#"{"usage":{"prompt_tokens":9,"prompt_tokens_details":{"cached_tokens":4}}}"#,
+        )
+        .unwrap();
+        assert_eq!(chat.cache_read_tokens, Some(4));
+
+        let responses = decode_stream_data(
+            ProtocolKind::OpenAiResponses,
+            r#"{"type":"response.completed","response":{"usage":{"input_tokens":8,"input_tokens_details":{"cached_tokens":3}}}}"#,
+        )
+        .unwrap();
+        assert_eq!(responses.cache_read_tokens, Some(3));
+
+        let anthropic = decode_stream_data(
+            ProtocolKind::AnthropicMessages,
+            r#"{"type":"message_delta","usage":{"output_tokens":2,"cache_read_input_tokens":5}}"#,
+        )
+        .unwrap();
+        assert_eq!(anthropic.cache_read_tokens, Some(5));
+
+        let gemini = decode_stream_data(
+            ProtocolKind::Gemini,
+            r#"{"usageMetadata":{"promptTokenCount":6,"cachedContentTokenCount":2}}"#,
+        )
+        .unwrap();
+        assert_eq!(gemini.cache_read_tokens, Some(2));
+
+        let missing = decode_stream_data(
+            ProtocolKind::OpenAiChat,
+            r#"{"usage":{"prompt_tokens":9,"completion_tokens":1}}"#,
+        )
+        .unwrap();
+        assert_eq!(missing.cache_read_tokens, None);
     }
 }

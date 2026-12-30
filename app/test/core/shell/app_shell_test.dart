@@ -177,6 +177,20 @@ class _EmptyBridge implements CoreBridge {
   }) async => const [];
 
   @override
+  Future<List<UsageDayView>> usageDaily({
+    required int fromMs,
+    required int toMs,
+    required int tzOffsetMs,
+  }) async => const [];
+
+  @override
+  Future<List<UsageBreakdownView>> usageBreakdown({
+    required int fromMs,
+    required int toMs,
+    required String group,
+  }) async => const [];
+
+  @override
   Stream<EchoEventView> echoStream({
     required String text,
     required int chunkSize,

@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1560573318;
+  int get rustContentHash => -532125446;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -166,6 +166,18 @@ abstract class RustLibApi extends BaseApi {
 
   Future<ProviderDto> crateApiProviderUpdate({
     required ProviderUpdateDto request,
+  });
+
+  Future<List<UsageBreakdownDto>> crateApiUsageBreakdown({
+    required PlatformInt64 fromMs,
+    required PlatformInt64 toMs,
+    required String group,
+  });
+
+  Future<List<UsageDayDto>> crateApiUsageDaily({
+    required PlatformInt64 fromMs,
+    required PlatformInt64 toMs,
+    required PlatformInt64 tzOffsetMs,
   });
 
   Future<List<UsageRecordDto>> crateApiUsageRecordList({
@@ -1061,6 +1073,78 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "provider_update", argNames: ["request"]);
 
   @override
+  Future<List<UsageBreakdownDto>> crateApiUsageBreakdown({
+    required PlatformInt64 fromMs,
+    required PlatformInt64 toMs,
+    required String group,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(fromMs, serializer);
+          sse_encode_i_64(toMs, serializer);
+          sse_encode_String(group, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 30,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_usage_breakdown_dto,
+          decodeErrorData: sse_decode_core_error_dto,
+        ),
+        constMeta: kCrateApiUsageBreakdownConstMeta,
+        argValues: [fromMs, toMs, group],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUsageBreakdownConstMeta => const TaskConstMeta(
+    debugName: "usage_breakdown",
+    argNames: ["fromMs", "toMs", "group"],
+  );
+
+  @override
+  Future<List<UsageDayDto>> crateApiUsageDaily({
+    required PlatformInt64 fromMs,
+    required PlatformInt64 toMs,
+    required PlatformInt64 tzOffsetMs,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(fromMs, serializer);
+          sse_encode_i_64(toMs, serializer);
+          sse_encode_i_64(tzOffsetMs, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 31,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_usage_day_dto,
+          decodeErrorData: sse_decode_core_error_dto,
+        ),
+        constMeta: kCrateApiUsageDailyConstMeta,
+        argValues: [fromMs, toMs, tzOffsetMs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUsageDailyConstMeta => const TaskConstMeta(
+    debugName: "usage_daily",
+    argNames: ["fromMs", "toMs", "tzOffsetMs"],
+  );
+
+  @override
   Future<List<UsageRecordDto>> crateApiUsageRecordList({
     required PlatformInt64 fromMs,
     required PlatformInt64 toMs,
@@ -1078,7 +1162,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 30,
+            funcId: 32,
             port: port_,
           );
         },
@@ -1112,7 +1196,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 31,
+            funcId: 33,
             port: port_,
           );
         },
@@ -1611,6 +1695,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<UsageBreakdownDto> dco_decode_list_usage_breakdown_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_usage_breakdown_dto).toList();
+  }
+
+  @protected
+  List<UsageDayDto> dco_decode_list_usage_day_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_usage_day_dto).toList();
+  }
+
+  @protected
   List<UsageRecordDto> dco_decode_list_usage_record_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_usage_record_dto).toList();
@@ -1846,11 +1942,44 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  UsageBreakdownDto dco_decode_usage_breakdown_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return UsageBreakdownDto(
+      key: dco_decode_String(arr[0]),
+      label: dco_decode_String(arr[1]),
+      requestCount: dco_decode_u_64(arr[2]),
+      inputTokens: dco_decode_opt_box_autoadd_u_64(arr[3]),
+      outputTokens: dco_decode_opt_box_autoadd_u_64(arr[4]),
+      cacheReadTokens: dco_decode_opt_box_autoadd_u_64(arr[5]),
+      costMicros: dco_decode_opt_box_autoadd_i_64(arr[6]),
+    );
+  }
+
+  @protected
+  UsageDayDto dco_decode_usage_day_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return UsageDayDto(
+      dayStartMs: dco_decode_i_64(arr[0]),
+      requestCount: dco_decode_u_64(arr[1]),
+      inputTokens: dco_decode_opt_box_autoadd_u_64(arr[2]),
+      outputTokens: dco_decode_opt_box_autoadd_u_64(arr[3]),
+      cacheReadTokens: dco_decode_opt_box_autoadd_u_64(arr[4]),
+      costMicros: dco_decode_opt_box_autoadd_i_64(arr[5]),
+    );
+  }
+
+  @protected
   UsageRecordDto dco_decode_usage_record_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 13)
-      throw Exception('unexpected arr length: expect 13 but see ${arr.length}');
+    if (arr.length != 14)
+      throw Exception('unexpected arr length: expect 14 but see ${arr.length}');
     return UsageRecordDto(
       id: dco_decode_String(arr[0]),
       conversationId: dco_decode_String(arr[1]),
@@ -1862,9 +1991,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       durationMs: dco_decode_opt_box_autoadd_u_64(arr[7]),
       inputTokens: dco_decode_opt_box_autoadd_u_64(arr[8]),
       outputTokens: dco_decode_opt_box_autoadd_u_64(arr[9]),
-      costMicros: dco_decode_opt_box_autoadd_i_64(arr[10]),
-      status: dco_decode_String(arr[11]),
-      errorCode: dco_decode_opt_String(arr[12]),
+      cacheReadTokens: dco_decode_opt_box_autoadd_u_64(arr[10]),
+      costMicros: dco_decode_opt_box_autoadd_i_64(arr[11]),
+      status: dco_decode_String(arr[12]),
+      errorCode: dco_decode_opt_String(arr[13]),
     );
   }
 
@@ -1872,15 +2002,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   UsageSummaryDto dco_decode_usage_summary_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return UsageSummaryDto(
       requestCount: dco_decode_u_64(arr[0]),
       successCount: dco_decode_u_64(arr[1]),
       inputTokens: dco_decode_opt_box_autoadd_u_64(arr[2]),
       outputTokens: dco_decode_opt_box_autoadd_u_64(arr[3]),
-      costMicros: dco_decode_opt_box_autoadd_i_64(arr[4]),
-      unknownCostCount: dco_decode_u_64(arr[5]),
+      cacheReadTokens: dco_decode_opt_box_autoadd_u_64(arr[4]),
+      costMicros: dco_decode_opt_box_autoadd_i_64(arr[5]),
+      unknownCostCount: dco_decode_u_64(arr[6]),
     );
   }
 
@@ -2475,6 +2606,34 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<UsageBreakdownDto> sse_decode_list_usage_breakdown_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <UsageBreakdownDto>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_usage_breakdown_dto(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<UsageDayDto> sse_decode_list_usage_day_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <UsageDayDto>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_usage_day_dto(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<UsageRecordDto> sse_decode_list_usage_record_dto(
     SseDeserializer deserializer,
   ) {
@@ -2805,6 +2964,48 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  UsageBreakdownDto sse_decode_usage_breakdown_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_key = sse_decode_String(deserializer);
+    var var_label = sse_decode_String(deserializer);
+    var var_requestCount = sse_decode_u_64(deserializer);
+    var var_inputTokens = sse_decode_opt_box_autoadd_u_64(deserializer);
+    var var_outputTokens = sse_decode_opt_box_autoadd_u_64(deserializer);
+    var var_cacheReadTokens = sse_decode_opt_box_autoadd_u_64(deserializer);
+    var var_costMicros = sse_decode_opt_box_autoadd_i_64(deserializer);
+    return UsageBreakdownDto(
+      key: var_key,
+      label: var_label,
+      requestCount: var_requestCount,
+      inputTokens: var_inputTokens,
+      outputTokens: var_outputTokens,
+      cacheReadTokens: var_cacheReadTokens,
+      costMicros: var_costMicros,
+    );
+  }
+
+  @protected
+  UsageDayDto sse_decode_usage_day_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_dayStartMs = sse_decode_i_64(deserializer);
+    var var_requestCount = sse_decode_u_64(deserializer);
+    var var_inputTokens = sse_decode_opt_box_autoadd_u_64(deserializer);
+    var var_outputTokens = sse_decode_opt_box_autoadd_u_64(deserializer);
+    var var_cacheReadTokens = sse_decode_opt_box_autoadd_u_64(deserializer);
+    var var_costMicros = sse_decode_opt_box_autoadd_i_64(deserializer);
+    return UsageDayDto(
+      dayStartMs: var_dayStartMs,
+      requestCount: var_requestCount,
+      inputTokens: var_inputTokens,
+      outputTokens: var_outputTokens,
+      cacheReadTokens: var_cacheReadTokens,
+      costMicros: var_costMicros,
+    );
+  }
+
+  @protected
   UsageRecordDto sse_decode_usage_record_dto(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_id = sse_decode_String(deserializer);
@@ -2817,6 +3018,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_durationMs = sse_decode_opt_box_autoadd_u_64(deserializer);
     var var_inputTokens = sse_decode_opt_box_autoadd_u_64(deserializer);
     var var_outputTokens = sse_decode_opt_box_autoadd_u_64(deserializer);
+    var var_cacheReadTokens = sse_decode_opt_box_autoadd_u_64(deserializer);
     var var_costMicros = sse_decode_opt_box_autoadd_i_64(deserializer);
     var var_status = sse_decode_String(deserializer);
     var var_errorCode = sse_decode_opt_String(deserializer);
@@ -2831,6 +3033,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       durationMs: var_durationMs,
       inputTokens: var_inputTokens,
       outputTokens: var_outputTokens,
+      cacheReadTokens: var_cacheReadTokens,
       costMicros: var_costMicros,
       status: var_status,
       errorCode: var_errorCode,
@@ -2844,6 +3047,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_successCount = sse_decode_u_64(deserializer);
     var var_inputTokens = sse_decode_opt_box_autoadd_u_64(deserializer);
     var var_outputTokens = sse_decode_opt_box_autoadd_u_64(deserializer);
+    var var_cacheReadTokens = sse_decode_opt_box_autoadd_u_64(deserializer);
     var var_costMicros = sse_decode_opt_box_autoadd_i_64(deserializer);
     var var_unknownCostCount = sse_decode_u_64(deserializer);
     return UsageSummaryDto(
@@ -2851,6 +3055,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       successCount: var_successCount,
       inputTokens: var_inputTokens,
       outputTokens: var_outputTokens,
+      cacheReadTokens: var_cacheReadTokens,
       costMicros: var_costMicros,
       unknownCostCount: var_unknownCostCount,
     );
@@ -3398,6 +3603,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_usage_breakdown_dto(
+    List<UsageBreakdownDto> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_usage_breakdown_dto(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_usage_day_dto(
+    List<UsageDayDto> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_usage_day_dto(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_usage_record_dto(
     List<UsageRecordDto> self,
     SseSerializer serializer,
@@ -3667,6 +3896,32 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_usage_breakdown_dto(
+    UsageBreakdownDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.key, serializer);
+    sse_encode_String(self.label, serializer);
+    sse_encode_u_64(self.requestCount, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.inputTokens, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.outputTokens, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.cacheReadTokens, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.costMicros, serializer);
+  }
+
+  @protected
+  void sse_encode_usage_day_dto(UsageDayDto self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self.dayStartMs, serializer);
+    sse_encode_u_64(self.requestCount, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.inputTokens, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.outputTokens, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.cacheReadTokens, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.costMicros, serializer);
+  }
+
+  @protected
   void sse_encode_usage_record_dto(
     UsageRecordDto self,
     SseSerializer serializer,
@@ -3682,6 +3937,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_u_64(self.durationMs, serializer);
     sse_encode_opt_box_autoadd_u_64(self.inputTokens, serializer);
     sse_encode_opt_box_autoadd_u_64(self.outputTokens, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.cacheReadTokens, serializer);
     sse_encode_opt_box_autoadd_i_64(self.costMicros, serializer);
     sse_encode_String(self.status, serializer);
     sse_encode_opt_String(self.errorCode, serializer);
@@ -3697,6 +3953,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_64(self.successCount, serializer);
     sse_encode_opt_box_autoadd_u_64(self.inputTokens, serializer);
     sse_encode_opt_box_autoadd_u_64(self.outputTokens, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.cacheReadTokens, serializer);
     sse_encode_opt_box_autoadd_i_64(self.costMicros, serializer);
     sse_encode_u_64(self.unknownCostCount, serializer);
   }

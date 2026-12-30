@@ -713,6 +713,72 @@ abstract class AppLocalizations {
   /// **'{percent}%'**
   String usageSuccessPercent(int percent);
 
+  /// Metric label for cache-read tokens reported by the upstream.
+  ///
+  /// In en, this message translates to:
+  /// **'Cache reads'**
+  String get usageCacheReads;
+
+  /// Section title for the daily token trend.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily tokens'**
+  String get usageTrend;
+
+  /// Screen reader summary of the daily token trend.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days, {tokens} tokens'**
+  String usageTrendSummary(int days, int tokens);
+
+  /// Button that switches a chart to a data table.
+  ///
+  /// In en, this message translates to:
+  /// **'Show table'**
+  String get usageShowTable;
+
+  /// Button that switches a data table back to a chart.
+  ///
+  /// In en, this message translates to:
+  /// **'Show chart'**
+  String get usageShowChart;
+
+  /// Section title for usage grouped by provider, model, or account.
+  ///
+  /// In en, this message translates to:
+  /// **'Breakdown'**
+  String get usageBreakdown;
+
+  /// Breakdown group: provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider'**
+  String get usageGroupProvider;
+
+  /// Breakdown group: model.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get usageGroupModel;
+
+  /// Breakdown group: account.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get usageGroupAccount;
+
+  /// Label for breakdown rows beyond the top five.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get usageOther;
+
+  /// Label when a usage row has no account name.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown account'**
+  String get usageUnknownAccount;
+
   /// Page title for the Settings tab.
   ///
   /// In en, this message translates to:

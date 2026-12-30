@@ -44,6 +44,8 @@ class _FakeCoreBridge implements CoreBridge {
     unknownCostCount: 0,
   );
   List<UsageRecordView> usageRecords = const [];
+  List<UsageDayView> usageDays = const [];
+  List<UsageBreakdownView> usageGroups = const [];
   static const providerId = 'prov-cursor';
 
   @override
@@ -56,7 +58,7 @@ class _FakeCoreBridge implements CoreBridge {
     return const HandshakeView(
       contractVersion: kCoreContractVersion,
       coreVersion: '0.1.0',
-      schemaVersion: 11,
+      schemaVersion: 12,
       capabilities: ['dev.echo', 'provider.subscription.cursor', 'chat.cursor'],
       initializedAtMs: 0,
     );
@@ -571,6 +573,20 @@ class _FakeCoreBridge implements CoreBridge {
     required int limit,
     required int offset,
   }) async => usageRecords;
+
+  @override
+  Future<List<UsageDayView>> usageDaily({
+    required int fromMs,
+    required int toMs,
+    required int tzOffsetMs,
+  }) async => usageDays;
+
+  @override
+  Future<List<UsageBreakdownView>> usageBreakdown({
+    required int fromMs,
+    required int toMs,
+    required String group,
+  }) async => usageGroups;
 
   @override
   Stream<EchoEventView> echoStream({
@@ -1349,7 +1365,27 @@ void main() {
         unknownCostCount: 1,
         inputTokens: 12,
         outputTokens: 8,
+        cacheReadTokens: 3,
       )
+      ..usageDays = [
+        UsageDayView(
+          dayStartMs: DateTime.now().millisecondsSinceEpoch,
+          requestCount: 1,
+          inputTokens: 12,
+          outputTokens: 8,
+          cacheReadTokens: 3,
+        ),
+      ]
+      ..usageGroups = const [
+        UsageBreakdownView(
+          key: 'prov-cursor',
+          label: 'Cursor',
+          requestCount: 1,
+          inputTokens: 12,
+          outputTokens: 8,
+          cacheReadTokens: 3,
+        ),
+      ]
       ..usageRecords = [
         UsageRecordView(
           id: 'use-1',
@@ -1372,6 +1408,10 @@ void main() {
     expect(find.text('Cursor · claude-4-sonnet'), findsOneWidget);
     expect(find.text(l10n.usageUnknownCost), findsOneWidget);
     expect(find.text(l10n.usageUnknownValue), findsWidgets);
+    expect(find.text(l10n.usageCacheReads), findsOneWidget);
+    expect(find.text(l10n.usageTrend), findsOneWidget);
+    expect(find.text(l10n.usageBreakdown), findsOneWidget);
+    expect(find.text('Cursor'), findsWidgets);
   });
 
   testWidgets(

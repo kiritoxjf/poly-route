@@ -20,7 +20,7 @@ use thiserror::Error;
 use zeroize::Zeroize;
 
 /// Current schema version. Bump only by appending a migration.
-pub const SCHEMA_VERSION: u32 = 11;
+pub const SCHEMA_VERSION: u32 = 12;
 
 /// Cursor checkpoint bytes and KV blob pairs stored for one conversation.
 pub type CursorConversationState = (Vec<u8>, Vec<(Vec<u8>, Vec<u8>)>);
@@ -169,6 +169,8 @@ pub struct UsageRecord {
     pub duration_ms: Option<u64>,
     pub input_tokens: Option<u64>,
     pub output_tokens: Option<u64>,
+    /// Cache-read tokens reported by the upstream. Unset when not reported.
+    pub cache_read_tokens: Option<u64>,
     pub cost_micros: Option<i64>,
     pub status: String,
     pub error_code: Option<String>,
@@ -185,6 +187,7 @@ pub struct NewUsageRecord {
     pub duration_ms: Option<u64>,
     pub input_tokens: Option<u64>,
     pub output_tokens: Option<u64>,
+    pub cache_read_tokens: Option<u64>,
     pub cost_micros: Option<i64>,
     pub status: String,
     pub error_code: Option<String>,
@@ -197,8 +200,33 @@ pub struct UsageSummary {
     pub success_count: u64,
     pub input_tokens: Option<u64>,
     pub output_tokens: Option<u64>,
+    pub cache_read_tokens: Option<u64>,
     pub cost_micros: Option<i64>,
     pub unknown_cost_count: u64,
+}
+
+/// One local calendar day that has at least one usage row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UsageDay {
+    /// Local midnight of the day, as UTC milliseconds.
+    pub day_start_ms: i64,
+    pub request_count: u64,
+    pub input_tokens: Option<u64>,
+    pub output_tokens: Option<u64>,
+    pub cache_read_tokens: Option<u64>,
+    pub cost_micros: Option<i64>,
+}
+
+/// Usage grouped by provider, model, or account.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UsageBreakdownRow {
+    pub key: String,
+    pub label: String,
+    pub request_count: u64,
+    pub input_tokens: Option<u64>,
+    pub output_tokens: Option<u64>,
+    pub cache_read_tokens: Option<u64>,
+    pub cost_micros: Option<i64>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -1169,9 +1197,9 @@ impl Storage {
         self.connection.execute(
             "INSERT INTO usage_records (
                 id, conversation_id, provider_id, provider_name, account_id, model_id,
-                created_at_ms, duration_ms, input_tokens, output_tokens,
+                created_at_ms, duration_ms, input_tokens, output_tokens, cache_read_tokens,
                 cost_micros, status, error_code
-             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
             params![
                 id,
                 record.conversation_id,
@@ -1183,6 +1211,7 @@ impl Storage {
                 record.duration_ms.map(|value| value as i64),
                 record.input_tokens.map(|value| value as i64),
                 record.output_tokens.map(|value| value as i64),
+                record.cache_read_tokens.map(|value| value as i64),
                 record.cost_micros,
                 record.status,
                 record.error_code,
@@ -1199,6 +1228,7 @@ impl Storage {
             duration_ms: record.duration_ms,
             input_tokens: record.input_tokens,
             output_tokens: record.output_tokens,
+            cache_read_tokens: record.cache_read_tokens,
             cost_micros: record.cost_micros,
             status: record.status.clone(),
             error_code: record.error_code.clone(),
@@ -1213,6 +1243,7 @@ impl Storage {
                     COALESCE(SUM(CASE WHEN status = 'ok' THEN 1 ELSE 0 END), 0),
                     SUM(input_tokens),
                     SUM(output_tokens),
+                    SUM(cache_read_tokens),
                     SUM(cost_micros),
                     COALESCE(SUM(CASE WHEN cost_micros IS NULL THEN 1 ELSE 0 END), 0)
              FROM usage_records
@@ -1224,8 +1255,9 @@ impl Storage {
                         success_count: row.get::<_, i64>(1)? as u64,
                         input_tokens: row.get::<_, Option<i64>>(2)?.map(|value| value as u64),
                         output_tokens: row.get::<_, Option<i64>>(3)?.map(|value| value as u64),
-                        cost_micros: row.get(4)?,
-                        unknown_cost_count: row.get::<_, i64>(5)? as u64,
+                        cache_read_tokens: row.get::<_, Option<i64>>(4)?.map(|value| value as u64),
+                        cost_micros: row.get(5)?,
+                        unknown_cost_count: row.get::<_, i64>(6)? as u64,
                     })
                 },
             )
@@ -1242,7 +1274,7 @@ impl Storage {
     ) -> Result<Vec<UsageRecord>, StorageError> {
         let mut statement = self.connection.prepare(
             "SELECT id, conversation_id, provider_id, provider_name, account_id, model_id,
-                    created_at_ms, duration_ms, input_tokens, output_tokens,
+                    created_at_ms, duration_ms, input_tokens, output_tokens, cache_read_tokens,
                     cost_micros, status, error_code
              FROM usage_records
              WHERE created_at_ms >= ?1 AND created_at_ms <= ?2
@@ -1263,9 +1295,10 @@ impl Storage {
                     duration_ms: row.get::<_, Option<i64>>(7)?.map(|value| value as u64),
                     input_tokens: row.get::<_, Option<i64>>(8)?.map(|value| value as u64),
                     output_tokens: row.get::<_, Option<i64>>(9)?.map(|value| value as u64),
-                    cost_micros: row.get(10)?,
-                    status: row.get(11)?,
-                    error_code: row.get(12)?,
+                    cache_read_tokens: row.get::<_, Option<i64>>(10)?.map(|value| value as u64),
+                    cost_micros: row.get(11)?,
+                    status: row.get(12)?,
+                    error_code: row.get(13)?,
                 })
             },
         )?;
@@ -1274,6 +1307,103 @@ impl Storage {
             records.push(row?);
         }
         Ok(records)
+    }
+
+    /// Groups usage rows by local calendar day. `tz_offset_ms` is the local
+    /// offset from UTC. Days with no rows are omitted.
+    pub fn usage_daily(
+        &self,
+        from_ms: i64,
+        to_ms: i64,
+        tz_offset_ms: i64,
+    ) -> Result<Vec<UsageDay>, StorageError> {
+        let mut statement = self.connection.prepare(
+            "SELECT ((created_at_ms + ?3) / 86400000) * 86400000 - ?3,
+                    COUNT(*),
+                    SUM(input_tokens),
+                    SUM(output_tokens),
+                    SUM(cache_read_tokens),
+                    SUM(cost_micros)
+             FROM usage_records
+             WHERE created_at_ms >= ?1 AND created_at_ms <= ?2
+             GROUP BY 1
+             ORDER BY 1 ASC",
+        )?;
+        let rows = statement.query_map(params![from_ms, to_ms, tz_offset_ms], |row| {
+            Ok(UsageDay {
+                day_start_ms: row.get(0)?,
+                request_count: row.get::<_, i64>(1)? as u64,
+                input_tokens: row.get::<_, Option<i64>>(2)?.map(|value| value as u64),
+                output_tokens: row.get::<_, Option<i64>>(3)?.map(|value| value as u64),
+                cache_read_tokens: row.get::<_, Option<i64>>(4)?.map(|value| value as u64),
+                cost_micros: row.get(5)?,
+            })
+        })?;
+        let mut days = Vec::new();
+        for row in rows {
+            days.push(row?);
+        }
+        Ok(days)
+    }
+
+    /// Groups usage by provider, model, or account. Unknown groups return an empty list.
+    pub fn usage_breakdown(
+        &self,
+        from_ms: i64,
+        to_ms: i64,
+        group: &str,
+    ) -> Result<Vec<UsageBreakdownRow>, StorageError> {
+        let sql = match group {
+            "provider" => {
+                "SELECT provider_id, provider_name, COUNT(*),
+                        SUM(input_tokens), SUM(output_tokens), SUM(cache_read_tokens), SUM(cost_micros)
+                 FROM usage_records
+                 WHERE created_at_ms >= ?1 AND created_at_ms <= ?2
+                 GROUP BY provider_id, provider_name
+                 ORDER BY COALESCE(SUM(input_tokens), 0) + COALESCE(SUM(output_tokens), 0) DESC, provider_name ASC"
+            }
+            "model" => {
+                "SELECT model_id, model_id, COUNT(*),
+                        SUM(input_tokens), SUM(output_tokens), SUM(cache_read_tokens), SUM(cost_micros)
+                 FROM usage_records
+                 WHERE created_at_ms >= ?1 AND created_at_ms <= ?2
+                 GROUP BY model_id
+                 ORDER BY COALESCE(SUM(input_tokens), 0) + COALESCE(SUM(output_tokens), 0) DESC, model_id ASC"
+            }
+            "account" => {
+                "SELECT COALESCE(usage_records.account_id, ''),
+                        COALESCE(accounts.label, ''),
+                        COUNT(*),
+                        SUM(usage_records.input_tokens),
+                        SUM(usage_records.output_tokens),
+                        SUM(usage_records.cache_read_tokens),
+                        SUM(usage_records.cost_micros)
+                 FROM usage_records
+                 LEFT JOIN accounts ON accounts.id = usage_records.account_id
+                 WHERE usage_records.created_at_ms >= ?1 AND usage_records.created_at_ms <= ?2
+                 GROUP BY usage_records.account_id
+                 ORDER BY COALESCE(SUM(usage_records.input_tokens), 0)
+                        + COALESCE(SUM(usage_records.output_tokens), 0) DESC"
+            }
+            _ => return Ok(Vec::new()),
+        };
+        let mut statement = self.connection.prepare(sql)?;
+        let rows = statement.query_map(params![from_ms, to_ms], |row| {
+            Ok(UsageBreakdownRow {
+                key: row.get(0)?,
+                label: row.get(1)?,
+                request_count: row.get::<_, i64>(2)? as u64,
+                input_tokens: row.get::<_, Option<i64>>(3)?.map(|value| value as u64),
+                output_tokens: row.get::<_, Option<i64>>(4)?.map(|value| value as u64),
+                cache_read_tokens: row.get::<_, Option<i64>>(5)?.map(|value| value as u64),
+                cost_micros: row.get(6)?,
+            })
+        })?;
+        let mut groups = Vec::new();
+        for row in rows {
+            groups.push(row?);
+        }
+        Ok(groups)
     }
 }
 
@@ -1460,6 +1590,14 @@ fn migrate(connection: &Connection) -> Result<(), StorageError> {
              );
              CREATE INDEX usage_records_created_at ON usage_records (created_at_ms DESC);
              PRAGMA user_version = 11;
+             COMMIT;",
+        )?;
+    }
+    if current < 12 {
+        connection.execute_batch(
+            "BEGIN;
+             ALTER TABLE usage_records ADD COLUMN cache_read_tokens INTEGER;
+             PRAGMA user_version = 12;
              COMMIT;",
         )?;
     }
@@ -1803,6 +1941,7 @@ mod tests {
                     duration_ms: Some(1200),
                     input_tokens: Some(10),
                     output_tokens: Some(20),
+                    cache_read_tokens: Some(4),
                     cost_micros: Some(1500),
                     status: "ok".into(),
                     error_code: None,
@@ -1821,6 +1960,7 @@ mod tests {
                     duration_ms: Some(400),
                     input_tokens: None,
                     output_tokens: None,
+                    cache_read_tokens: None,
                     cost_micros: None,
                     status: "error".into(),
                     error_code: Some("provider.network_unreachable".into()),
@@ -1833,15 +1973,47 @@ mod tests {
         assert_eq!(summary.success_count, 1);
         assert_eq!(summary.input_tokens, Some(10));
         assert_eq!(summary.output_tokens, Some(20));
+        assert_eq!(summary.cache_read_tokens, Some(4));
         assert_eq!(summary.cost_micros, Some(1500));
         assert_eq!(summary.unknown_cost_count, 1);
         let rows = storage.list_usage_records(0, 300, 10, 0).unwrap();
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[0].status, "error");
         assert_eq!(rows[1].cost_micros, Some(1500));
+        assert_eq!(rows[1].cache_read_tokens, Some(4));
+        let days = storage.usage_daily(0, 300, 0).unwrap();
+        assert_eq!(days.len(), 1);
+        assert_eq!(days[0].request_count, 2);
+        assert_eq!(days[0].cache_read_tokens, Some(4));
+        let providers = storage.usage_breakdown(0, 300, "provider").unwrap();
+        assert_eq!(providers.len(), 1);
+        assert_eq!(providers[0].label, "Cursor");
+        let models = storage.usage_breakdown(0, 300, "model").unwrap();
+        assert_eq!(models[0].key, "model-a");
+        let accounts = storage.usage_breakdown(0, 300, "account").unwrap();
+        assert_eq!(accounts[0].key, "account-1");
         let outside = storage.usage_summary(0, 50).unwrap();
         assert_eq!(outside.request_count, 0);
         assert_eq!(outside.input_tokens, None);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn migrates_v11_database_to_cache_reads() {
+        let dir = temp_dir("migrate-v11");
+        let storage = Storage::open(&dir, &[5u8; 32]).unwrap();
+        storage
+            .connection
+            .execute_batch(
+                "ALTER TABLE usage_records DROP COLUMN cache_read_tokens;
+                 PRAGMA user_version = 11;",
+            )
+            .unwrap();
+        drop(storage);
+        let storage = Storage::open(&dir, &[5u8; 32]).unwrap();
+        assert_eq!(storage.schema_version().unwrap(), SCHEMA_VERSION);
+        let summary = storage.usage_summary(0, i64::MAX).unwrap();
+        assert_eq!(summary.cache_read_tokens, None);
         let _ = std::fs::remove_dir_all(dir);
     }
 

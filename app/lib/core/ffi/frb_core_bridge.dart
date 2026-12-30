@@ -501,6 +501,7 @@ class FrbCoreBridge implements CoreBridge {
         successCount: summary.successCount.toInt(),
         inputTokens: summary.inputTokens?.toInt(),
         outputTokens: summary.outputTokens?.toInt(),
+        cacheReadTokens: summary.cacheReadTokens?.toInt(),
         costMicros: summary.costMicros?.toInt(),
         unknownCostCount: summary.unknownCostCount.toInt(),
       );
@@ -536,9 +537,67 @@ class FrbCoreBridge implements CoreBridge {
             durationMs: row.durationMs?.toInt(),
             inputTokens: row.inputTokens?.toInt(),
             outputTokens: row.outputTokens?.toInt(),
+            cacheReadTokens: row.cacheReadTokens?.toInt(),
             costMicros: row.costMicros?.toInt(),
             status: row.status,
             errorCode: row.errorCode,
+          ),
+      ];
+    } on rust.CoreErrorDto catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  @override
+  Future<List<UsageDayView>> usageDaily({
+    required int fromMs,
+    required int toMs,
+    required int tzOffsetMs,
+  }) async {
+    try {
+      final days = await rust.usageDaily(
+        fromMs: fromMs,
+        toMs: toMs,
+        tzOffsetMs: tzOffsetMs,
+      );
+      return [
+        for (final day in days)
+          UsageDayView(
+            dayStartMs: day.dayStartMs.toInt(),
+            requestCount: day.requestCount.toInt(),
+            inputTokens: day.inputTokens?.toInt(),
+            outputTokens: day.outputTokens?.toInt(),
+            cacheReadTokens: day.cacheReadTokens?.toInt(),
+            costMicros: day.costMicros?.toInt(),
+          ),
+      ];
+    } on rust.CoreErrorDto catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  @override
+  Future<List<UsageBreakdownView>> usageBreakdown({
+    required int fromMs,
+    required int toMs,
+    required String group,
+  }) async {
+    try {
+      final rows = await rust.usageBreakdown(
+        fromMs: fromMs,
+        toMs: toMs,
+        group: group,
+      );
+      return [
+        for (final row in rows)
+          UsageBreakdownView(
+            key: row.key,
+            label: row.label,
+            requestCount: row.requestCount.toInt(),
+            inputTokens: row.inputTokens?.toInt(),
+            outputTokens: row.outputTokens?.toInt(),
+            cacheReadTokens: row.cacheReadTokens?.toInt(),
+            costMicros: row.costMicros?.toInt(),
           ),
       ];
     } on rust.CoreErrorDto catch (error) {

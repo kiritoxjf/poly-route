@@ -747,6 +747,8 @@ pub struct UsageRecordDto {
     pub duration_ms: Option<u64>,
     pub input_tokens: Option<u64>,
     pub output_tokens: Option<u64>,
+    /// Cache-read tokens reported by the upstream. Empty when not reported.
+    pub cache_read_tokens: Option<u64>,
     /// Estimated micro-USD. Empty when the catalog has no price.
     pub cost_micros: Option<i64>,
     pub status: String,
@@ -760,8 +762,32 @@ pub struct UsageSummaryDto {
     pub success_count: u64,
     pub input_tokens: Option<u64>,
     pub output_tokens: Option<u64>,
+    pub cache_read_tokens: Option<u64>,
     pub cost_micros: Option<i64>,
     pub unknown_cost_count: u64,
+}
+
+/// One local day with usage. `day_start_ms` is local midnight as UTC milliseconds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UsageDayDto {
+    pub day_start_ms: i64,
+    pub request_count: u64,
+    pub input_tokens: Option<u64>,
+    pub output_tokens: Option<u64>,
+    pub cache_read_tokens: Option<u64>,
+    pub cost_micros: Option<i64>,
+}
+
+/// Usage grouped by provider, model, or account.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UsageBreakdownDto {
+    pub key: String,
+    pub label: String,
+    pub request_count: u64,
+    pub input_tokens: Option<u64>,
+    pub output_tokens: Option<u64>,
+    pub cache_read_tokens: Option<u64>,
+    pub cost_micros: Option<i64>,
 }
 
 /// Request for one streamed chat turn.
@@ -1424,6 +1450,38 @@ impl CoreEngine {
         Ok(rows.iter().map(usage_record_dto).collect())
     }
 
+    fn usage_daily(
+        &self,
+        from_ms: i64,
+        to_ms: i64,
+        tz_offset_ms: i64,
+    ) -> Result<Vec<UsageDayDto>, CoreError> {
+        let days = self
+            .storage
+            .usage_daily(from_ms, to_ms, tz_offset_ms)
+            .map_err(CoreError::from)?;
+        Ok(days.iter().map(usage_day_dto).collect())
+    }
+
+    fn usage_breakdown(
+        &self,
+        from_ms: i64,
+        to_ms: i64,
+        group: &str,
+    ) -> Result<Vec<UsageBreakdownDto>, CoreError> {
+        if !matches!(group, "provider" | "model" | "account") {
+            return Err(CoreError::invalid_argument(
+                "group",
+                "must be provider, model, or account",
+            ));
+        }
+        let rows = self
+            .storage
+            .usage_breakdown(from_ms, to_ms, group)
+            .map_err(CoreError::from)?;
+        Ok(rows.iter().map(usage_breakdown_dto).collect())
+    }
+
     fn record_usage(&mut self, record: &NewUsageRecord) -> Result<(), CoreError> {
         self.storage
             .insert_usage_record(record, now_ms())
@@ -1593,8 +1651,32 @@ fn usage_summary_dto(summary: &UsageSummary) -> UsageSummaryDto {
         success_count: summary.success_count,
         input_tokens: summary.input_tokens,
         output_tokens: summary.output_tokens,
+        cache_read_tokens: summary.cache_read_tokens,
         cost_micros: summary.cost_micros,
         unknown_cost_count: summary.unknown_cost_count,
+    }
+}
+
+fn usage_day_dto(day: &polyroute_storage::UsageDay) -> UsageDayDto {
+    UsageDayDto {
+        day_start_ms: day.day_start_ms,
+        request_count: day.request_count,
+        input_tokens: day.input_tokens,
+        output_tokens: day.output_tokens,
+        cache_read_tokens: day.cache_read_tokens,
+        cost_micros: day.cost_micros,
+    }
+}
+
+fn usage_breakdown_dto(row: &polyroute_storage::UsageBreakdownRow) -> UsageBreakdownDto {
+    UsageBreakdownDto {
+        key: row.key.clone(),
+        label: row.label.clone(),
+        request_count: row.request_count,
+        input_tokens: row.input_tokens,
+        output_tokens: row.output_tokens,
+        cache_read_tokens: row.cache_read_tokens,
+        cost_micros: row.cost_micros,
     }
 }
 
@@ -1610,6 +1692,7 @@ fn usage_record_dto(row: &UsageRecord) -> UsageRecordDto {
         duration_ms: row.duration_ms,
         input_tokens: row.input_tokens,
         output_tokens: row.output_tokens,
+        cache_read_tokens: row.cache_read_tokens,
         cost_micros: row.cost_micros,
         status: row.status.clone(),
         error_code: row.error_code.clone(),
@@ -1649,6 +1732,7 @@ fn record_chat_usage(
     duration_ms: Option<u64>,
     input_tokens: Option<u64>,
     output_tokens: Option<u64>,
+    cache_read_tokens: Option<u64>,
     error_code: Option<&str>,
 ) {
     let record = NewUsageRecord {
@@ -1660,6 +1744,7 @@ fn record_chat_usage(
         duration_ms,
         input_tokens,
         output_tokens,
+        cache_read_tokens,
         cost_micros: estimate_cost_micros(
             input_tokens,
             output_tokens,
@@ -2184,6 +2269,32 @@ pub fn usage_record_list(
     })
 }
 
+/// Groups usage rows by local calendar day. Days with no rows are omitted.
+pub fn usage_daily(
+    from_ms: i64,
+    to_ms: i64,
+    tz_offset_ms: i64,
+) -> Result<Vec<UsageDayDto>, CoreErrorDto> {
+    with_runtime(|runtime| {
+        runtime
+            .engine_mut()?
+            .usage_daily(from_ms, to_ms, tz_offset_ms)
+    })
+}
+
+/// Groups usage by `provider`, `model`, or `account`.
+pub fn usage_breakdown(
+    from_ms: i64,
+    to_ms: i64,
+    group: String,
+) -> Result<Vec<UsageBreakdownDto>, CoreErrorDto> {
+    with_runtime(|runtime| {
+        runtime
+            .engine_mut()?
+            .usage_breakdown(from_ms, to_ms, &group)
+    })
+}
+
 /// Streams one chat turn. Emits incremental text deltas followed by a final
 /// event with `done = true`. Validation or upstream failures are surfaced as a
 /// stable `error_code` on the terminal event.
@@ -2232,6 +2343,7 @@ pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
         let mut thinking_duration_ms: Option<u64> = None;
         let mut input_tokens = None;
         let mut output_tokens = None;
+        let mut cache_read_tokens = None;
         let started = std::time::Instant::now();
         let mut cursor_state = start.cursor_state.clone();
         let result = if cancel.is_cancelled() {
@@ -2266,12 +2378,16 @@ pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
                     ChatDelta::TurnUsage {
                         input_tokens: reported_input,
                         output_tokens: reported_output,
+                        cache_read_tokens: reported_cache,
                     } => {
                         if reported_input.is_some() {
                             input_tokens = reported_input;
                         }
                         if reported_output.is_some() {
                             output_tokens = reported_output;
+                        }
+                        if reported_cache.is_some() {
+                            cache_read_tokens = reported_cache;
                         }
                     }
                     ChatDelta::Thinking(piece) => {
@@ -2347,6 +2463,7 @@ pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
                     duration_ms,
                     input_tokens,
                     output_tokens,
+                    cache_read_tokens,
                     error_code.as_deref(),
                 );
                 let _ = sink.add(ChatEventDto {
@@ -2389,6 +2506,7 @@ pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
                     duration_ms,
                     input_tokens,
                     output_tokens,
+                    cache_read_tokens,
                     error_code.as_deref(),
                 );
                 let _ = sink.add(ChatEventDto {
@@ -2828,7 +2946,7 @@ mod tests {
             ]
         );
 
-        let newer_client = runtime.initialize(init("1.16.0")).unwrap_err();
+        let newer_client = runtime.initialize(init("1.17.0")).unwrap_err();
         assert_eq!(newer_client.code, "core.contract_incompatible");
         assert!(runtime.handshake().is_err());
     }

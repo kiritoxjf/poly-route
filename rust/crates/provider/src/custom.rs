@@ -186,10 +186,14 @@ fn apply_payload(
         assistant.push_str(&piece.text);
         on_delta(ChatDelta::Text(piece.text));
     }
-    if piece.input_tokens.is_some() || piece.output_tokens.is_some() {
+    if piece.input_tokens.is_some()
+        || piece.output_tokens.is_some()
+        || piece.cache_read_tokens.is_some()
+    {
         on_delta(ChatDelta::TurnUsage {
             input_tokens: piece.input_tokens,
             output_tokens: piece.output_tokens,
+            cache_read_tokens: piece.cache_read_tokens,
         });
     }
     Ok(())
@@ -367,6 +371,7 @@ mod tests {
                     ChatDelta::TurnUsage {
                         input_tokens,
                         output_tokens,
+                        cache_read_tokens: _,
                     } => usage = Some((input_tokens, output_tokens)),
                     ChatDelta::Thinking(_) => {}
                 },

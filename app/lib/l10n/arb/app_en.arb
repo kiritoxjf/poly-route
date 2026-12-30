@@ -437,6 +437,54 @@
       "percent": { "type": "int" }
     }
   },
+  "usageCacheReads": "Cache reads",
+  "@usageCacheReads": {
+    "description": "Metric label for cache-read tokens reported by the upstream."
+  },
+  "usageTrend": "Daily tokens",
+  "@usageTrend": {
+    "description": "Section title for the daily token trend."
+  },
+  "usageTrendSummary": "{days} days, {tokens} tokens",
+  "@usageTrendSummary": {
+    "description": "Screen reader summary of the daily token trend.",
+    "placeholders": {
+      "days": { "type": "int" },
+      "tokens": { "type": "int" }
+    }
+  },
+  "usageShowTable": "Show table",
+  "@usageShowTable": {
+    "description": "Button that switches a chart to a data table."
+  },
+  "usageShowChart": "Show chart",
+  "@usageShowChart": {
+    "description": "Button that switches a data table back to a chart."
+  },
+  "usageBreakdown": "Breakdown",
+  "@usageBreakdown": {
+    "description": "Section title for usage grouped by provider, model, or account."
+  },
+  "usageGroupProvider": "Provider",
+  "@usageGroupProvider": {
+    "description": "Breakdown group: provider."
+  },
+  "usageGroupModel": "Model",
+  "@usageGroupModel": {
+    "description": "Breakdown group: model."
+  },
+  "usageGroupAccount": "Account",
+  "@usageGroupAccount": {
+    "description": "Breakdown group: account."
+  },
+  "usageOther": "Other",
+  "@usageOther": {
+    "description": "Label for breakdown rows beyond the top five."
+  },
+  "usageUnknownAccount": "Unknown account",
+  "@usageUnknownAccount": {
+    "description": "Label when a usage row has no account name."
+  },
   "settingsTitle": "Settings",
   "@settingsTitle": {
     "description": "Page title for the Settings tab."

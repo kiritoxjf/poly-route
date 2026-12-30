@@ -188,6 +188,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<SuggestedActionDto> dco_decode_list_suggested_action_dto(dynamic raw);
 
   @protected
+  List<UsageBreakdownDto> dco_decode_list_usage_breakdown_dto(dynamic raw);
+
+  @protected
+  List<UsageDayDto> dco_decode_list_usage_day_dto(dynamic raw);
+
+  @protected
   List<UsageRecordDto> dco_decode_list_usage_record_dto(dynamic raw);
 
   @protected
@@ -260,6 +266,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void dco_decode_unit(dynamic raw);
+
+  @protected
+  UsageBreakdownDto dco_decode_usage_breakdown_dto(dynamic raw);
+
+  @protected
+  UsageDayDto dco_decode_usage_day_dto(dynamic raw);
 
   @protected
   UsageRecordDto dco_decode_usage_record_dto(dynamic raw);
@@ -466,6 +478,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<UsageBreakdownDto> sse_decode_list_usage_breakdown_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<UsageDayDto> sse_decode_list_usage_day_dto(SseDeserializer deserializer);
+
+  @protected
   List<UsageRecordDto> sse_decode_list_usage_record_dto(
     SseDeserializer deserializer,
   );
@@ -552,6 +572,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_decode_unit(SseDeserializer deserializer);
+
+  @protected
+  UsageBreakdownDto sse_decode_usage_breakdown_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UsageDayDto sse_decode_usage_day_dto(SseDeserializer deserializer);
 
   @protected
   UsageRecordDto sse_decode_usage_record_dto(SseDeserializer deserializer);
@@ -821,6 +849,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_usage_breakdown_dto(
+    List<UsageBreakdownDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_usage_day_dto(
+    List<UsageDayDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_usage_record_dto(
     List<UsageRecordDto> self,
     SseSerializer serializer,
@@ -927,6 +967,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_usage_breakdown_dto(
+    UsageBreakdownDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_usage_day_dto(UsageDayDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_usage_record_dto(

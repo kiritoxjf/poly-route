@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 ///
 /// Must be compatible with the Rust Core `CONTRACT_VERSION`: equal major and
 /// client minor not newer than Core minor.
-const String kCoreContractVersion = '1.15.0';
+const String kCoreContractVersion = '1.16.0';
 
 /// App version shown in About and sent during Core initialization.
 const String kAppVersion = '0.1.0';
@@ -285,6 +285,7 @@ class UsageRecordView {
     this.durationMs,
     this.inputTokens,
     this.outputTokens,
+    this.cacheReadTokens,
     this.costMicros,
     required this.status,
     this.errorCode,
@@ -300,6 +301,7 @@ class UsageRecordView {
   final int? durationMs;
   final int? inputTokens;
   final int? outputTokens;
+  final int? cacheReadTokens;
   final int? costMicros;
   final String status;
   final String? errorCode;
@@ -313,6 +315,7 @@ class UsageSummaryView {
     required this.successCount,
     this.inputTokens,
     this.outputTokens,
+    this.cacheReadTokens,
     this.costMicros,
     required this.unknownCostCount,
   });
@@ -321,8 +324,51 @@ class UsageSummaryView {
   final int successCount;
   final int? inputTokens;
   final int? outputTokens;
+  final int? cacheReadTokens;
   final int? costMicros;
   final int unknownCostCount;
+}
+
+/// One local day of usage. `dayStartMs` is local midnight as UTC milliseconds.
+@immutable
+class UsageDayView {
+  const UsageDayView({
+    required this.dayStartMs,
+    required this.requestCount,
+    this.inputTokens,
+    this.outputTokens,
+    this.cacheReadTokens,
+    this.costMicros,
+  });
+
+  final int dayStartMs;
+  final int requestCount;
+  final int? inputTokens;
+  final int? outputTokens;
+  final int? cacheReadTokens;
+  final int? costMicros;
+}
+
+/// Usage grouped by provider, model, or account.
+@immutable
+class UsageBreakdownView {
+  const UsageBreakdownView({
+    required this.key,
+    required this.label,
+    required this.requestCount,
+    this.inputTokens,
+    this.outputTokens,
+    this.cacheReadTokens,
+    this.costMicros,
+  });
+
+  final String key;
+  final String label;
+  final int requestCount;
+  final int? inputTokens;
+  final int? outputTokens;
+  final int? cacheReadTokens;
+  final int? costMicros;
 }
 
 /// One event from the M1 development echo stream.
@@ -648,6 +694,20 @@ abstract interface class CoreBridge {
     required int toMs,
     required int limit,
     required int offset,
+  });
+
+  /// Groups usage by local calendar day. Days with no rows are omitted.
+  Future<List<UsageDayView>> usageDaily({
+    required int fromMs,
+    required int toMs,
+    required int tzOffsetMs,
+  });
+
+  /// Groups usage by `provider`, `model`, or `account`.
+  Future<List<UsageBreakdownView>> usageBreakdown({
+    required int fromMs,
+    required int toMs,
+    required String group,
   });
 
   /// Development echo stream used by the M1 diagnostics page.

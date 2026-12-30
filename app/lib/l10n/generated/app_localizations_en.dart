@@ -353,6 +353,41 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get usageCacheReads => 'Cache reads';
+
+  @override
+  String get usageTrend => 'Daily tokens';
+
+  @override
+  String usageTrendSummary(int days, int tokens) {
+    return '$days days, $tokens tokens';
+  }
+
+  @override
+  String get usageShowTable => 'Show table';
+
+  @override
+  String get usageShowChart => 'Show chart';
+
+  @override
+  String get usageBreakdown => 'Breakdown';
+
+  @override
+  String get usageGroupProvider => 'Provider';
+
+  @override
+  String get usageGroupModel => 'Model';
+
+  @override
+  String get usageGroupAccount => 'Account';
+
+  @override
+  String get usageOther => 'Other';
+
+  @override
+  String get usageUnknownAccount => 'Unknown account';
+
+  @override
   String get settingsTitle => 'Settings';
 
   @override

@@ -7,9 +7,9 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `account_dto`, `account_plan_usage`, `add_models`, `api_key_provider_kind`, `append_assistant_message`, `apply_meta`, `cancel_auth`, `catalog_records`, `chat_backend`, `chat_cancels`, `chat_message_dto`, `complete_cursor_auth`, `conversation_dto`, `create_api_key_account`, `create_custom_provider`, `cursor_access_token`, `custom_protocol`, `delete_account`, `engine_mut`, `enrich_records`, `estimate_cost_micros`, `fetch_custom_models`, `fetch_models`, `forget_chat_cancel`, `get_default_model`, `handshake`, `initialize`, `is_api_key_kind`, `list_accounts`, `list_chat_messages`, `list_conversations`, `list_models`, `list_providers`, `list_usage_records`, `manual_records`, `map_action`, `map_detail`, `map_field_error`, `model_dto`, `normalize_model_ids`, `now_ms`, `preset_requires_api_key`, `provider_secret`, `record_chat_usage`, `record_usage`, `refresh_plan`, `require_enabled_model`, `require_enabled_provider`, `run_guarded`, `runtime`, `sanitize_provider_error`, `save_cursor_state`, `set_default_model`, `set_lifecycle`, `set_models_enabled`, `set_provider_enabled`, `start_chat`, `start_cursor_auth`, `stream_started_chat`, `update_custom_provider`, `usage_record_dto`, `usage_status`, `usage_summary_dto`, `usage_summary`, `with_runtime`
+// These functions are ignored because they are not marked as `pub`: `account_dto`, `account_plan_usage`, `add_models`, `api_key_provider_kind`, `append_assistant_message`, `apply_meta`, `cancel_auth`, `catalog_records`, `chat_backend`, `chat_cancels`, `chat_message_dto`, `complete_cursor_auth`, `conversation_dto`, `create_api_key_account`, `create_custom_provider`, `cursor_access_token`, `custom_protocol`, `delete_account`, `engine_mut`, `enrich_records`, `estimate_cost_micros`, `fetch_custom_models`, `fetch_models`, `forget_chat_cancel`, `get_default_model`, `handshake`, `initialize`, `is_api_key_kind`, `list_accounts`, `list_chat_messages`, `list_conversations`, `list_models`, `list_providers`, `list_usage_records`, `manual_records`, `map_action`, `map_detail`, `map_field_error`, `model_dto`, `normalize_model_ids`, `now_ms`, `preset_requires_api_key`, `provider_secret`, `record_chat_usage`, `record_usage`, `refresh_plan`, `require_enabled_model`, `require_enabled_provider`, `run_guarded`, `runtime`, `sanitize_provider_error`, `save_cursor_state`, `set_default_model`, `set_lifecycle`, `set_models_enabled`, `set_provider_enabled`, `start_chat`, `start_cursor_auth`, `stream_started_chat`, `update_custom_provider`, `usage_breakdown_dto`, `usage_breakdown`, `usage_daily`, `usage_day_dto`, `usage_record_dto`, `usage_status`, `usage_summary_dto`, `usage_summary`, `with_runtime`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `ChatBackend`, `ChatStart`, `CoreEngine`, `CoreRuntime`, `InitializedCore`, `PendingAuth`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`
 // These functions are ignored (category: IgnoreBecauseOwnerTyShouldIgnore): `default`
 
 /// Initializes the M1 Core runtime. Must be the first successful command.
@@ -168,6 +168,28 @@ Future<List<UsageRecordDto>> usageRecordList({
   toMs: toMs,
   limit: limit,
   offset: offset,
+);
+
+/// Groups usage rows by local calendar day. Days with no rows are omitted.
+Future<List<UsageDayDto>> usageDaily({
+  required PlatformInt64 fromMs,
+  required PlatformInt64 toMs,
+  required PlatformInt64 tzOffsetMs,
+}) => RustLib.instance.api.crateApiUsageDaily(
+  fromMs: fromMs,
+  toMs: toMs,
+  tzOffsetMs: tzOffsetMs,
+);
+
+/// Groups usage by `provider`, `model`, or `account`.
+Future<List<UsageBreakdownDto>> usageBreakdown({
+  required PlatformInt64 fromMs,
+  required PlatformInt64 toMs,
+  required String group,
+}) => RustLib.instance.api.crateApiUsageBreakdown(
+  fromMs: fromMs,
+  toMs: toMs,
+  group: group,
 );
 
 /// Streams one chat turn. Emits incremental text deltas followed by a final
@@ -1181,6 +1203,90 @@ class SuggestedActionDto {
           target == other.target;
 }
 
+/// Usage grouped by provider, model, or account.
+class UsageBreakdownDto {
+  final String key;
+  final String label;
+  final BigInt requestCount;
+  final BigInt? inputTokens;
+  final BigInt? outputTokens;
+  final BigInt? cacheReadTokens;
+  final PlatformInt64? costMicros;
+
+  const UsageBreakdownDto({
+    required this.key,
+    required this.label,
+    required this.requestCount,
+    this.inputTokens,
+    this.outputTokens,
+    this.cacheReadTokens,
+    this.costMicros,
+  });
+
+  @override
+  int get hashCode =>
+      key.hashCode ^
+      label.hashCode ^
+      requestCount.hashCode ^
+      inputTokens.hashCode ^
+      outputTokens.hashCode ^
+      cacheReadTokens.hashCode ^
+      costMicros.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UsageBreakdownDto &&
+          runtimeType == other.runtimeType &&
+          key == other.key &&
+          label == other.label &&
+          requestCount == other.requestCount &&
+          inputTokens == other.inputTokens &&
+          outputTokens == other.outputTokens &&
+          cacheReadTokens == other.cacheReadTokens &&
+          costMicros == other.costMicros;
+}
+
+/// One local day with usage. `day_start_ms` is local midnight as UTC milliseconds.
+class UsageDayDto {
+  final PlatformInt64 dayStartMs;
+  final BigInt requestCount;
+  final BigInt? inputTokens;
+  final BigInt? outputTokens;
+  final BigInt? cacheReadTokens;
+  final PlatformInt64? costMicros;
+
+  const UsageDayDto({
+    required this.dayStartMs,
+    required this.requestCount,
+    this.inputTokens,
+    this.outputTokens,
+    this.cacheReadTokens,
+    this.costMicros,
+  });
+
+  @override
+  int get hashCode =>
+      dayStartMs.hashCode ^
+      requestCount.hashCode ^
+      inputTokens.hashCode ^
+      outputTokens.hashCode ^
+      cacheReadTokens.hashCode ^
+      costMicros.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UsageDayDto &&
+          runtimeType == other.runtimeType &&
+          dayStartMs == other.dayStartMs &&
+          requestCount == other.requestCount &&
+          inputTokens == other.inputTokens &&
+          outputTokens == other.outputTokens &&
+          cacheReadTokens == other.cacheReadTokens &&
+          costMicros == other.costMicros;
+}
+
 /// One finished chat turn in the usage ledger. Message text is not included.
 class UsageRecordDto {
   final String id;
@@ -1193,6 +1299,9 @@ class UsageRecordDto {
   final BigInt? durationMs;
   final BigInt? inputTokens;
   final BigInt? outputTokens;
+
+  /// Cache-read tokens reported by the upstream. Empty when not reported.
+  final BigInt? cacheReadTokens;
 
   /// Estimated micro-USD. Empty when the catalog has no price.
   final PlatformInt64? costMicros;
@@ -1210,6 +1319,7 @@ class UsageRecordDto {
     this.durationMs,
     this.inputTokens,
     this.outputTokens,
+    this.cacheReadTokens,
     this.costMicros,
     required this.status,
     this.errorCode,
@@ -1227,6 +1337,7 @@ class UsageRecordDto {
       durationMs.hashCode ^
       inputTokens.hashCode ^
       outputTokens.hashCode ^
+      cacheReadTokens.hashCode ^
       costMicros.hashCode ^
       status.hashCode ^
       errorCode.hashCode;
@@ -1246,6 +1357,7 @@ class UsageRecordDto {
           durationMs == other.durationMs &&
           inputTokens == other.inputTokens &&
           outputTokens == other.outputTokens &&
+          cacheReadTokens == other.cacheReadTokens &&
           costMicros == other.costMicros &&
           status == other.status &&
           errorCode == other.errorCode;
@@ -1257,6 +1369,7 @@ class UsageSummaryDto {
   final BigInt successCount;
   final BigInt? inputTokens;
   final BigInt? outputTokens;
+  final BigInt? cacheReadTokens;
   final PlatformInt64? costMicros;
   final BigInt unknownCostCount;
 
@@ -1265,6 +1378,7 @@ class UsageSummaryDto {
     required this.successCount,
     this.inputTokens,
     this.outputTokens,
+    this.cacheReadTokens,
     this.costMicros,
     required this.unknownCostCount,
   });
@@ -1275,6 +1389,7 @@ class UsageSummaryDto {
       successCount.hashCode ^
       inputTokens.hashCode ^
       outputTokens.hashCode ^
+      cacheReadTokens.hashCode ^
       costMicros.hashCode ^
       unknownCostCount.hashCode;
 
@@ -1287,6 +1402,7 @@ class UsageSummaryDto {
           successCount == other.successCount &&
           inputTokens == other.inputTokens &&
           outputTokens == other.outputTokens &&
+          cacheReadTokens == other.cacheReadTokens &&
           costMicros == other.costMicros &&
           unknownCostCount == other.unknownCostCount;
 }

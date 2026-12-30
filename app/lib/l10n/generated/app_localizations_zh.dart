@@ -339,6 +339,41 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get usageCacheReads => '缓存读取';
+
+  @override
+  String get usageTrend => '每日 token';
+
+  @override
+  String usageTrendSummary(int days, int tokens) {
+    return '$days 天，$tokens token';
+  }
+
+  @override
+  String get usageShowTable => '显示数据表';
+
+  @override
+  String get usageShowChart => '显示图表';
+
+  @override
+  String get usageBreakdown => '分布';
+
+  @override
+  String get usageGroupProvider => '供应商';
+
+  @override
+  String get usageGroupModel => '模型';
+
+  @override
+  String get usageGroupAccount => '账号';
+
+  @override
+  String get usageOther => '其他';
+
+  @override
+  String get usageUnknownAccount => '未知账号';
+
+  @override
   String get settingsTitle => '设置';
 
   @override

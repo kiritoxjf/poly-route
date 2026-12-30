@@ -1033,6 +1033,7 @@ pub enum ChatDelta {
     TurnUsage {
         input_tokens: Option<u64>,
         output_tokens: Option<u64>,
+        cache_read_tokens: Option<u64>,
     },
 }
 
@@ -2116,6 +2117,7 @@ fn decode_interaction_update(
                     decoded.deltas.push(ChatDelta::TurnUsage {
                         input_tokens,
                         output_tokens,
+                        cache_read_tokens: None,
                     });
                 }
             }
@@ -2968,6 +2970,7 @@ mod tests {
             vec![ChatDelta::TurnUsage {
                 input_tokens: None,
                 output_tokens: None,
+                cache_read_tokens: None,
             }]
         );
 
@@ -2985,6 +2988,7 @@ mod tests {
             vec![ChatDelta::TurnUsage {
                 input_tokens: Some(12),
                 output_tokens: Some(34),
+                cache_read_tokens: None,
             }]
         );
     }
