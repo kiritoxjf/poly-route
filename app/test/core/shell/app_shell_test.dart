@@ -159,6 +159,24 @@ class _EmptyBridge implements CoreBridge {
   bool chatCancel({required String requestId}) => false;
 
   @override
+  Future<UsageSummaryView> usageSummary({
+    required int fromMs,
+    required int toMs,
+  }) async => const UsageSummaryView(
+    requestCount: 0,
+    successCount: 0,
+    unknownCostCount: 0,
+  );
+
+  @override
+  Future<List<UsageRecordView>> usageRecordList({
+    required int fromMs,
+    required int toMs,
+    required int limit,
+    required int offset,
+  }) async => const [];
+
+  @override
   Stream<EchoEventView> echoStream({
     required String text,
     required int chunkSize,

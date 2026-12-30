@@ -599,6 +599,120 @@ abstract class AppLocalizations {
   /// **'Usage sync is not available in this milestone'**
   String get usageComingSoon;
 
+  /// Usage range: the current local day.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get usageRangeToday;
+
+  /// Usage range: the last 7 local days.
+  ///
+  /// In en, this message translates to:
+  /// **'7 days'**
+  String get usageRange7d;
+
+  /// Usage range: the last 30 local days.
+  ///
+  /// In en, this message translates to:
+  /// **'30 days'**
+  String get usageRange30d;
+
+  /// Metric label for the number of finished chat turns.
+  ///
+  /// In en, this message translates to:
+  /// **'Requests'**
+  String get usageRequests;
+
+  /// Metric label for the share of successful turns.
+  ///
+  /// In en, this message translates to:
+  /// **'Success'**
+  String get usageSuccessRate;
+
+  /// Metric label for input tokens.
+  ///
+  /// In en, this message translates to:
+  /// **'Input'**
+  String get usageInputTokens;
+
+  /// Metric label for output tokens.
+  ///
+  /// In en, this message translates to:
+  /// **'Output'**
+  String get usageOutputTokens;
+
+  /// Metric label for estimated cost.
+  ///
+  /// In en, this message translates to:
+  /// **'Cost'**
+  String get usageCost;
+
+  /// Note shown when some turns have no catalog price.
+  ///
+  /// In en, this message translates to:
+  /// **'Price unknown'**
+  String get usageUnknownCost;
+
+  /// Note that displayed cost is estimated from catalog prices.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog estimate'**
+  String get usageCostEstimate;
+
+  /// Section title for the recent usage rows.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent requests'**
+  String get usageRecent;
+
+  /// Usage row status for a successful turn.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get usageStatusOk;
+
+  /// Usage row status for a failed turn.
+  ///
+  /// In en, this message translates to:
+  /// **'Error'**
+  String get usageStatusError;
+
+  /// Usage row status for a cancelled turn.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped'**
+  String get usageStatusCancelled;
+
+  /// Placeholder for a missing token count or cost.
+  ///
+  /// In en, this message translates to:
+  /// **'—'**
+  String get usageUnknownValue;
+
+  /// Error shown when usage queries fail.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage could not be loaded. Try again.'**
+  String get usageLoadFailed;
+
+  /// Exact token count.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}'**
+  String usageTokenCount(int count);
+
+  /// Estimated cost in US dollars.
+  ///
+  /// In en, this message translates to:
+  /// **'\${amount}'**
+  String usageCostAmount(String amount);
+
+  /// Success rate as a whole percent.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}%'**
+  String usageSuccessPercent(int percent);
+
   /// Page title for the Settings tab.
   ///
   /// In en, this message translates to:

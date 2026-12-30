@@ -188,6 +188,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<SuggestedActionDto> dco_decode_list_suggested_action_dto(dynamic raw);
 
   @protected
+  List<UsageRecordDto> dco_decode_list_usage_record_dto(dynamic raw);
+
+  @protected
   ModelDto dco_decode_model_dto(dynamic raw);
 
   @protected
@@ -257,6 +260,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void dco_decode_unit(dynamic raw);
+
+  @protected
+  UsageRecordDto dco_decode_usage_record_dto(dynamic raw);
+
+  @protected
+  UsageSummaryDto dco_decode_usage_summary_dto(dynamic raw);
 
   @protected
   AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
@@ -457,6 +466,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<UsageRecordDto> sse_decode_list_usage_record_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ModelDto sse_decode_model_dto(SseDeserializer deserializer);
 
   @protected
@@ -538,6 +552,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_decode_unit(SseDeserializer deserializer);
+
+  @protected
+  UsageRecordDto sse_decode_usage_record_dto(SseDeserializer deserializer);
+
+  @protected
+  UsageSummaryDto sse_decode_usage_summary_dto(SseDeserializer deserializer);
 
   @protected
   void sse_encode_AnyhowException(
@@ -801,6 +821,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_usage_record_dto(
+    List<UsageRecordDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_model_dto(ModelDto self, SseSerializer serializer);
 
   @protected
@@ -901,6 +927,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_usage_record_dto(
+    UsageRecordDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_usage_summary_dto(
+    UsageSummaryDto self,
+    SseSerializer serializer,
+  );
 }
 
 // Section: wire_class

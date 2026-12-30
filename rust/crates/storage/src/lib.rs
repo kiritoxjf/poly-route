@@ -20,7 +20,7 @@ use thiserror::Error;
 use zeroize::Zeroize;
 
 /// Current schema version. Bump only by appending a migration.
-pub const SCHEMA_VERSION: u32 = 10;
+pub const SCHEMA_VERSION: u32 = 11;
 
 /// Cursor checkpoint bytes and KV blob pairs stored for one conversation.
 pub type CursorConversationState = (Vec<u8>, Vec<(Vec<u8>, Vec<u8>)>);
@@ -154,6 +154,51 @@ pub struct AssistantTurnMeta {
     pub output_tokens: Option<u64>,
     pub thinking: Option<String>,
     pub thinking_duration_ms: Option<u64>,
+}
+
+/// One finished chat turn recorded in the usage ledger. Message text is not stored.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UsageRecord {
+    pub id: String,
+    pub conversation_id: String,
+    pub provider_id: String,
+    pub provider_name: String,
+    pub account_id: Option<String>,
+    pub model_id: String,
+    pub created_at_ms: i64,
+    pub duration_ms: Option<u64>,
+    pub input_tokens: Option<u64>,
+    pub output_tokens: Option<u64>,
+    pub cost_micros: Option<i64>,
+    pub status: String,
+    pub error_code: Option<String>,
+}
+
+/// Fields written when a chat turn finishes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewUsageRecord {
+    pub conversation_id: String,
+    pub provider_id: String,
+    pub provider_name: String,
+    pub account_id: Option<String>,
+    pub model_id: String,
+    pub duration_ms: Option<u64>,
+    pub input_tokens: Option<u64>,
+    pub output_tokens: Option<u64>,
+    pub cost_micros: Option<i64>,
+    pub status: String,
+    pub error_code: Option<String>,
+}
+
+/// Totals for one usage range. Token and cost sums stay unset when no row reported them.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct UsageSummary {
+    pub request_count: u64,
+    pub success_count: u64,
+    pub input_tokens: Option<u64>,
+    pub output_tokens: Option<u64>,
+    pub cost_micros: Option<i64>,
+    pub unknown_cost_count: u64,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -1113,6 +1158,123 @@ impl Storage {
         tx.commit()?;
         Ok(())
     }
+
+    /// Records one finished chat turn. Message text is not stored.
+    pub fn insert_usage_record(
+        &mut self,
+        record: &NewUsageRecord,
+        now_ms: i64,
+    ) -> Result<UsageRecord, StorageError> {
+        let id = new_id();
+        self.connection.execute(
+            "INSERT INTO usage_records (
+                id, conversation_id, provider_id, provider_name, account_id, model_id,
+                created_at_ms, duration_ms, input_tokens, output_tokens,
+                cost_micros, status, error_code
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+            params![
+                id,
+                record.conversation_id,
+                record.provider_id,
+                record.provider_name,
+                record.account_id,
+                record.model_id,
+                now_ms,
+                record.duration_ms.map(|value| value as i64),
+                record.input_tokens.map(|value| value as i64),
+                record.output_tokens.map(|value| value as i64),
+                record.cost_micros,
+                record.status,
+                record.error_code,
+            ],
+        )?;
+        Ok(UsageRecord {
+            id,
+            conversation_id: record.conversation_id.clone(),
+            provider_id: record.provider_id.clone(),
+            provider_name: record.provider_name.clone(),
+            account_id: record.account_id.clone(),
+            model_id: record.model_id.clone(),
+            created_at_ms: now_ms,
+            duration_ms: record.duration_ms,
+            input_tokens: record.input_tokens,
+            output_tokens: record.output_tokens,
+            cost_micros: record.cost_micros,
+            status: record.status.clone(),
+            error_code: record.error_code.clone(),
+        })
+    }
+
+    /// Summarizes usage rows whose timestamp is in `[from_ms, to_ms]`.
+    pub fn usage_summary(&self, from_ms: i64, to_ms: i64) -> Result<UsageSummary, StorageError> {
+        self.connection
+            .query_row(
+                "SELECT COUNT(*),
+                    COALESCE(SUM(CASE WHEN status = 'ok' THEN 1 ELSE 0 END), 0),
+                    SUM(input_tokens),
+                    SUM(output_tokens),
+                    SUM(cost_micros),
+                    COALESCE(SUM(CASE WHEN cost_micros IS NULL THEN 1 ELSE 0 END), 0)
+             FROM usage_records
+             WHERE created_at_ms >= ?1 AND created_at_ms <= ?2",
+                params![from_ms, to_ms],
+                |row| {
+                    Ok(UsageSummary {
+                        request_count: row.get::<_, i64>(0)? as u64,
+                        success_count: row.get::<_, i64>(1)? as u64,
+                        input_tokens: row.get::<_, Option<i64>>(2)?.map(|value| value as u64),
+                        output_tokens: row.get::<_, Option<i64>>(3)?.map(|value| value as u64),
+                        cost_micros: row.get(4)?,
+                        unknown_cost_count: row.get::<_, i64>(5)? as u64,
+                    })
+                },
+            )
+            .map_err(StorageError::from)
+    }
+
+    /// Lists usage rows in `[from_ms, to_ms]`, newest first.
+    pub fn list_usage_records(
+        &self,
+        from_ms: i64,
+        to_ms: i64,
+        limit: u32,
+        offset: u32,
+    ) -> Result<Vec<UsageRecord>, StorageError> {
+        let mut statement = self.connection.prepare(
+            "SELECT id, conversation_id, provider_id, provider_name, account_id, model_id,
+                    created_at_ms, duration_ms, input_tokens, output_tokens,
+                    cost_micros, status, error_code
+             FROM usage_records
+             WHERE created_at_ms >= ?1 AND created_at_ms <= ?2
+             ORDER BY created_at_ms DESC, id DESC
+             LIMIT ?3 OFFSET ?4",
+        )?;
+        let rows = statement.query_map(
+            params![from_ms, to_ms, i64::from(limit), i64::from(offset)],
+            |row| {
+                Ok(UsageRecord {
+                    id: row.get(0)?,
+                    conversation_id: row.get(1)?,
+                    provider_id: row.get(2)?,
+                    provider_name: row.get(3)?,
+                    account_id: row.get(4)?,
+                    model_id: row.get(5)?,
+                    created_at_ms: row.get(6)?,
+                    duration_ms: row.get::<_, Option<i64>>(7)?.map(|value| value as u64),
+                    input_tokens: row.get::<_, Option<i64>>(8)?.map(|value| value as u64),
+                    output_tokens: row.get::<_, Option<i64>>(9)?.map(|value| value as u64),
+                    cost_micros: row.get(10)?,
+                    status: row.get(11)?,
+                    error_code: row.get(12)?,
+                })
+            },
+        )?;
+        let mut records = Vec::new();
+        for row in rows {
+            records.push(row?);
+        }
+        Ok(records)
+    }
 }
 
 fn migrate(connection: &Connection) -> Result<(), StorageError> {
@@ -1275,6 +1437,29 @@ fn migrate(connection: &Connection) -> Result<(), StorageError> {
              ALTER TABLE messages ADD COLUMN thinking TEXT;
              ALTER TABLE messages ADD COLUMN thinking_duration_ms INTEGER;
              PRAGMA user_version = 10;
+             COMMIT;",
+        )?;
+    }
+    if current < 11 {
+        connection.execute_batch(
+            "BEGIN IMMEDIATE;
+             CREATE TABLE usage_records (
+               id TEXT PRIMARY KEY,
+               conversation_id TEXT NOT NULL,
+               provider_id TEXT NOT NULL,
+               provider_name TEXT NOT NULL,
+               account_id TEXT,
+               model_id TEXT NOT NULL,
+               created_at_ms INTEGER NOT NULL,
+               duration_ms INTEGER,
+               input_tokens INTEGER,
+               output_tokens INTEGER,
+               cost_micros INTEGER,
+               status TEXT NOT NULL,
+               error_code TEXT
+             );
+             CREATE INDEX usage_records_created_at ON usage_records (created_at_ms DESC);
+             PRAGMA user_version = 11;
              COMMIT;",
         )?;
     }
@@ -1454,6 +1639,7 @@ mod tests {
                  DROP TABLE cursor_checkpoints;
                  ALTER TABLE messages DROP COLUMN thinking;
                  ALTER TABLE messages DROP COLUMN thinking_duration_ms;
+                 DROP TABLE usage_records;
                  PRAGMA user_version = 2;",
             )
             .unwrap();
@@ -1592,12 +1778,89 @@ mod tests {
             .execute_batch(
                 "ALTER TABLE messages DROP COLUMN thinking;
                  ALTER TABLE messages DROP COLUMN thinking_duration_ms;
+                 DROP TABLE usage_records;
                  PRAGMA user_version = 9;",
             )
             .unwrap();
         drop(storage);
         let storage = Storage::open(&dir, &[5u8; 32]).unwrap();
         assert_eq!(storage.schema_version().unwrap(), SCHEMA_VERSION);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn usage_records_round_trip_and_summarize() {
+        let dir = temp_dir("usage");
+        let mut storage = Storage::open(&dir, &[5u8; 32]).unwrap();
+        storage
+            .insert_usage_record(
+                &NewUsageRecord {
+                    conversation_id: "conv-1".into(),
+                    provider_id: "provider-1".into(),
+                    provider_name: "Cursor".into(),
+                    account_id: Some("account-1".into()),
+                    model_id: "model-a".into(),
+                    duration_ms: Some(1200),
+                    input_tokens: Some(10),
+                    output_tokens: Some(20),
+                    cost_micros: Some(1500),
+                    status: "ok".into(),
+                    error_code: None,
+                },
+                100,
+            )
+            .unwrap();
+        storage
+            .insert_usage_record(
+                &NewUsageRecord {
+                    conversation_id: "conv-1".into(),
+                    provider_id: "provider-1".into(),
+                    provider_name: "Cursor".into(),
+                    account_id: Some("account-1".into()),
+                    model_id: "model-a".into(),
+                    duration_ms: Some(400),
+                    input_tokens: None,
+                    output_tokens: None,
+                    cost_micros: None,
+                    status: "error".into(),
+                    error_code: Some("provider.network_unreachable".into()),
+                },
+                200,
+            )
+            .unwrap();
+        let summary = storage.usage_summary(0, 300).unwrap();
+        assert_eq!(summary.request_count, 2);
+        assert_eq!(summary.success_count, 1);
+        assert_eq!(summary.input_tokens, Some(10));
+        assert_eq!(summary.output_tokens, Some(20));
+        assert_eq!(summary.cost_micros, Some(1500));
+        assert_eq!(summary.unknown_cost_count, 1);
+        let rows = storage.list_usage_records(0, 300, 10, 0).unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].status, "error");
+        assert_eq!(rows[1].cost_micros, Some(1500));
+        let outside = storage.usage_summary(0, 50).unwrap();
+        assert_eq!(outside.request_count, 0);
+        assert_eq!(outside.input_tokens, None);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn migrates_v10_database_to_usage_records() {
+        let dir = temp_dir("migrate-v10");
+        let storage = Storage::open(&dir, &[5u8; 32]).unwrap();
+        storage
+            .connection
+            .execute_batch(
+                "DROP TABLE usage_records;
+                 PRAGMA user_version = 10;",
+            )
+            .unwrap();
+        drop(storage);
+        let storage = Storage::open(&dir, &[5u8; 32]).unwrap();
+        assert_eq!(storage.schema_version().unwrap(), SCHEMA_VERSION);
+        let summary = storage.usage_summary(0, i64::MAX).unwrap();
+        assert_eq!(summary.request_count, 0);
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -1675,6 +1938,7 @@ mod tests {
                  DROP TABLE cursor_checkpoints;
                  ALTER TABLE messages DROP COLUMN thinking;
                  ALTER TABLE messages DROP COLUMN thinking_duration_ms;
+                 DROP TABLE usage_records;
                  PRAGMA user_version = 3;",
             )
             .unwrap();
@@ -1732,6 +1996,7 @@ mod tests {
                  DROP TABLE cursor_checkpoints;
                  ALTER TABLE messages DROP COLUMN thinking;
                  ALTER TABLE messages DROP COLUMN thinking_duration_ms;
+                 DROP TABLE usage_records;
                  PRAGMA user_version = 8;",
             )
             .unwrap();

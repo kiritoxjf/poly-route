@@ -290,6 +290,69 @@ class AppLocalizationsEn extends AppLocalizations {
   String get usageComingSoon => 'Usage sync is not available in this milestone';
 
   @override
+  String get usageRangeToday => 'Today';
+
+  @override
+  String get usageRange7d => '7 days';
+
+  @override
+  String get usageRange30d => '30 days';
+
+  @override
+  String get usageRequests => 'Requests';
+
+  @override
+  String get usageSuccessRate => 'Success';
+
+  @override
+  String get usageInputTokens => 'Input';
+
+  @override
+  String get usageOutputTokens => 'Output';
+
+  @override
+  String get usageCost => 'Cost';
+
+  @override
+  String get usageUnknownCost => 'Price unknown';
+
+  @override
+  String get usageCostEstimate => 'Catalog estimate';
+
+  @override
+  String get usageRecent => 'Recent requests';
+
+  @override
+  String get usageStatusOk => 'OK';
+
+  @override
+  String get usageStatusError => 'Error';
+
+  @override
+  String get usageStatusCancelled => 'Stopped';
+
+  @override
+  String get usageUnknownValue => '—';
+
+  @override
+  String get usageLoadFailed => 'Usage could not be loaded. Try again.';
+
+  @override
+  String usageTokenCount(int count) {
+    return '$count';
+  }
+
+  @override
+  String usageCostAmount(String amount) {
+    return '\$$amount';
+  }
+
+  @override
+  String usageSuccessPercent(int percent) {
+    return '$percent%';
+  }
+
+  @override
   String get settingsTitle => 'Settings';
 
   @override

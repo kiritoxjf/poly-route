@@ -276,6 +276,69 @@ class AppLocalizationsZh extends AppLocalizations {
   String get usageComingSoon => '当前里程碑尚未开放用量同步';
 
   @override
+  String get usageRangeToday => '今天';
+
+  @override
+  String get usageRange7d => '7 天';
+
+  @override
+  String get usageRange30d => '30 天';
+
+  @override
+  String get usageRequests => '请求';
+
+  @override
+  String get usageSuccessRate => '成功率';
+
+  @override
+  String get usageInputTokens => '输入';
+
+  @override
+  String get usageOutputTokens => '输出';
+
+  @override
+  String get usageCost => '费用';
+
+  @override
+  String get usageUnknownCost => '价格未知';
+
+  @override
+  String get usageCostEstimate => '目录估算';
+
+  @override
+  String get usageRecent => '最近请求';
+
+  @override
+  String get usageStatusOk => '成功';
+
+  @override
+  String get usageStatusError => '失败';
+
+  @override
+  String get usageStatusCancelled => '已停止';
+
+  @override
+  String get usageUnknownValue => '—';
+
+  @override
+  String get usageLoadFailed => '用量加载失败，请重试。';
+
+  @override
+  String usageTokenCount(int count) {
+    return '$count';
+  }
+
+  @override
+  String usageCostAmount(String amount) {
+    return '\$$amount';
+  }
+
+  @override
+  String usageSuccessPercent(int percent) {
+    return '$percent%';
+  }
+
+  @override
   String get settingsTitle => '设置';
 
   @override

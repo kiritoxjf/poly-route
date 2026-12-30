@@ -28,7 +28,7 @@ use polyroute_provider::{
 };
 use polyroute_storage::{
     is_api_key_provider_kind, AssistantTurnMeta, ChatMessageRecord, ConversationRecord,
-    ModelRecord, Storage, API_KEY_PROVIDER_KINDS,
+    ModelRecord, NewUsageRecord, Storage, UsageRecord, UsageSummary, API_KEY_PROVIDER_KINDS,
 };
 use sha2::{Digest, Sha256};
 use zeroize::{Zeroize, Zeroizing};
@@ -734,6 +734,36 @@ pub struct ChatMessageDto {
     pub thinking_duration_ms: Option<u64>,
 }
 
+/// One finished chat turn in the usage ledger. Message text is not included.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UsageRecordDto {
+    pub id: String,
+    pub conversation_id: String,
+    pub provider_id: String,
+    pub provider_name: String,
+    pub account_id: Option<String>,
+    pub model_id: String,
+    pub created_at_ms: i64,
+    pub duration_ms: Option<u64>,
+    pub input_tokens: Option<u64>,
+    pub output_tokens: Option<u64>,
+    /// Estimated micro-USD. Empty when the catalog has no price.
+    pub cost_micros: Option<i64>,
+    pub status: String,
+    pub error_code: Option<String>,
+}
+
+/// Totals for one usage range.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UsageSummaryDto {
+    pub request_count: u64,
+    pub success_count: u64,
+    pub input_tokens: Option<u64>,
+    pub output_tokens: Option<u64>,
+    pub cost_micros: Option<i64>,
+    pub unknown_cost_count: u64,
+}
+
 /// Request for one streamed chat turn.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChatSendDto {
@@ -1372,6 +1402,35 @@ impl CoreEngine {
         Ok(rows.iter().map(conversation_dto).collect())
     }
 
+    fn usage_summary(&self, from_ms: i64, to_ms: i64) -> Result<UsageSummaryDto, CoreError> {
+        let summary = self
+            .storage
+            .usage_summary(from_ms, to_ms)
+            .map_err(CoreError::from)?;
+        Ok(usage_summary_dto(&summary))
+    }
+
+    fn list_usage_records(
+        &self,
+        from_ms: i64,
+        to_ms: i64,
+        limit: u32,
+        offset: u32,
+    ) -> Result<Vec<UsageRecordDto>, CoreError> {
+        let rows = self
+            .storage
+            .list_usage_records(from_ms, to_ms, limit, offset)
+            .map_err(CoreError::from)?;
+        Ok(rows.iter().map(usage_record_dto).collect())
+    }
+
+    fn record_usage(&mut self, record: &NewUsageRecord) -> Result<(), CoreError> {
+        self.storage
+            .insert_usage_record(record, now_ms())
+            .map(|_| ())
+            .map_err(CoreError::from)
+    }
+
     fn list_chat_messages(&self, conversation_id: &str) -> Result<Vec<ChatMessageDto>, CoreError> {
         let rows = self
             .storage
@@ -1454,7 +1513,12 @@ impl CoreEngine {
         };
         Ok(ChatStart {
             conversation_id,
+            provider_id: provider.id.clone(),
+            provider_name: provider.name.clone(),
+            account_id: account.id,
             model_id: model.model_id,
+            input_price_micros: model.input_price_micros,
+            output_price_micros: model.output_price_micros,
             access_token,
             messages,
             cursor_state,
@@ -1489,7 +1553,12 @@ impl CoreEngine {
 
 struct ChatStart {
     conversation_id: String,
+    provider_id: String,
+    provider_name: String,
+    account_id: String,
     model_id: String,
+    input_price_micros: Option<i64>,
+    output_price_micros: Option<i64>,
     access_token: Zeroizing<String>,
     messages: Vec<ChatMessage>,
     cursor_state: CursorTurnState,
@@ -1516,6 +1585,91 @@ fn conversation_dto(row: &ConversationRecord) -> ConversationDto {
         created_at_ms: row.created_at_ms,
         updated_at_ms: row.updated_at_ms,
     }
+}
+
+fn usage_summary_dto(summary: &UsageSummary) -> UsageSummaryDto {
+    UsageSummaryDto {
+        request_count: summary.request_count,
+        success_count: summary.success_count,
+        input_tokens: summary.input_tokens,
+        output_tokens: summary.output_tokens,
+        cost_micros: summary.cost_micros,
+        unknown_cost_count: summary.unknown_cost_count,
+    }
+}
+
+fn usage_record_dto(row: &UsageRecord) -> UsageRecordDto {
+    UsageRecordDto {
+        id: row.id.clone(),
+        conversation_id: row.conversation_id.clone(),
+        provider_id: row.provider_id.clone(),
+        provider_name: row.provider_name.clone(),
+        account_id: row.account_id.clone(),
+        model_id: row.model_id.clone(),
+        created_at_ms: row.created_at_ms,
+        duration_ms: row.duration_ms,
+        input_tokens: row.input_tokens,
+        output_tokens: row.output_tokens,
+        cost_micros: row.cost_micros,
+        status: row.status.clone(),
+        error_code: row.error_code.clone(),
+    }
+}
+
+/// Catalog prices are micro-USD per million tokens. Cost stays unknown unless
+/// both token counts and both prices are present, so a partial price is not
+/// shown as the full charge.
+fn estimate_cost_micros(
+    input_tokens: Option<u64>,
+    output_tokens: Option<u64>,
+    input_price_micros: Option<i64>,
+    output_price_micros: Option<i64>,
+) -> Option<i64> {
+    let (input_tokens, output_tokens, input_price, output_price) = (
+        input_tokens?,
+        output_tokens?,
+        input_price_micros?,
+        output_price_micros?,
+    );
+    let total = i128::from(input_tokens) * i128::from(input_price) / 1_000_000
+        + i128::from(output_tokens) * i128::from(output_price) / 1_000_000;
+    i64::try_from(total).ok()
+}
+
+fn usage_status(error_code: Option<&str>) -> &'static str {
+    match error_code {
+        None => "ok",
+        Some("chat.cancelled") => "cancelled",
+        Some(_) => "error",
+    }
+}
+
+fn record_chat_usage(
+    start: &ChatStart,
+    duration_ms: Option<u64>,
+    input_tokens: Option<u64>,
+    output_tokens: Option<u64>,
+    error_code: Option<&str>,
+) {
+    let record = NewUsageRecord {
+        conversation_id: start.conversation_id.clone(),
+        provider_id: start.provider_id.clone(),
+        provider_name: start.provider_name.clone(),
+        account_id: Some(start.account_id.clone()),
+        model_id: start.model_id.clone(),
+        duration_ms,
+        input_tokens,
+        output_tokens,
+        cost_micros: estimate_cost_micros(
+            input_tokens,
+            output_tokens,
+            start.input_price_micros,
+            start.output_price_micros,
+        ),
+        status: usage_status(error_code).to_string(),
+        error_code: error_code.map(str::to_string),
+    };
+    let _ = with_runtime(|runtime| runtime.engine_mut()?.record_usage(&record));
 }
 
 fn chat_message_dto(row: &ChatMessageRecord) -> ChatMessageDto {
@@ -2011,6 +2165,25 @@ pub fn chat_message_list(conversation_id: String) -> Result<Vec<ChatMessageDto>,
     with_runtime(|runtime| runtime.engine_mut()?.list_chat_messages(&conversation_id))
 }
 
+/// Summarizes finished chat turns in `[from_ms, to_ms]`.
+pub fn usage_summary(from_ms: i64, to_ms: i64) -> Result<UsageSummaryDto, CoreErrorDto> {
+    with_runtime(|runtime| runtime.engine_mut()?.usage_summary(from_ms, to_ms))
+}
+
+/// Lists finished chat turns in `[from_ms, to_ms]`, newest first.
+pub fn usage_record_list(
+    from_ms: i64,
+    to_ms: i64,
+    limit: u32,
+    offset: u32,
+) -> Result<Vec<UsageRecordDto>, CoreErrorDto> {
+    with_runtime(|runtime| {
+        runtime
+            .engine_mut()?
+            .list_usage_records(from_ms, to_ms, limit, offset)
+    })
+}
+
 /// Streams one chat turn. Emits incremental text deltas followed by a final
 /// event with `done = true`. Validation or upstream failures are surfaced as a
 /// stable `error_code` on the terminal event.
@@ -2169,6 +2342,13 @@ pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
                     .map_err(|error| error.code)
                 };
                 let error_code = persisted.err().or(save_error);
+                record_chat_usage(
+                    &start,
+                    duration_ms,
+                    input_tokens,
+                    output_tokens,
+                    error_code.as_deref(),
+                );
                 let _ = sink.add(ChatEventDto {
                     seq,
                     conversation_id,
@@ -2203,12 +2383,20 @@ pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
                             .map(|_| ())
                     });
                 }
+                let error_code = Some(error.code).or(save_error);
+                record_chat_usage(
+                    &start,
+                    duration_ms,
+                    input_tokens,
+                    output_tokens,
+                    error_code.as_deref(),
+                );
                 let _ = sink.add(ChatEventDto {
                     seq,
                     conversation_id,
                     delta: String::new(),
                     done: true,
-                    error_code: Some(error.code).or(save_error),
+                    error_code,
                     model_id: None,
                     duration_ms: None,
                     input_tokens: None,
@@ -2640,7 +2828,7 @@ mod tests {
             ]
         );
 
-        let newer_client = runtime.initialize(init("1.15.0")).unwrap_err();
+        let newer_client = runtime.initialize(init("1.16.0")).unwrap_err();
         assert_eq!(newer_client.code, "core.contract_incompatible");
         assert!(runtime.handshake().is_err());
     }
@@ -2727,6 +2915,27 @@ mod tests {
         assert!(cancel.is_cancelled());
         forget_chat_cancel("live-chat-request");
         assert!(!chat_cancel("live-chat-request".to_string()));
+    }
+
+    #[test]
+    fn cost_stays_unknown_without_both_prices() {
+        assert_eq!(
+            estimate_cost_micros(
+                Some(1_000_000),
+                Some(500_000),
+                Some(2_000_000),
+                Some(4_000_000)
+            ),
+            Some(4_000_000)
+        );
+        assert_eq!(
+            estimate_cost_micros(Some(1_000_000), Some(500_000), Some(2_000_000), None),
+            None
+        );
+        assert_eq!(
+            estimate_cost_micros(None, Some(500_000), Some(2_000_000), Some(4_000_000)),
+            None
+        );
     }
 
     #[test]

@@ -38,6 +38,12 @@ class _FakeCoreBridge implements CoreBridge {
   final List<StreamController<ChatEventView>> chatControllers = [];
   final List<ConversationView> conversations = [];
   final Map<String, List<ChatMessageView>> storedMessages = {};
+  UsageSummaryView usage = const UsageSummaryView(
+    requestCount: 0,
+    successCount: 0,
+    unknownCostCount: 0,
+  );
+  List<UsageRecordView> usageRecords = const [];
   static const providerId = 'prov-cursor';
 
   @override
@@ -50,7 +56,7 @@ class _FakeCoreBridge implements CoreBridge {
     return const HandshakeView(
       contractVersion: kCoreContractVersion,
       coreVersion: '0.1.0',
-      schemaVersion: 10,
+      schemaVersion: 11,
       capabilities: ['dev.echo', 'provider.subscription.cursor', 'chat.cursor'],
       initializedAtMs: 0,
     );
@@ -551,6 +557,20 @@ class _FakeCoreBridge implements CoreBridge {
     cancelCalls += 1;
     return true;
   }
+
+  @override
+  Future<UsageSummaryView> usageSummary({
+    required int fromMs,
+    required int toMs,
+  }) async => usage;
+
+  @override
+  Future<List<UsageRecordView>> usageRecordList({
+    required int fromMs,
+    required int toMs,
+    required int limit,
+    required int offset,
+  }) async => usageRecords;
 
   @override
   Stream<EchoEventView> echoStream({
@@ -1316,6 +1336,42 @@ void main() {
       find.text('gpt-local · 128k · \$2 / \$10'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('shows recorded usage and hides an unknown cost', (
+    tester,
+  ) async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    final bridge = _FakeCoreBridge()
+      ..usage = const UsageSummaryView(
+        requestCount: 1,
+        successCount: 1,
+        unknownCostCount: 1,
+        inputTokens: 12,
+        outputTokens: 8,
+      )
+      ..usageRecords = [
+        UsageRecordView(
+          id: 'use-1',
+          conversationId: 'conv-1',
+          providerId: 'prov-cursor',
+          providerName: 'Cursor',
+          modelId: 'claude-4-sonnet',
+          createdAtMs: DateTime.now().millisecondsSinceEpoch,
+          status: 'ok',
+          inputTokens: 12,
+          outputTokens: 8,
+        ),
+      ];
+    await tester.pumpWidget(_buildApp(bridge));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.tabUsage));
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.usageEmptyTitle), findsNothing);
+    expect(find.text('Cursor · claude-4-sonnet'), findsOneWidget);
+    expect(find.text(l10n.usageUnknownCost), findsOneWidget);
+    expect(find.text(l10n.usageUnknownValue), findsWidgets);
   });
 
   testWidgets(

@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 ///
 /// Must be compatible with the Rust Core `CONTRACT_VERSION`: equal major and
 /// client minor not newer than Core minor.
-const String kCoreContractVersion = '1.14.0';
+const String kCoreContractVersion = '1.15.0';
 
 /// App version shown in About and sent during Core initialization.
 const String kAppVersion = '0.1.0';
@@ -269,6 +269,60 @@ class ChatEventView {
   final int? outputTokens;
   final String? thinkingDelta;
   final int? thinkingDurationMs;
+}
+
+/// One finished chat turn in the usage ledger. Message text is not included.
+@immutable
+class UsageRecordView {
+  const UsageRecordView({
+    required this.id,
+    required this.conversationId,
+    required this.providerId,
+    required this.providerName,
+    this.accountId,
+    required this.modelId,
+    required this.createdAtMs,
+    this.durationMs,
+    this.inputTokens,
+    this.outputTokens,
+    this.costMicros,
+    required this.status,
+    this.errorCode,
+  });
+
+  final String id;
+  final String conversationId;
+  final String providerId;
+  final String providerName;
+  final String? accountId;
+  final String modelId;
+  final int createdAtMs;
+  final int? durationMs;
+  final int? inputTokens;
+  final int? outputTokens;
+  final int? costMicros;
+  final String status;
+  final String? errorCode;
+}
+
+/// Totals for one usage range.
+@immutable
+class UsageSummaryView {
+  const UsageSummaryView({
+    required this.requestCount,
+    required this.successCount,
+    this.inputTokens,
+    this.outputTokens,
+    this.costMicros,
+    required this.unknownCostCount,
+  });
+
+  final int requestCount;
+  final int successCount;
+  final int? inputTokens;
+  final int? outputTokens;
+  final int? costMicros;
+  final int unknownCostCount;
 }
 
 /// One event from the M1 development echo stream.
@@ -581,6 +635,20 @@ abstract interface class CoreBridge {
 
   /// Stops the in-flight chat turn. Returns false when the id is unknown or finished.
   bool chatCancel({required String requestId});
+
+  /// Summarizes finished chat turns in the inclusive millisecond range.
+  Future<UsageSummaryView> usageSummary({
+    required int fromMs,
+    required int toMs,
+  });
+
+  /// Lists finished chat turns, newest first.
+  Future<List<UsageRecordView>> usageRecordList({
+    required int fromMs,
+    required int toMs,
+    required int limit,
+    required int offset,
+  });
 
   /// Development echo stream used by the M1 diagnostics page.
   Stream<EchoEventView> echoStream({

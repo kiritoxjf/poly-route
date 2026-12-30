@@ -24,6 +24,7 @@
 - **套餐用量**：打开 Cursor 供应商详情页时，按账号分别请求 `POST https://api2.cursor.sh/aiserver.v1.DashboardService/GetCurrentPeriodUsage`（Connect JSON，body `{}`，Bearer 鉴权）。读取 `planUsage.includedSpend`（缺省时用 `totalSpend`）、`limit`、`totalPercentUsed`、`autoPercentUsed`、`apiPercentUsed`，以及 `billingCycleEnd`。金额按美分处理；余额为上限减已用。`billingCycleEnd` 可以是纪元毫秒数字、数字字符串或 RFC3339。缺少的字段保持未知，不补 0。读取失败在详情页显示“暂时无法读取套餐用量”，不记录令牌或响应体。企业或团队席位可能不返回 `planUsage`。
 - **流式取消**：`chat_stream` 可带客户端 `request_id`，并在准备本轮之前登记。`chat_cancel(request_id)` 在该轮仍在进行时返回 true；未知或已结束的 id 返回 false。Cursor 与 API Key 流在等待时约每 50ms 检查取消。取消后终态错误码为 `chat.cancelled`，已生成文本保留，Cursor checkpoint 与 KV blob 仍写入本地。
 - **推理展示**：上游返回的推理文本与可见回复分开。对话页默认折叠为一行摘要，点击后展开。推理文本和时长写入消息，重启后仍可展开。
+- **用量账本**：Cursor 对话结束后写入 `usage_records`。Cursor 目录没有 models.dev 美元价格，费用保持未知，界面显示“—”。
 - **已知缺口**：不执行工作区工具或 MCP 工具，也不做自动刷新令牌。上游为私有接口，请求字段、响应格式或客户端版本头可能变化。
 
 ## 测试与配置

@@ -7,9 +7,9 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `account_dto`, `account_plan_usage`, `add_models`, `api_key_provider_kind`, `append_assistant_message`, `apply_meta`, `cancel_auth`, `catalog_records`, `chat_backend`, `chat_cancels`, `chat_message_dto`, `complete_cursor_auth`, `conversation_dto`, `create_api_key_account`, `create_custom_provider`, `cursor_access_token`, `custom_protocol`, `delete_account`, `engine_mut`, `enrich_records`, `fetch_custom_models`, `fetch_models`, `forget_chat_cancel`, `get_default_model`, `handshake`, `initialize`, `is_api_key_kind`, `list_accounts`, `list_chat_messages`, `list_conversations`, `list_models`, `list_providers`, `manual_records`, `map_action`, `map_detail`, `map_field_error`, `model_dto`, `normalize_model_ids`, `now_ms`, `preset_requires_api_key`, `provider_secret`, `refresh_plan`, `require_enabled_model`, `require_enabled_provider`, `run_guarded`, `runtime`, `sanitize_provider_error`, `save_cursor_state`, `set_default_model`, `set_lifecycle`, `set_models_enabled`, `set_provider_enabled`, `start_chat`, `start_cursor_auth`, `stream_started_chat`, `update_custom_provider`, `with_runtime`
+// These functions are ignored because they are not marked as `pub`: `account_dto`, `account_plan_usage`, `add_models`, `api_key_provider_kind`, `append_assistant_message`, `apply_meta`, `cancel_auth`, `catalog_records`, `chat_backend`, `chat_cancels`, `chat_message_dto`, `complete_cursor_auth`, `conversation_dto`, `create_api_key_account`, `create_custom_provider`, `cursor_access_token`, `custom_protocol`, `delete_account`, `engine_mut`, `enrich_records`, `estimate_cost_micros`, `fetch_custom_models`, `fetch_models`, `forget_chat_cancel`, `get_default_model`, `handshake`, `initialize`, `is_api_key_kind`, `list_accounts`, `list_chat_messages`, `list_conversations`, `list_models`, `list_providers`, `list_usage_records`, `manual_records`, `map_action`, `map_detail`, `map_field_error`, `model_dto`, `normalize_model_ids`, `now_ms`, `preset_requires_api_key`, `provider_secret`, `record_chat_usage`, `record_usage`, `refresh_plan`, `require_enabled_model`, `require_enabled_provider`, `run_guarded`, `runtime`, `sanitize_provider_error`, `save_cursor_state`, `set_default_model`, `set_lifecycle`, `set_models_enabled`, `set_provider_enabled`, `start_chat`, `start_cursor_auth`, `stream_started_chat`, `update_custom_provider`, `usage_record_dto`, `usage_status`, `usage_summary_dto`, `usage_summary`, `with_runtime`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `ChatBackend`, `ChatStart`, `CoreEngine`, `CoreRuntime`, `InitializedCore`, `PendingAuth`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`
 // These functions are ignored (category: IgnoreBecauseOwnerTyShouldIgnore): `default`
 
 /// Initializes the M1 Core runtime. Must be the first successful command.
@@ -149,6 +149,25 @@ Future<List<ChatMessageDto>> chatMessageList({
   required String conversationId,
 }) => RustLib.instance.api.crateApiChatMessageList(
   conversationId: conversationId,
+);
+
+/// Summarizes finished chat turns in `[from_ms, to_ms]`.
+Future<UsageSummaryDto> usageSummary({
+  required PlatformInt64 fromMs,
+  required PlatformInt64 toMs,
+}) => RustLib.instance.api.crateApiUsageSummary(fromMs: fromMs, toMs: toMs);
+
+/// Lists finished chat turns in `[from_ms, to_ms]`, newest first.
+Future<List<UsageRecordDto>> usageRecordList({
+  required PlatformInt64 fromMs,
+  required PlatformInt64 toMs,
+  required int limit,
+  required int offset,
+}) => RustLib.instance.api.crateApiUsageRecordList(
+  fromMs: fromMs,
+  toMs: toMs,
+  limit: limit,
+  offset: offset,
 );
 
 /// Streams one chat turn. Emits incremental text deltas followed by a final
@@ -1160,4 +1179,114 @@ class SuggestedActionDto {
           runtimeType == other.runtimeType &&
           kind == other.kind &&
           target == other.target;
+}
+
+/// One finished chat turn in the usage ledger. Message text is not included.
+class UsageRecordDto {
+  final String id;
+  final String conversationId;
+  final String providerId;
+  final String providerName;
+  final String? accountId;
+  final String modelId;
+  final PlatformInt64 createdAtMs;
+  final BigInt? durationMs;
+  final BigInt? inputTokens;
+  final BigInt? outputTokens;
+
+  /// Estimated micro-USD. Empty when the catalog has no price.
+  final PlatformInt64? costMicros;
+  final String status;
+  final String? errorCode;
+
+  const UsageRecordDto({
+    required this.id,
+    required this.conversationId,
+    required this.providerId,
+    required this.providerName,
+    this.accountId,
+    required this.modelId,
+    required this.createdAtMs,
+    this.durationMs,
+    this.inputTokens,
+    this.outputTokens,
+    this.costMicros,
+    required this.status,
+    this.errorCode,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      conversationId.hashCode ^
+      providerId.hashCode ^
+      providerName.hashCode ^
+      accountId.hashCode ^
+      modelId.hashCode ^
+      createdAtMs.hashCode ^
+      durationMs.hashCode ^
+      inputTokens.hashCode ^
+      outputTokens.hashCode ^
+      costMicros.hashCode ^
+      status.hashCode ^
+      errorCode.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UsageRecordDto &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          conversationId == other.conversationId &&
+          providerId == other.providerId &&
+          providerName == other.providerName &&
+          accountId == other.accountId &&
+          modelId == other.modelId &&
+          createdAtMs == other.createdAtMs &&
+          durationMs == other.durationMs &&
+          inputTokens == other.inputTokens &&
+          outputTokens == other.outputTokens &&
+          costMicros == other.costMicros &&
+          status == other.status &&
+          errorCode == other.errorCode;
+}
+
+/// Totals for one usage range.
+class UsageSummaryDto {
+  final BigInt requestCount;
+  final BigInt successCount;
+  final BigInt? inputTokens;
+  final BigInt? outputTokens;
+  final PlatformInt64? costMicros;
+  final BigInt unknownCostCount;
+
+  const UsageSummaryDto({
+    required this.requestCount,
+    required this.successCount,
+    this.inputTokens,
+    this.outputTokens,
+    this.costMicros,
+    required this.unknownCostCount,
+  });
+
+  @override
+  int get hashCode =>
+      requestCount.hashCode ^
+      successCount.hashCode ^
+      inputTokens.hashCode ^
+      outputTokens.hashCode ^
+      costMicros.hashCode ^
+      unknownCostCount.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UsageSummaryDto &&
+          runtimeType == other.runtimeType &&
+          requestCount == other.requestCount &&
+          successCount == other.successCount &&
+          inputTokens == other.inputTokens &&
+          outputTokens == other.outputTokens &&
+          costMicros == other.costMicros &&
+          unknownCostCount == other.unknownCostCount;
 }

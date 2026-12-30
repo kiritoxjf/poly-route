@@ -490,6 +490,63 @@ class FrbCoreBridge implements CoreBridge {
       rust.chatCancel(requestId: requestId);
 
   @override
+  Future<UsageSummaryView> usageSummary({
+    required int fromMs,
+    required int toMs,
+  }) async {
+    try {
+      final summary = await rust.usageSummary(fromMs: fromMs, toMs: toMs);
+      return UsageSummaryView(
+        requestCount: summary.requestCount.toInt(),
+        successCount: summary.successCount.toInt(),
+        inputTokens: summary.inputTokens?.toInt(),
+        outputTokens: summary.outputTokens?.toInt(),
+        costMicros: summary.costMicros?.toInt(),
+        unknownCostCount: summary.unknownCostCount.toInt(),
+      );
+    } on rust.CoreErrorDto catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  @override
+  Future<List<UsageRecordView>> usageRecordList({
+    required int fromMs,
+    required int toMs,
+    required int limit,
+    required int offset,
+  }) async {
+    try {
+      final rows = await rust.usageRecordList(
+        fromMs: fromMs,
+        toMs: toMs,
+        limit: limit,
+        offset: offset,
+      );
+      return [
+        for (final row in rows)
+          UsageRecordView(
+            id: row.id,
+            conversationId: row.conversationId,
+            providerId: row.providerId,
+            providerName: row.providerName,
+            accountId: row.accountId,
+            modelId: row.modelId,
+            createdAtMs: row.createdAtMs.toInt(),
+            durationMs: row.durationMs?.toInt(),
+            inputTokens: row.inputTokens?.toInt(),
+            outputTokens: row.outputTokens?.toInt(),
+            costMicros: row.costMicros?.toInt(),
+            status: row.status,
+            errorCode: row.errorCode,
+          ),
+      ];
+    } on rust.CoreErrorDto catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  @override
   Stream<EchoEventView> echoStream({
     required String text,
     required int chunkSize,

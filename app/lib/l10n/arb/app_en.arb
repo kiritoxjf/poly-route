@@ -352,6 +352,91 @@
   "@usageComingSoon": {
     "description": "Snackbar message when the placeholder usage refresh is tapped."
   },
+  "usageRangeToday": "Today",
+  "@usageRangeToday": {
+    "description": "Usage range: the current local day."
+  },
+  "usageRange7d": "7 days",
+  "@usageRange7d": {
+    "description": "Usage range: the last 7 local days."
+  },
+  "usageRange30d": "30 days",
+  "@usageRange30d": {
+    "description": "Usage range: the last 30 local days."
+  },
+  "usageRequests": "Requests",
+  "@usageRequests": {
+    "description": "Metric label for the number of finished chat turns."
+  },
+  "usageSuccessRate": "Success",
+  "@usageSuccessRate": {
+    "description": "Metric label for the share of successful turns."
+  },
+  "usageInputTokens": "Input",
+  "@usageInputTokens": {
+    "description": "Metric label for input tokens."
+  },
+  "usageOutputTokens": "Output",
+  "@usageOutputTokens": {
+    "description": "Metric label for output tokens."
+  },
+  "usageCost": "Cost",
+  "@usageCost": {
+    "description": "Metric label for estimated cost."
+  },
+  "usageUnknownCost": "Price unknown",
+  "@usageUnknownCost": {
+    "description": "Note shown when some turns have no catalog price."
+  },
+  "usageCostEstimate": "Catalog estimate",
+  "@usageCostEstimate": {
+    "description": "Note that displayed cost is estimated from catalog prices."
+  },
+  "usageRecent": "Recent requests",
+  "@usageRecent": {
+    "description": "Section title for the recent usage rows."
+  },
+  "usageStatusOk": "OK",
+  "@usageStatusOk": {
+    "description": "Usage row status for a successful turn."
+  },
+  "usageStatusError": "Error",
+  "@usageStatusError": {
+    "description": "Usage row status for a failed turn."
+  },
+  "usageStatusCancelled": "Stopped",
+  "@usageStatusCancelled": {
+    "description": "Usage row status for a cancelled turn."
+  },
+  "usageUnknownValue": "—",
+  "@usageUnknownValue": {
+    "description": "Placeholder for a missing token count or cost."
+  },
+  "usageLoadFailed": "Usage could not be loaded. Try again.",
+  "@usageLoadFailed": {
+    "description": "Error shown when usage queries fail."
+  },
+  "usageTokenCount": "{count}",
+  "@usageTokenCount": {
+    "description": "Exact token count.",
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "usageCostAmount": "${amount}",
+  "@usageCostAmount": {
+    "description": "Estimated cost in US dollars.",
+    "placeholders": {
+      "amount": { "type": "String" }
+    }
+  },
+  "usageSuccessPercent": "{percent}%",
+  "@usageSuccessPercent": {
+    "description": "Success rate as a whole percent.",
+    "placeholders": {
+      "percent": { "type": "int" }
+    }
+  },
   "settingsTitle": "Settings",
   "@settingsTitle": {
     "description": "Page title for the Settings tab."
