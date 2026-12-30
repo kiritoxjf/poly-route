@@ -700,6 +700,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatSending => 'Generating…';
 
   @override
+  String get chatStopButton => 'Stop generating';
+
+  @override
+  String get chatStopped => 'Stopped';
+
+  @override
+  String get errorChatCancelled => 'Generation was stopped.';
+
+  @override
   String get chatAssistantRole => 'Assistant';
 
   @override

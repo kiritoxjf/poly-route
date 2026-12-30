@@ -22,7 +22,8 @@
 - **账号展示**：登录完成后请求 `POST https://api2.cursor.sh/aiserver.v1.AuthService/GetEmail`（Connect JSON，body `{}`，Bearer 鉴权），优先保存 `email`，没有邮箱时保存 `name` 或 `username`。打开供应商页时会再刷新一次。读取失败保留已有标签，不记录令牌或响应体。
 - **套餐名**：登录后刷新模型或打开供应商页时，先请求 `POST https://api2.cursor.sh/aiserver.v1.DashboardService/GetPlanInfo`（Connect JSON，body `{}`，Bearer 鉴权），读取 `planInfo.planName`。失败时回退 `GET https://api2.cursor.sh/auth/full_stripe_profile`，把 `membershipType` 映射为展示名。套餐名只作为展示文本写入 `providers.plan_name`；上游失败保留已有值，不记录令牌或响应体。
 - **套餐用量**：打开 Cursor 供应商详情页时，按账号分别请求 `POST https://api2.cursor.sh/aiserver.v1.DashboardService/GetCurrentPeriodUsage`（Connect JSON，body `{}`，Bearer 鉴权）。读取 `planUsage.includedSpend`（缺省时用 `totalSpend`）、`limit`、`totalPercentUsed`、`autoPercentUsed`、`apiPercentUsed`，以及 `billingCycleEnd`。金额按美分处理；余额为上限减已用。`billingCycleEnd` 可以是纪元毫秒数字、数字字符串或 RFC3339。缺少的字段保持未知，不补 0。读取失败在详情页显示“暂时无法读取套餐用量”，不记录令牌或响应体。企业或团队席位可能不返回 `planUsage`。
-- **已知缺口**：不执行工作区工具或 MCP 工具，也不做自动刷新令牌、推理内容 UI 或流式取消。上游为私有接口，请求字段、响应格式或客户端版本头可能变化。
+- **流式取消**：`chat_stream` 可带客户端 `request_id`，并在准备本轮之前登记。`chat_cancel(request_id)` 在该轮仍在进行时返回 true；未知或已结束的 id 返回 false。Cursor 与 API Key 流在等待时约每 50ms 检查取消。取消后终态错误码为 `chat.cancelled`，已生成文本保留，Cursor checkpoint 与 KV blob 仍写入本地。
+- **已知缺口**：不执行工作区工具或 MCP 工具，也不做自动刷新令牌或推理内容 UI。上游为私有接口，请求字段、响应格式或客户端版本头可能变化。
 
 ## 测试与配置
 

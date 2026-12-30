@@ -455,12 +455,14 @@ class FrbCoreBridge implements CoreBridge {
     required String providerId,
     required String modelId,
     required String text,
+    String? requestId,
   }) {
     final request = rust.ChatSendDto(
       conversationId: conversationId,
       providerId: providerId,
       modelId: modelId,
       text: text,
+      requestId: requestId,
     );
     return rust
         .chatStream(request: request)
@@ -478,6 +480,10 @@ class FrbCoreBridge implements CoreBridge {
           ),
         );
   }
+
+  @override
+  bool chatCancel({required String requestId}) =>
+      rust.chatCancel(requestId: requestId);
 
   @override
   Stream<EchoEventView> echoStream({

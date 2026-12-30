@@ -31,6 +31,7 @@ pub mod codes {
     pub const STORAGE_MIGRATION_FAILED: &str = "core.storage_migration_failed";
     pub const CRYPTO_VAULT_UNAVAILABLE: &str = "crypto.vault_unavailable";
     pub const INTERNAL_UNEXPECTED: &str = "internal.unexpected";
+    pub const CHAT_CANCELLED: &str = "chat.cancelled";
 }
 
 /// Coarse category used for statistics, logging and UI tone.
@@ -533,6 +534,14 @@ pub const ERROR_CODE_REGISTRY: &[ErrorCodeDescriptor] = &[
         default_message: "An unexpected internal error occurred.",
         arb_key: "errorInternalUnexpected",
     },
+    ErrorCodeDescriptor {
+        code: codes::CHAT_CANCELLED,
+        category: ErrorCategory::Cancelled,
+        retryable: false,
+        default_action: None,
+        default_message: "Generation was stopped.",
+        arb_key: "errorChatCancelled",
+    },
 ];
 
 fn descriptor_for(code: &str) -> &'static ErrorCodeDescriptor {
@@ -616,6 +625,7 @@ mod tests {
                 ("core.storage_migration_failed", "core", false, None),
                 ("crypto.vault_unavailable", "crypto", false, None),
                 ("internal.unexpected", "internal", false, None),
+                ("chat.cancelled", "cancelled", false, None),
             ]
         );
 

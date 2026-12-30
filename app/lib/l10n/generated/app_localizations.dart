@@ -1305,6 +1305,24 @@ abstract class AppLocalizations {
   /// **'Generating…'**
   String get chatSending;
 
+  /// Stops the in-flight chat turn
+  ///
+  /// In en, this message translates to:
+  /// **'Stop generating'**
+  String get chatStopButton;
+
+  /// Shown after the user stops generation
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped'**
+  String get chatStopped;
+
+  /// Chat stream was cancelled by the user
+  ///
+  /// In en, this message translates to:
+  /// **'Generation was stopped.'**
+  String get errorChatCancelled;
+
   /// Assistant
   ///
   /// In en, this message translates to:

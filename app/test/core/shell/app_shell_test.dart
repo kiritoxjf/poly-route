@@ -152,7 +152,11 @@ class _EmptyBridge implements CoreBridge {
     required String providerId,
     required String modelId,
     required String text,
+    String? requestId,
   }) => const Stream.empty();
+
+  @override
+  bool chatCancel({required String requestId}) => false;
 
   @override
   Stream<EchoEventView> echoStream({

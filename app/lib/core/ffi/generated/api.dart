@@ -7,7 +7,7 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `account_dto`, `account_plan_usage`, `add_models`, `api_key_provider_kind`, `append_assistant_message`, `apply_meta`, `cancel_auth`, `catalog_records`, `chat_backend`, `chat_message_dto`, `complete_cursor_auth`, `conversation_dto`, `create_api_key_account`, `create_custom_provider`, `cursor_access_token`, `custom_protocol`, `delete_account`, `engine_mut`, `enrich_records`, `fetch_custom_models`, `fetch_models`, `get_default_model`, `handshake`, `initialize`, `is_api_key_kind`, `list_accounts`, `list_chat_messages`, `list_conversations`, `list_models`, `list_providers`, `manual_records`, `map_action`, `map_detail`, `map_field_error`, `model_dto`, `normalize_model_ids`, `now_ms`, `preset_requires_api_key`, `provider_secret`, `refresh_plan`, `require_enabled_model`, `require_enabled_provider`, `run_guarded`, `runtime`, `sanitize_provider_error`, `set_default_model`, `set_lifecycle`, `set_models_enabled`, `set_provider_enabled`, `start_chat`, `start_cursor_auth`, `stream_started_chat`, `update_custom_provider`, `with_runtime`
+// These functions are ignored because they are not marked as `pub`: `account_dto`, `account_plan_usage`, `add_models`, `api_key_provider_kind`, `append_assistant_message`, `apply_meta`, `cancel_auth`, `catalog_records`, `chat_backend`, `chat_cancels`, `chat_message_dto`, `complete_cursor_auth`, `conversation_dto`, `create_api_key_account`, `create_custom_provider`, `cursor_access_token`, `custom_protocol`, `delete_account`, `engine_mut`, `enrich_records`, `fetch_custom_models`, `fetch_models`, `forget_chat_cancel`, `get_default_model`, `handshake`, `initialize`, `is_api_key_kind`, `list_accounts`, `list_chat_messages`, `list_conversations`, `list_models`, `list_providers`, `manual_records`, `map_action`, `map_detail`, `map_field_error`, `model_dto`, `normalize_model_ids`, `now_ms`, `preset_requires_api_key`, `provider_secret`, `refresh_plan`, `require_enabled_model`, `require_enabled_provider`, `run_guarded`, `runtime`, `sanitize_provider_error`, `save_cursor_state`, `set_default_model`, `set_lifecycle`, `set_models_enabled`, `set_provider_enabled`, `start_chat`, `start_cursor_auth`, `stream_started_chat`, `update_custom_provider`, `with_runtime`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `ChatBackend`, `ChatStart`, `CoreEngine`, `CoreRuntime`, `InitializedCore`, `PendingAuth`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`
 // These functions are ignored (category: IgnoreBecauseOwnerTyShouldIgnore): `default`
@@ -22,6 +22,11 @@ HandshakeDto coreHandshake() => RustLib.instance.api.crateApiCoreHandshake();
 /// Updates the foreground/background lifecycle state.
 LifecycleAckDto coreSetLifecycle({required CoreLifecycleStateDto state}) =>
     RustLib.instance.api.crateApiCoreSetLifecycle(state: state);
+
+/// Stops the in-flight chat turn identified by `request_id`.
+/// Unknown or finished ids are ignored.
+bool chatCancel({required String requestId}) =>
+    RustLib.instance.api.crateApiChatCancel(requestId: requestId);
 
 /// Starts a browser sign-in flow for an experimental subscription provider.
 Future<AuthStartDto> authStart({required String providerKind}) =>
@@ -390,11 +395,15 @@ class ChatSendDto {
   final String modelId;
   final String text;
 
+  /// Client-generated id used by `chat_cancel`. Empty means the turn cannot be cancelled.
+  final String? requestId;
+
   const ChatSendDto({
     this.conversationId,
     required this.providerId,
     required this.modelId,
     required this.text,
+    this.requestId,
   });
 
   @override
@@ -402,7 +411,8 @@ class ChatSendDto {
       conversationId.hashCode ^
       providerId.hashCode ^
       modelId.hashCode ^
-      text.hashCode;
+      text.hashCode ^
+      requestId.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -412,7 +422,8 @@ class ChatSendDto {
           conversationId == other.conversationId &&
           providerId == other.providerId &&
           modelId == other.modelId &&
-          text == other.text;
+          text == other.text &&
+          requestId == other.requestId;
 }
 
 /// Persisted conversation summary.

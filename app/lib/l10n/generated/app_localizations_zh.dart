@@ -661,6 +661,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatSending => '正在生成…';
 
   @override
+  String get chatStopButton => '停止生成';
+
+  @override
+  String get chatStopped => '已停止';
+
+  @override
+  String get errorChatCancelled => '已停止生成。';
+
+  @override
   String get chatAssistantRole => '助手';
 
   @override

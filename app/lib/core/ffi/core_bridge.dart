@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 ///
 /// Must be compatible with the Rust Core `CONTRACT_VERSION`: equal major and
 /// client minor not newer than Core minor.
-const String kCoreContractVersion = '1.12.0';
+const String kCoreContractVersion = '1.13.0';
 
 /// App version shown in About and sent during Core initialization.
 const String kAppVersion = '0.1.0';
@@ -568,7 +568,11 @@ abstract interface class CoreBridge {
     required String providerId,
     required String modelId,
     required String text,
+    String? requestId,
   });
+
+  /// Stops the in-flight chat turn. Returns false when the id is unknown or finished.
+  bool chatCancel({required String requestId});
 
   /// Development echo stream used by the M1 diagnostics page.
   Stream<EchoEventView> echoStream({

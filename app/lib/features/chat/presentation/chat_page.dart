@@ -54,6 +54,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   List<_UiMessage> _messages = [];
   String? _conversationId;
   bool _sending = false;
+  bool _stopped = false;
+  String? _requestId;
   StreamSubscription<ChatEventView>? _subscription;
   final TextEditingController _inputController = TextEditingController();
   final FocusNode _inputFocusNode = FocusNode();
@@ -107,6 +109,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
 
   @override
   void dispose() {
+    _stopGeneration();
     _subscription?.cancel();
     _scrollController.removeListener(_handleScroll);
     _scrollController.dispose();
@@ -273,6 +276,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     _followBottom = true;
     setState(() {
       _sending = true;
+      _stopped = false;
       _sendError = null;
       _messages.add(
         _UiMessage(
@@ -284,12 +288,15 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       _messages.add(_UiMessage(role: 'assistant', content: ''));
     });
     _scheduleFollowToBottom();
+    final requestId = DateTime.now().microsecondsSinceEpoch.toString();
+    _requestId = requestId;
     _subscription = _bridge
         .chatStream(
           conversationId: _conversationId,
           providerId: model.providerId,
           modelId: modelId,
           text: text,
+          requestId: requestId,
         )
         .listen(
           (event) {
@@ -301,7 +308,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               if (event.delta.isNotEmpty && _messages.isNotEmpty) {
                 _messages.last.content += event.delta;
               }
-              if (event.errorCode != null) {
+              if (event.errorCode == 'chat.cancelled') {
+                _stopped = true;
+              } else if (event.errorCode != null) {
                 _sendError = coreErrorMessageForCode(
                   AppLocalizations.of(context),
                   event.errorCode!,
@@ -309,6 +318,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               }
               if (event.done) {
                 _sending = false;
+                _requestId = null;
                 if (_messages.isNotEmpty) {
                   final last = _messages.last;
                   last.modelId = event.modelId;
@@ -318,11 +328,13 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 }
               }
             });
+            if (_followBottom) _scheduleFollowToBottom();
           },
           onError: (Object error) {
             if (!mounted) return;
             setState(() {
               _sending = false;
+              _requestId = null;
               _sendError = error is CoreErrorView
                   ? localizeCoreError(AppLocalizations.of(context), error)
                   : AppLocalizations.of(context).errorUnknown;
@@ -330,9 +342,18 @@ class _ChatPageState extends ConsumerState<ChatPage> {
           },
           onDone: () {
             if (!mounted || !_sending) return;
-            setState(() => _sending = false);
+            setState(() {
+              _sending = false;
+              _requestId = null;
+            });
           },
         );
+  }
+
+  void _stopGeneration() {
+    final requestId = _requestId;
+    if (requestId == null) return;
+    _bridge.chatCancel(requestId: requestId);
   }
 
   void _retryLoad() {
@@ -402,6 +423,16 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                     _sendError!,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colors.error,
+                    ),
+                  ),
+                )
+              else if (_stopped)
+                Padding(
+                  padding: EdgeInsets.only(bottom: tokens.spacing.s8),
+                  child: Text(
+                    l10n.chatStopped,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.inkSubtle,
                     ),
                   ),
                 ),
@@ -938,11 +969,19 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 SizedBox(
                   width: tokens.spacing.touchTarget,
                   height: tokens.spacing.touchTarget,
-                  child: const Center(
-                    child: SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                  child: Tooltip(
+                    message: l10n.chatStopButton,
+                    child: Semantics(
+                      button: true,
+                      label: l10n.chatStopButton,
+                      child: InkResponse(
+                        key: const ValueKey('chat_stop_button'),
+                        onTap: _stopGeneration,
+                        radius: tokens.spacing.s24,
+                        child: const Center(
+                          child: Icon(LucideIcons.square, size: 16),
+                        ),
+                      ),
                     ),
                   ),
                 )

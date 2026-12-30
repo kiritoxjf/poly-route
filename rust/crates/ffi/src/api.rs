@@ -23,8 +23,8 @@ use polyroute_core::{
 };
 use polyroute_protocol::{check_base_url, ProtocolKind, ProtocolMessage};
 use polyroute_provider::{
-    generate_pkce, generate_uuid, ChatDelta, ChatMessage, CursorClient, CursorTurnState,
-    CustomClient, ModelMeta, ModelsDevClient, PlanUsage, PollOutcome,
+    generate_pkce, generate_uuid, ChatCancel, ChatDelta, ChatMessage, CursorClient,
+    CursorTurnState, CustomClient, ModelMeta, ModelsDevClient, PlanUsage, PollOutcome,
 };
 use polyroute_storage::{
     is_api_key_provider_kind, AssistantTurnMeta, ChatMessageRecord, ConversationRecord,
@@ -739,6 +739,8 @@ pub struct ChatSendDto {
     pub provider_id: String,
     pub model_id: String,
     pub text: String,
+    /// Client-generated id used by `chat_cancel`. Empty means the turn cannot be cancelled.
+    pub request_id: Option<String>,
 }
 
 /// Event from the chat stream. `error_code` carries a stable Core error code
@@ -1733,9 +1735,25 @@ fn chat_backend(
     })
 }
 
+fn chat_cancels() -> &'static Mutex<HashMap<String, ChatCancel>> {
+    static CANCELS: OnceLock<Mutex<HashMap<String, ChatCancel>>> = OnceLock::new();
+    CANCELS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn forget_chat_cancel(request_id: &str) {
+    if request_id.is_empty() {
+        return;
+    }
+    chat_cancels()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .remove(request_id);
+}
+
 fn stream_started_chat(
     start: &ChatStart,
     state: &mut CursorTurnState,
+    cancel: &ChatCancel,
     on_delta: &mut dyn FnMut(ChatDelta),
 ) -> Result<String, CoreError> {
     match &start.backend {
@@ -1745,6 +1763,7 @@ fn stream_started_chat(
             &start.conversation_id,
             &start.messages,
             state,
+            cancel,
             on_delta,
         ),
         ChatBackend::Custom {
@@ -1768,9 +1787,28 @@ fn stream_started_chat(
                 &start.model_id,
                 *allow_insecure_http,
                 &messages,
+                cancel,
                 on_delta,
             )
         }
+    }
+}
+
+/// Stops the in-flight chat turn identified by `request_id`.
+/// Unknown or finished ids are ignored.
+#[frb(sync)]
+pub fn chat_cancel(request_id: String) -> bool {
+    if request_id.is_empty() {
+        return false;
+    }
+    let guard = chat_cancels()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(cancel) = guard.get(&request_id) {
+        cancel.cancel();
+        true
+    } else {
+        false
     }
 }
 
@@ -1968,6 +2006,14 @@ pub fn chat_message_list(conversation_id: String) -> Result<Vec<ChatMessageDto>,
 /// event with `done = true`. Validation or upstream failures are surfaced as a
 /// stable `error_code` on the terminal event.
 pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
+    let request_id = request.request_id.clone().unwrap_or_default();
+    let cancel = ChatCancel::new();
+    if !request_id.is_empty() {
+        chat_cancels()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .insert(request_id.clone(), cancel.clone());
+    }
     let start = match with_runtime(|runtime| {
         runtime.engine_mut()?.start_chat(
             request.conversation_id.as_deref(),
@@ -1978,6 +2024,7 @@ pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
     }) {
         Ok(start) => start,
         Err(error) => {
+            forget_chat_cancel(&request_id);
             let _ = sink.add(ChatEventDto {
                 seq: 1,
                 conversation_id: request.conversation_id.unwrap_or_default(),
@@ -2000,35 +2047,44 @@ pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
         let mut output_tokens = None;
         let started = std::time::Instant::now();
         let mut cursor_state = start.cursor_state.clone();
-        let result = stream_started_chat(&start, &mut cursor_state, &mut |delta| match delta {
-            ChatDelta::Text(text) => {
-                assistant.push_str(&text);
-                let _ = sink.add(ChatEventDto {
-                    seq,
-                    conversation_id: conversation_id.clone(),
-                    delta: text,
-                    done: false,
-                    error_code: None,
-                    model_id: None,
-                    duration_ms: None,
-                    input_tokens: None,
-                    output_tokens: None,
-                });
-                seq = seq.saturating_add(1);
-            }
-            ChatDelta::TurnUsage {
-                input_tokens: reported_input,
-                output_tokens: reported_output,
-            } => {
-                if reported_input.is_some() {
-                    input_tokens = reported_input;
-                }
-                if reported_output.is_some() {
-                    output_tokens = reported_output;
-                }
-            }
-            ChatDelta::Thinking(_) => {}
-        });
+        let result = if cancel.is_cancelled() {
+            Err(polyroute_provider::chat_cancelled())
+        } else {
+            stream_started_chat(
+                &start,
+                &mut cursor_state,
+                &cancel,
+                &mut |delta| match delta {
+                    ChatDelta::Text(text) => {
+                        assistant.push_str(&text);
+                        let _ = sink.add(ChatEventDto {
+                            seq,
+                            conversation_id: conversation_id.clone(),
+                            delta: text,
+                            done: false,
+                            error_code: None,
+                            model_id: None,
+                            duration_ms: None,
+                            input_tokens: None,
+                            output_tokens: None,
+                        });
+                        seq = seq.saturating_add(1);
+                    }
+                    ChatDelta::TurnUsage {
+                        input_tokens: reported_input,
+                        output_tokens: reported_output,
+                    } => {
+                        if reported_input.is_some() {
+                            input_tokens = reported_input;
+                        }
+                        if reported_output.is_some() {
+                            output_tokens = reported_output;
+                        }
+                    }
+                    ChatDelta::Thinking(_) => {}
+                },
+            )
+        };
         let duration_ms = Some(started.elapsed().as_millis() as u64);
         let save_error = if matches!(start.backend, ChatBackend::Cursor(_)) {
             with_runtime(|runtime| {
@@ -2104,6 +2160,7 @@ pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
                 });
             }
         }
+        forget_chat_cancel(&request_id);
     });
 }
 
@@ -2525,7 +2582,7 @@ mod tests {
             ]
         );
 
-        let newer_client = runtime.initialize(init("1.13.0")).unwrap_err();
+        let newer_client = runtime.initialize(init("1.14.0")).unwrap_err();
         assert_eq!(newer_client.code, "core.contract_incompatible");
         assert!(runtime.handshake().is_err());
     }
@@ -2597,6 +2654,21 @@ mod tests {
                 .settings_section,
             Some(SettingsSectionDto::Network)
         );
+    }
+
+    #[test]
+    fn chat_cancel_stops_a_registered_request_and_ignores_unknown_ids() {
+        assert!(!chat_cancel(String::new()));
+        assert!(!chat_cancel("missing-chat-request".to_string()));
+        let cancel = ChatCancel::new();
+        chat_cancels()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .insert("live-chat-request".to_string(), cancel.clone());
+        assert!(chat_cancel("live-chat-request".to_string()));
+        assert!(cancel.is_cancelled());
+        forget_chat_cancel("live-chat-request");
+        assert!(!chat_cancel("live-chat-request".to_string()));
     }
 
     #[test]

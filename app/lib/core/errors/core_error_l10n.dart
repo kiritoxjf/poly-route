@@ -30,6 +30,7 @@ String coreErrorMessageForCode(AppLocalizations l10n, String code) {
     'core.storage_migration_failed' => l10n.errorCoreStorageMigrationFailed,
     'crypto.vault_unavailable' => l10n.errorCryptoVaultUnavailable,
     'internal.unexpected' => l10n.errorInternalUnexpected,
+    'chat.cancelled' => l10n.errorChatCancelled,
     _ => l10n.errorUnknown,
   };
 }

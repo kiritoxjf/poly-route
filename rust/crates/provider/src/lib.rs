@@ -990,6 +990,34 @@ pub struct CursorTurnState {
     pub blobs: Vec<(Vec<u8>, Vec<u8>)>,
 }
 
+/// Cooperative cancel flag for an in-flight chat stream.
+#[derive(Clone, Default)]
+pub struct ChatCancel {
+    flag: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl ChatCancel {
+    /// Creates a flag that is not cancelled.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Requests cancellation. The stream stops at the next check.
+    pub fn cancel(&self) {
+        self.flag.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// Returns whether cancellation was requested.
+    pub fn is_cancelled(&self) -> bool {
+        self.flag.load(std::sync::atomic::Ordering::Relaxed)
+    }
+}
+
+/// Stable error returned when the user stops a chat stream.
+pub fn chat_cancelled() -> CoreError {
+    CoreError::from_code(codes::CHAT_CANCELLED)
+}
+
 const MAX_CURSOR_CHECKPOINT_BYTES: usize = 8 * 1024 * 1024;
 const MAX_CURSOR_BLOB_BYTES: usize = 8 * 1024 * 1024;
 const MAX_CURSOR_BLOB_ID_BYTES: usize = 1024;
@@ -1013,6 +1041,7 @@ impl CursorClient {
     ///
     /// The callback receives deltas as they arrive. Returns the complete
     /// assistant text or a stable Core error.
+    #[allow(clippy::too_many_arguments)]
     pub fn stream_chat(
         &self,
         access_token: &str,
@@ -1020,8 +1049,12 @@ impl CursorClient {
         conversation_id: &str,
         messages: &[ChatMessage],
         state: &mut CursorTurnState,
+        cancel: &ChatCancel,
         on_delta: &mut dyn FnMut(ChatDelta),
     ) -> Result<String, CoreError> {
+        if cancel.is_cancelled() {
+            return Err(chat_cancelled());
+        }
         validate_cursor_state(state)?;
         let frame = encode_chat_request(model_id, conversation_id, messages, state);
         let runtime = tokio::runtime::Builder::new_current_thread()
@@ -1113,7 +1146,18 @@ impl CursorClient {
             let mut full_text = String::new();
             let mut kv_blobs: std::collections::HashMap<Vec<u8>, Vec<u8>> =
                 state.blobs.iter().cloned().collect();
-            'stream: while let Some(chunk) = stream.next().await {
+            'stream: loop {
+                if cancel.is_cancelled() {
+                    heartbeat.abort();
+                    return Err(chat_cancelled());
+                }
+                let chunk = tokio::select! {
+                    chunk = stream.next() => chunk,
+                    _ = tokio::time::sleep(Duration::from_millis(50)) => continue,
+                };
+                let Some(chunk) = chunk else {
+                    break;
+                };
                 let bytes = chunk.map_err(map_transport_error)?;
                 buffer.extend_from_slice(&bytes);
                 while buffer.len() >= 5 {
@@ -1199,6 +1243,9 @@ impl CursorClient {
                 }
             }
             heartbeat.abort();
+            if cancel.is_cancelled() {
+                return Err(chat_cancelled());
+            }
             if full_text.is_empty() {
                 return Err(protocol_error());
             }
@@ -2596,11 +2643,50 @@ mod tests {
                     content: "hi".to_string(),
                 }],
                 &mut state,
+                &ChatCancel::new(),
                 &mut |delta| deltas.push(delta),
             )
             .unwrap();
         assert_eq!(text, "Hello");
         assert_eq!(deltas.len(), 2);
+    }
+
+    #[test]
+    fn stream_chat_stops_when_cancelled() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+        let address = listener.local_addr().unwrap();
+        thread::spawn(move || {
+            if let Ok((mut stream, _)) = listener.accept() {
+                let mut buffer = [0u8; 8192];
+                let _ = stream.read(&mut buffer);
+                let header = "HTTP/1.1 200 OK\r\nContent-Type: application/connect+proto\r\nConnection: close\r\n\r\n";
+                let _ = stream.write_all(header.as_bytes());
+                thread::sleep(Duration::from_secs(2));
+            }
+        });
+        let base = format!("http://{address}");
+        let client = CursorClient::new(&base, &base);
+        let cancel = ChatCancel::new();
+        let worker_cancel = cancel.clone();
+        let worker = thread::spawn(move || {
+            let mut state = CursorTurnState::default();
+            client.stream_chat(
+                "fake-token",
+                "gpt-5",
+                "conversation-1",
+                &[ChatMessage {
+                    role: "user".to_string(),
+                    content: "hi".to_string(),
+                }],
+                &mut state,
+                &worker_cancel,
+                &mut |_| {},
+            )
+        });
+        thread::sleep(Duration::from_millis(200));
+        cancel.cancel();
+        let error = worker.join().expect("join").unwrap_err();
+        assert_eq!(error.code, codes::CHAT_CANCELLED);
     }
 
     fn test_frame(payload: &[u8]) -> Vec<u8> {
@@ -2774,6 +2860,7 @@ mod tests {
                     content: "hi".to_string(),
                 }],
                 &mut state,
+                &ChatCancel::new(),
                 &mut |_| {},
             )
             .unwrap();
@@ -2790,6 +2877,7 @@ mod tests {
                     content: "next".to_string(),
                 }],
                 &mut state,
+                &ChatCancel::new(),
                 &mut |_| {},
             )
             .unwrap();

@@ -33,6 +33,8 @@ class _FakeCoreBridge implements CoreBridge {
   final List<String> sentModelIds = [];
   List<String>? replyDeltas;
   bool manualChatStream = false;
+  String? lastRequestId;
+  int cancelCalls = 0;
   final List<StreamController<ChatEventView>> chatControllers = [];
   final List<ConversationView> conversations = [];
   final Map<String, List<ChatMessageView>> storedMessages = {};
@@ -462,7 +464,9 @@ class _FakeCoreBridge implements CoreBridge {
     required String providerId,
     required String modelId,
     required String text,
+    String? requestId,
   }) {
+    lastRequestId = requestId;
     sentTexts.add(text);
     sentModelIds.add(modelId);
     if (manualChatStream) {
@@ -540,6 +544,12 @@ class _FakeCoreBridge implements CoreBridge {
       ),
     ];
     return Stream<ChatEventView>.fromIterable(events);
+  }
+
+  @override
+  bool chatCancel({required String requestId}) {
+    cancelCalls += 1;
+    return true;
   }
 
   @override
@@ -1116,6 +1126,67 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(position.pixels, closeTo(position.maxScrollExtent, 1));
+  });
+
+  testWidgets('stops an in-flight chat and keeps the partial reply', (
+    tester,
+  ) async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    final bridge = _FakeCoreBridge()
+      ..connected = true
+      ..fetchCalls = 1
+      ..manualChatStream = true
+      ..defaultModel = ModelView(
+        providerId: _FakeCoreBridge.providerId,
+        modelId: 'claude-4-sonnet',
+        displayName: 'Claude 4 Sonnet',
+        supportsThinking: true,
+        supportsImages: true,
+        updatedAtMs: 2,
+      );
+    await tester.pumpWidget(_buildApp(bridge));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('chat_composer_input')),
+      'Stop me',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('chat_send_button')));
+    await tester.pump();
+    final stream = bridge.chatControllers.single;
+    addTearDown(stream.close);
+
+    stream.add(
+      const ChatEventView(
+        seq: 1,
+        conversationId: 'conv-1',
+        delta: 'Partial reply',
+        done: false,
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Partial reply'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('chat_stop_button')));
+    await tester.pump();
+    expect(bridge.cancelCalls, 1);
+    expect(bridge.lastRequestId, isNotNull);
+
+    stream.add(
+      const ChatEventView(
+        seq: 2,
+        conversationId: 'conv-1',
+        delta: '',
+        done: true,
+        errorCode: 'chat.cancelled',
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Partial reply'), findsOneWidget);
+    expect(find.text(l10n.chatStopped), findsOneWidget);
+    expect(find.text(l10n.errorChatCancelled), findsNothing);
+    expect(find.byKey(const ValueKey('chat_send_button')), findsOneWidget);
   });
 
   testWidgets('directs users to Providers when no models are available', (

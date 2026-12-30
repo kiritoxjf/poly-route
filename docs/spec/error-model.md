@@ -281,6 +281,7 @@ DetailKeyDto =
 | `agent.max_steps_exceeded` | agent | false | `retry` | 达到最大步数，可继续新 run |
 | `agent.invalid_profile` | validation | false | — | 智能体配置字段非法 |
 | `agent.cancelled` | cancelled | false | — | 用户取消 run（已保留部分输出） |
+| `chat.cancelled` | cancelled | false | — | 用户停止对话流（已保留部分输出） |
 | `tool.not_found` | not_found | false | `open_settings(mcp)` | 工具不存在/已下线 |
 | `tool.denied_by_policy` | permission | false | `open_settings(mcp)` | 工具策略拒绝（allow/ask/deny 中的 deny） |
 | `tool.denied_by_user` | permission | false | — | 用户拒绝审批（通常作为工具结果呈现，非致命错误） |

@@ -47,6 +47,7 @@ pub fn handshake_info() -> HandshakeInfo {
             "provider.presets".to_string(),
             "chat.api_key".to_string(),
             "catalog.models_dev".to_string(),
+            "chat.cancel".to_string(),
         ],
     }
 }
@@ -102,7 +103,8 @@ mod tests {
                 "provider.preset.chatgpt".to_string(),
                 "provider.presets".to_string(),
                 "chat.api_key".to_string(),
-                "catalog.models_dev".to_string()
+                "catalog.models_dev".to_string(),
+                "chat.cancel".to_string()
             ]
         );
     }

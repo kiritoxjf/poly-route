@@ -3,6 +3,7 @@
 use std::net::ToSocketAddrs;
 use std::time::Duration;
 
+use futures_util::StreamExt;
 use polyroute_core::{codes, CoreError};
 use polyroute_protocol::{
     address_blocked, chat_body, chat_url, check_base_url, decode_stream_data, models_url,
@@ -97,37 +98,70 @@ impl CustomClient {
         model_id: &str,
         allow_insecure_http: bool,
         messages: &[ProtocolMessage],
+        cancel: &crate::ChatCancel,
         on_delta: &mut dyn FnMut(ChatDelta),
     ) -> Result<String, CoreError> {
+        if cancel.is_cancelled() {
+            return Err(crate::chat_cancelled());
+        }
         let endpoint = prepare(base_url, allow_insecure_http)?;
         let url = chat_url(protocol, &endpoint, model_id);
-        let mut response = self
-            .http
-            .post(url)
-            .headers(auth_headers(protocol, api_key)?)
-            .json(&chat_body(protocol, model_id, messages, 4096))
-            .send()
-            .map_err(map_transport)?;
-        if !response.status().is_success() {
-            return Err(status_error(response.status()));
-        }
-        let mut decoder = SseDecoder::default();
-        let mut assistant = String::new();
-        let mut buffer = [0u8; 8192];
-        loop {
-            let read = std::io::Read::read(&mut response, &mut buffer)
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .map_err(|_| CoreError::from_code(codes::NETWORK_UNREACHABLE))?;
+        runtime.block_on(async {
+            let http = reqwest::Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .timeout(Duration::from_secs(180))
+                .connect_timeout(Duration::from_secs(10))
+                .build()
                 .map_err(|_| CoreError::from_code(codes::NETWORK_UNREACHABLE))?;
-            if read == 0 {
-                break;
+            let send = http
+                .post(url)
+                .headers(auth_headers(protocol, api_key)?)
+                .json(&chat_body(protocol, model_id, messages, 4096))
+                .send();
+            tokio::pin!(send);
+            let response = loop {
+                if cancel.is_cancelled() {
+                    return Err(crate::chat_cancelled());
+                }
+                tokio::select! {
+                    response = &mut send => break response.map_err(map_transport)?,
+                    _ = tokio::time::sleep(Duration::from_millis(50)) => {}
+                }
+            };
+            if !response.status().is_success() {
+                return Err(status_error(response.status()));
             }
-            for payload in decoder.push(&buffer[..read])? {
+            let mut stream = response.bytes_stream();
+            let mut decoder = SseDecoder::default();
+            let mut assistant = String::new();
+            loop {
+                if cancel.is_cancelled() {
+                    return Err(crate::chat_cancelled());
+                }
+                let chunk = tokio::select! {
+                    chunk = stream.next() => chunk,
+                    _ = tokio::time::sleep(Duration::from_millis(50)) => continue,
+                };
+                let Some(chunk) = chunk else {
+                    break;
+                };
+                let bytes = chunk.map_err(map_transport)?;
+                for payload in decoder.push(&bytes)? {
+                    apply_payload(protocol, &payload, &mut assistant, on_delta)?;
+                }
+            }
+            if let Some(payload) = decoder.finish()? {
                 apply_payload(protocol, &payload, &mut assistant, on_delta)?;
             }
-        }
-        if let Some(payload) = decoder.finish()? {
-            apply_payload(protocol, &payload, &mut assistant, on_delta)?;
-        }
-        Ok(assistant)
+            if cancel.is_cancelled() {
+                return Err(crate::chat_cancelled());
+            }
+            Ok(assistant)
+        })
     }
 }
 
@@ -319,6 +353,7 @@ mod tests {
                     role: "user".into(),
                     content: "hello".into(),
                 }],
+                &crate::ChatCancel::new(),
                 &mut |delta| match delta {
                     ChatDelta::Text(chunk) => text.push_str(&chunk),
                     ChatDelta::TurnUsage {
@@ -342,5 +377,42 @@ mod tests {
             .unwrap_err();
         assert_eq!(error.code, codes::PROVIDER_AUTH_INVALID);
         assert!(!error.message.contains("secret-should-not-leak"));
+    }
+
+    #[test]
+    fn stream_chat_stops_when_cancelled() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+        let address = listener.local_addr().unwrap();
+        thread::spawn(move || {
+            if let Ok((mut stream, _)) = listener.accept() {
+                let mut buffer = [0u8; 8192];
+                let _ = stream.read(&mut buffer);
+                let head = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n";
+                let _ = stream.write_all(head.as_bytes());
+                thread::sleep(Duration::from_secs(2));
+            }
+        });
+        let base = format!("http://{address}/v1");
+        let cancel = crate::ChatCancel::new();
+        let worker_cancel = cancel.clone();
+        let worker = thread::spawn(move || {
+            CustomClient::new().stream_chat(
+                ProtocolKind::OpenAiChat,
+                &base,
+                "test-key",
+                "local-model",
+                true,
+                &[ProtocolMessage {
+                    role: "user".into(),
+                    content: "hello".into(),
+                }],
+                &worker_cancel,
+                &mut |_| {},
+            )
+        });
+        thread::sleep(Duration::from_millis(200));
+        cancel.cancel();
+        let error = worker.join().expect("join").unwrap_err();
+        assert_eq!(error.code, codes::CHAT_CANCELLED);
     }
 }

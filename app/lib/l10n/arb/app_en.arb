@@ -826,6 +826,18 @@
   "@chatSending": {
     "description": "Generating…"
   },
+  "chatStopButton": "Stop generating",
+  "@chatStopButton": {
+    "description": "Stops the in-flight chat turn"
+  },
+  "chatStopped": "Stopped",
+  "@chatStopped": {
+    "description": "Shown after the user stops generation"
+  },
+  "errorChatCancelled": "Generation was stopped.",
+  "@errorChatCancelled": {
+    "description": "Chat stream was cancelled by the user"
+  },
   "chatAssistantRole": "Assistant",
   "@chatAssistantRole": {
     "description": "Assistant"
