@@ -144,8 +144,8 @@ jobs:
             --title "PolyRoute ${GITHUB_REF_NAME}" \
             --prerelease \
             --notes "$(cat <<'EOF'
-          M2 preview. Experimental Cursor sign-in, model catalog, and streaming chat are included.
-          API-key providers, routing, and the usage ledger are not finished.
+          M2 preview. Vault, API-key and Cursor providers, streaming chat, session persistence, and the usage ledger are included.
+          Routing, quota windows, and the on-device agent are not included. Cursor sign-in remains experimental.
 
           - Android APK is signed with the debug key and is for sideload testing only.
           - Windows build is an unsigned x64 zip.
