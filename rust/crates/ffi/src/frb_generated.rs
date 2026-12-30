@@ -1136,6 +1136,8 @@ impl SseDecode for crate::api::ChatEventDto {
         let mut var_durationMs = <Option<u64>>::sse_decode(deserializer);
         let mut var_inputTokens = <Option<u64>>::sse_decode(deserializer);
         let mut var_outputTokens = <Option<u64>>::sse_decode(deserializer);
+        let mut var_thinkingDelta = <Option<String>>::sse_decode(deserializer);
+        let mut var_thinkingDurationMs = <Option<u64>>::sse_decode(deserializer);
         return crate::api::ChatEventDto {
             seq: var_seq,
             conversation_id: var_conversationId,
@@ -1146,6 +1148,8 @@ impl SseDecode for crate::api::ChatEventDto {
             duration_ms: var_durationMs,
             input_tokens: var_inputTokens,
             output_tokens: var_outputTokens,
+            thinking_delta: var_thinkingDelta,
+            thinking_duration_ms: var_thinkingDurationMs,
         };
     }
 }
@@ -1162,6 +1166,8 @@ impl SseDecode for crate::api::ChatMessageDto {
         let mut var_durationMs = <Option<u64>>::sse_decode(deserializer);
         let mut var_inputTokens = <Option<u64>>::sse_decode(deserializer);
         let mut var_outputTokens = <Option<u64>>::sse_decode(deserializer);
+        let mut var_thinking = <Option<String>>::sse_decode(deserializer);
+        let mut var_thinkingDurationMs = <Option<u64>>::sse_decode(deserializer);
         return crate::api::ChatMessageDto {
             seq: var_seq,
             conversation_id: var_conversationId,
@@ -1172,6 +1178,8 @@ impl SseDecode for crate::api::ChatMessageDto {
             duration_ms: var_durationMs,
             input_tokens: var_inputTokens,
             output_tokens: var_outputTokens,
+            thinking: var_thinking,
+            thinking_duration_ms: var_thinkingDurationMs,
         };
     }
 }
@@ -2045,6 +2053,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::ChatEventDto {
             self.duration_ms.into_into_dart().into_dart(),
             self.input_tokens.into_into_dart().into_dart(),
             self.output_tokens.into_into_dart().into_dart(),
+            self.thinking_delta.into_into_dart().into_dart(),
+            self.thinking_duration_ms.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -2068,6 +2078,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::ChatMessageDto {
             self.duration_ms.into_into_dart().into_dart(),
             self.input_tokens.into_into_dart().into_dart(),
             self.output_tokens.into_into_dart().into_dart(),
+            self.thinking.into_into_dart().into_dart(),
+            self.thinking_duration_ms.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -2689,6 +2701,8 @@ impl SseEncode for crate::api::ChatEventDto {
         <Option<u64>>::sse_encode(self.duration_ms, serializer);
         <Option<u64>>::sse_encode(self.input_tokens, serializer);
         <Option<u64>>::sse_encode(self.output_tokens, serializer);
+        <Option<String>>::sse_encode(self.thinking_delta, serializer);
+        <Option<u64>>::sse_encode(self.thinking_duration_ms, serializer);
     }
 }
 
@@ -2704,6 +2718,8 @@ impl SseEncode for crate::api::ChatMessageDto {
         <Option<u64>>::sse_encode(self.duration_ms, serializer);
         <Option<u64>>::sse_encode(self.input_tokens, serializer);
         <Option<u64>>::sse_encode(self.output_tokens, serializer);
+        <Option<String>>::sse_encode(self.thinking, serializer);
+        <Option<u64>>::sse_encode(self.thinking_duration_ms, serializer);
     }
 }
 

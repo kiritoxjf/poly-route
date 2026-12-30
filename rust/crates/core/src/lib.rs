@@ -21,7 +21,7 @@ pub use error::{
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// SQLite schema version owned by the storage crate.
-pub const SCHEMA_VERSION: u32 = 9;
+pub const SCHEMA_VERSION: u32 = 10;
 
 /// Handshake information returned to the Flutter shell.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -48,6 +48,7 @@ pub fn handshake_info() -> HandshakeInfo {
             "chat.api_key".to_string(),
             "catalog.models_dev".to_string(),
             "chat.cancel".to_string(),
+            "chat.reasoning".to_string(),
         ],
     }
 }
@@ -92,7 +93,7 @@ mod tests {
 
         assert_eq!(info.contract_version, CONTRACT_VERSION);
         assert_eq!(info.core_version, env!("CARGO_PKG_VERSION"));
-        assert_eq!(info.schema_version, 9);
+        assert_eq!(info.schema_version, 10);
         assert_eq!(
             info.capabilities,
             vec![
@@ -104,7 +105,8 @@ mod tests {
                 "provider.presets".to_string(),
                 "chat.api_key".to_string(),
                 "catalog.models_dev".to_string(),
-                "chat.cancel".to_string()
+                "chat.cancel".to_string(),
+                "chat.reasoning".to_string()
             ]
         );
     }

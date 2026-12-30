@@ -50,7 +50,7 @@ class _FakeCoreBridge implements CoreBridge {
     return const HandshakeView(
       contractVersion: kCoreContractVersion,
       coreVersion: '0.1.0',
-      schemaVersion: 9,
+      schemaVersion: 10,
       capabilities: ['dev.echo', 'provider.subscription.cursor', 'chat.cursor'],
       initializedAtMs: 0,
     );
@@ -1126,6 +1126,76 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(position.pixels, closeTo(position.maxScrollExtent, 1));
+  });
+
+  testWidgets('keeps reasoning collapsed until the summary is tapped', (
+    tester,
+  ) async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    final bridge = _FakeCoreBridge()
+      ..connected = true
+      ..fetchCalls = 1
+      ..manualChatStream = true
+      ..defaultModel = ModelView(
+        providerId: _FakeCoreBridge.providerId,
+        modelId: 'claude-4-sonnet',
+        displayName: 'Claude 4 Sonnet',
+        supportsThinking: true,
+        supportsImages: true,
+        updatedAtMs: 2,
+      );
+    await tester.pumpWidget(_buildApp(bridge));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('chat_composer_input')),
+      'Why',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('chat_send_button')));
+    await tester.pump();
+    final stream = bridge.chatControllers.single;
+    addTearDown(stream.close);
+    stream.add(
+      const ChatEventView(
+        seq: 1,
+        conversationId: 'conv-1',
+        delta: '',
+        done: false,
+        thinkingDelta: 'Check the premise',
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text(l10n.chatReasoning), findsOneWidget);
+    expect(find.text('Check the premise'), findsNothing);
+    expect(find.text(l10n.chatSending), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('chat_reasoning_toggle')));
+    await tester.pump();
+    expect(find.text('Check the premise'), findsOneWidget);
+
+    stream.add(
+      const ChatEventView(
+        seq: 2,
+        conversationId: 'conv-1',
+        delta: 'Because.',
+        done: false,
+      ),
+    );
+    stream.add(
+      const ChatEventView(
+        seq: 3,
+        conversationId: 'conv-1',
+        delta: '',
+        done: true,
+        thinkingDurationMs: 1200,
+      ),
+    );
+    await tester.pump();
+
+    expect(find.textContaining('Because.'), findsOneWidget);
+    expect(find.text(l10n.chatReasoningDuration('1.2')), findsOneWidget);
   });
 
   testWidgets('stops an in-flight chat and keeps the partial reply', (

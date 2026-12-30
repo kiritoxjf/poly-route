@@ -741,4 +741,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String chatTurnOutputTokens(int output) {
     return '输出 $output';
   }
+
+  @override
+  String get chatReasoning => '思考';
+
+  @override
+  String chatReasoningDuration(String seconds) {
+    return '思考 · $seconds 秒';
+  }
+
+  @override
+  String get chatReasoningExpand => '展开思考';
+
+  @override
+  String get chatReasoningCollapse => '收起思考';
 }

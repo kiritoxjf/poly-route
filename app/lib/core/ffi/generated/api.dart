@@ -295,6 +295,8 @@ class ChatEventDto {
   final BigInt? durationMs;
   final BigInt? inputTokens;
   final BigInt? outputTokens;
+  final String? thinkingDelta;
+  final BigInt? thinkingDurationMs;
 
   const ChatEventDto({
     required this.seq,
@@ -306,6 +308,8 @@ class ChatEventDto {
     this.durationMs,
     this.inputTokens,
     this.outputTokens,
+    this.thinkingDelta,
+    this.thinkingDurationMs,
   });
 
   @override
@@ -318,7 +322,9 @@ class ChatEventDto {
       modelId.hashCode ^
       durationMs.hashCode ^
       inputTokens.hashCode ^
-      outputTokens.hashCode;
+      outputTokens.hashCode ^
+      thinkingDelta.hashCode ^
+      thinkingDurationMs.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -333,7 +339,9 @@ class ChatEventDto {
           modelId == other.modelId &&
           durationMs == other.durationMs &&
           inputTokens == other.inputTokens &&
-          outputTokens == other.outputTokens;
+          outputTokens == other.outputTokens &&
+          thinkingDelta == other.thinkingDelta &&
+          thinkingDurationMs == other.thinkingDurationMs;
 }
 
 /// Persisted chat message.
@@ -347,6 +355,8 @@ class ChatMessageDto {
   final BigInt? durationMs;
   final BigInt? inputTokens;
   final BigInt? outputTokens;
+  final String? thinking;
+  final BigInt? thinkingDurationMs;
 
   const ChatMessageDto({
     required this.seq,
@@ -358,6 +368,8 @@ class ChatMessageDto {
     this.durationMs,
     this.inputTokens,
     this.outputTokens,
+    this.thinking,
+    this.thinkingDurationMs,
   });
 
   @override
@@ -370,7 +382,9 @@ class ChatMessageDto {
       modelId.hashCode ^
       durationMs.hashCode ^
       inputTokens.hashCode ^
-      outputTokens.hashCode;
+      outputTokens.hashCode ^
+      thinking.hashCode ^
+      thinkingDurationMs.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -385,7 +399,9 @@ class ChatMessageDto {
           modelId == other.modelId &&
           durationMs == other.durationMs &&
           inputTokens == other.inputTokens &&
-          outputTokens == other.outputTokens;
+          outputTokens == other.outputTokens &&
+          thinking == other.thinking &&
+          thinkingDurationMs == other.thinkingDurationMs;
 }
 
 /// Request for one streamed chat turn.

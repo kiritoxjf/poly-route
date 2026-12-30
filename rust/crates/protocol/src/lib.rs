@@ -177,6 +177,7 @@ pub fn chat_body(
     model_id: &str,
     messages: &[ProtocolMessage],
     max_tokens: u32,
+    include_thoughts: bool,
 ) -> Value {
     match protocol {
         ProtocolKind::OpenAiChat => json!({
@@ -196,9 +197,17 @@ pub fn chat_body(
             "stream": true,
             "messages": messages.iter().map(openai_message).collect::<Vec<_>>(),
         }),
-        ProtocolKind::Gemini => json!({
-            "contents": messages.iter().map(gemini_content).collect::<Vec<_>>(),
-        }),
+        ProtocolKind::Gemini => {
+            let mut body = json!({
+                "contents": messages.iter().map(gemini_content).collect::<Vec<_>>(),
+            });
+            if include_thoughts {
+                body["generationConfig"] = json!({
+                    "thinkingConfig": { "includeThoughts": true }
+                });
+            }
+            body
+        }
     }
 }
 
@@ -209,9 +218,9 @@ pub fn probe_body(protocol: ProtocolKind, model_id: &str) -> Value {
         content: "ping".to_string(),
     }];
     match protocol {
-        ProtocolKind::Gemini => chat_body(protocol, model_id, &messages, 16),
+        ProtocolKind::Gemini => chat_body(protocol, model_id, &messages, 16, false),
         _ => {
-            let mut body = chat_body(protocol, model_id, &messages, 16);
+            let mut body = chat_body(protocol, model_id, &messages, 16, false);
             if let Some(object) = body.as_object_mut() {
                 object.insert("stream".to_string(), json!(false));
                 object.remove("stream_options");
@@ -454,7 +463,11 @@ fn decode_gemini(value: &Value) -> Result<StreamPiece, CoreError> {
     {
         for part in parts {
             if let Some(text) = part.get("text").and_then(Value::as_str) {
-                piece.text.push_str(text);
+                if part.get("thought").and_then(Value::as_bool) == Some(true) {
+                    piece.thinking.push_str(text);
+                } else {
+                    piece.text.push_str(text);
+                }
             }
         }
     }
@@ -638,5 +651,50 @@ mod tests {
             models_url(ProtocolKind::AnthropicMessages, "https://api.anthropic.com"),
             "https://api.anthropic.com/v1/models"
         );
+    }
+
+    #[test]
+    fn decodes_reasoning_separately_from_visible_text() {
+        let chat = decode_stream_data(
+            ProtocolKind::OpenAiChat,
+            r#"{"choices":[{"delta":{"reasoning_content":"Plan"}}]}"#,
+        )
+        .unwrap();
+        assert_eq!(chat.thinking, "Plan");
+        assert!(chat.text.is_empty());
+
+        let responses = decode_stream_data(
+            ProtocolKind::OpenAiResponses,
+            r#"{"type":"response.reasoning_summary_text.delta","delta":"Think"}"#,
+        )
+        .unwrap();
+        assert_eq!(responses.thinking, "Think");
+
+        let anthropic = decode_stream_data(
+            ProtocolKind::AnthropicMessages,
+            r#"{"type":"content_block_delta","delta":{"type":"thinking_delta","thinking":"Step"}}"#,
+        )
+        .unwrap();
+        assert_eq!(anthropic.thinking, "Step");
+
+        let gemini = decode_stream_data(
+            ProtocolKind::Gemini,
+            r#"{"candidates":[{"content":{"parts":[{"text":"Why","thought":true},{"text":"Hi"}]}}]}"#, 
+        )
+        .unwrap();
+        assert_eq!(gemini.thinking, "Why");
+        assert_eq!(gemini.text, "Hi");
+
+        let messages = [ProtocolMessage {
+            role: "user".to_string(),
+            content: "Hi".to_string(),
+        }];
+        let body = chat_body(ProtocolKind::Gemini, "gemini-test", &messages, 16, true);
+        assert_eq!(
+            body["generationConfig"]["thinkingConfig"]["includeThoughts"],
+            true
+        );
+        let quiet = chat_body(ProtocolKind::Gemini, "gemini-test", &messages, 16, false);
+        assert!(quiet.get("generationConfig").is_none());
     }
 }

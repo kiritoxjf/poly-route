@@ -20,7 +20,7 @@ use thiserror::Error;
 use zeroize::Zeroize;
 
 /// Current schema version. Bump only by appending a migration.
-pub const SCHEMA_VERSION: u32 = 9;
+pub const SCHEMA_VERSION: u32 = 10;
 
 /// Cursor checkpoint bytes and KV blob pairs stored for one conversation.
 pub type CursorConversationState = (Vec<u8>, Vec<(Vec<u8>, Vec<u8>)>);
@@ -141,6 +141,8 @@ pub struct ChatMessageRecord {
     pub duration_ms: Option<u64>,
     pub input_tokens: Option<u64>,
     pub output_tokens: Option<u64>,
+    pub thinking: Option<String>,
+    pub thinking_duration_ms: Option<u64>,
 }
 
 /// Usage recorded for one completed assistant turn. Missing upstream values stay unset.
@@ -150,6 +152,8 @@ pub struct AssistantTurnMeta {
     pub duration_ms: Option<u64>,
     pub input_tokens: Option<u64>,
     pub output_tokens: Option<u64>,
+    pub thinking: Option<String>,
+    pub thinking_duration_ms: Option<u64>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -948,8 +952,9 @@ impl Storage {
         self.connection.execute(
             "INSERT INTO messages (
                 conversation_id, role, content, created_at_ms,
-                model_id, duration_ms, input_tokens, output_tokens
-             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                model_id, duration_ms, input_tokens, output_tokens,
+                thinking, thinking_duration_ms
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             params![
                 conversation_id,
                 role,
@@ -959,6 +964,8 @@ impl Storage {
                 meta.duration_ms.map(|value| value as i64),
                 meta.input_tokens.map(|value| value as i64),
                 meta.output_tokens.map(|value| value as i64),
+                meta.thinking,
+                meta.thinking_duration_ms.map(|value| value as i64),
             ],
         )?;
         let seq = self.connection.last_insert_rowid() as u32;
@@ -976,6 +983,8 @@ impl Storage {
             duration_ms: meta.duration_ms,
             input_tokens: meta.input_tokens,
             output_tokens: meta.output_tokens,
+            thinking: meta.thinking,
+            thinking_duration_ms: meta.thinking_duration_ms,
         })
     }
 
@@ -1009,7 +1018,8 @@ impl Storage {
     ) -> Result<Vec<ChatMessageRecord>, StorageError> {
         let mut statement = self.connection.prepare(
             "SELECT seq, conversation_id, role, content, created_at_ms,
-                    model_id, duration_ms, input_tokens, output_tokens
+                    model_id, duration_ms, input_tokens, output_tokens,
+                    thinking, thinking_duration_ms
              FROM messages WHERE conversation_id = ?1 ORDER BY seq ASC",
         )?;
         let rows = statement.query_map(params![conversation_id], |row| {
@@ -1023,6 +1033,8 @@ impl Storage {
                 duration_ms: row.get::<_, Option<i64>>(6)?.map(|value| value as u64),
                 input_tokens: row.get::<_, Option<i64>>(7)?.map(|value| value as u64),
                 output_tokens: row.get::<_, Option<i64>>(8)?.map(|value| value as u64),
+                thinking: row.get(9)?,
+                thinking_duration_ms: row.get::<_, Option<i64>>(10)?.map(|value| value as u64),
             })
         })?;
         let mut messages = Vec::new();
@@ -1257,6 +1269,15 @@ fn migrate(connection: &Connection) -> Result<(), StorageError> {
              COMMIT;",
         )?;
     }
+    if current < 10 {
+        connection.execute_batch(
+            "BEGIN;
+             ALTER TABLE messages ADD COLUMN thinking TEXT;
+             ALTER TABLE messages ADD COLUMN thinking_duration_ms INTEGER;
+             PRAGMA user_version = 10;
+             COMMIT;",
+        )?;
+    }
     Ok(())
 }
 
@@ -1431,6 +1452,8 @@ mod tests {
                  ALTER TABLE models DROP COLUMN output_price_micros;
                  DROP TABLE cursor_blobs;
                  DROP TABLE cursor_checkpoints;
+                 ALTER TABLE messages DROP COLUMN thinking;
+                 ALTER TABLE messages DROP COLUMN thinking_duration_ms;
                  PRAGMA user_version = 2;",
             )
             .unwrap();
@@ -1532,6 +1555,7 @@ mod tests {
                     duration_ms: Some(1500),
                     input_tokens: Some(12),
                     output_tokens: Some(34),
+                    ..AssistantTurnMeta::default()
                 },
             )
             .unwrap();
@@ -1540,6 +1564,40 @@ mod tests {
         assert_eq!(messages[2].duration_ms, Some(1500));
         assert_eq!(messages[2].input_tokens, Some(12));
         assert_eq!(messages[2].output_tokens, Some(34));
+        storage
+            .append_message_with_meta(
+                &conversation.id,
+                "assistant",
+                "",
+                14,
+                AssistantTurnMeta {
+                    thinking: Some("Plan the reply".into()),
+                    thinking_duration_ms: Some(800),
+                    ..AssistantTurnMeta::default()
+                },
+            )
+            .unwrap();
+        let messages = storage.list_messages(&conversation.id).unwrap();
+        assert_eq!(messages[3].thinking.as_deref(), Some("Plan the reply"));
+        assert_eq!(messages[3].thinking_duration_ms, Some(800));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn migrates_v9_database_to_thinking_columns() {
+        let dir = temp_dir("migrate-v9");
+        let storage = Storage::open(&dir, &[5u8; 32]).unwrap();
+        storage
+            .connection
+            .execute_batch(
+                "ALTER TABLE messages DROP COLUMN thinking;
+                 ALTER TABLE messages DROP COLUMN thinking_duration_ms;
+                 PRAGMA user_version = 9;",
+            )
+            .unwrap();
+        drop(storage);
+        let storage = Storage::open(&dir, &[5u8; 32]).unwrap();
+        assert_eq!(storage.schema_version().unwrap(), SCHEMA_VERSION);
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -1615,6 +1673,8 @@ mod tests {
                  ALTER TABLE models DROP COLUMN output_price_micros;
                  DROP TABLE cursor_blobs;
                  DROP TABLE cursor_checkpoints;
+                 ALTER TABLE messages DROP COLUMN thinking;
+                 ALTER TABLE messages DROP COLUMN thinking_duration_ms;
                  PRAGMA user_version = 3;",
             )
             .unwrap();
@@ -1670,6 +1730,8 @@ mod tests {
             .execute_batch(
                 "DROP TABLE cursor_blobs;
                  DROP TABLE cursor_checkpoints;
+                 ALTER TABLE messages DROP COLUMN thinking;
+                 ALTER TABLE messages DROP COLUMN thinking_duration_ms;
                  PRAGMA user_version = 8;",
             )
             .unwrap();

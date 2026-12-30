@@ -234,5 +234,14 @@
   "chatTurnDuration": "{seconds} 秒",
   "chatTurnTokens": "输入 {input} · 输出 {output}",
   "chatTurnInputTokens": "输入 {input}",
-  "chatTurnOutputTokens": "输出 {output}"
+  "chatTurnOutputTokens": "输出 {output}",
+  "chatReasoning": "思考",
+  "chatReasoningDuration": "思考 · {seconds} 秒",
+  "@chatReasoningDuration": {
+    "placeholders": {
+      "seconds": {"type": "String"}
+    }
+  },
+  "chatReasoningExpand": "展开思考",
+  "chatReasoningCollapse": "收起思考"
 }

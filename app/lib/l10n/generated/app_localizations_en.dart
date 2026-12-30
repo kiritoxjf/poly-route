@@ -780,4 +780,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String chatTurnOutputTokens(int output) {
     return '$output out';
   }
+
+  @override
+  String get chatReasoning => 'Reasoning';
+
+  @override
+  String chatReasoningDuration(String seconds) {
+    return 'Reasoning · ${seconds}s';
+  }
+
+  @override
+  String get chatReasoningExpand => 'Show reasoning';
+
+  @override
+  String get chatReasoningCollapse => 'Hide reasoning';
 }

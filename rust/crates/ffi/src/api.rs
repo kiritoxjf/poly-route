@@ -730,6 +730,8 @@ pub struct ChatMessageDto {
     pub duration_ms: Option<u64>,
     pub input_tokens: Option<u64>,
     pub output_tokens: Option<u64>,
+    pub thinking: Option<String>,
+    pub thinking_duration_ms: Option<u64>,
 }
 
 /// Request for one streamed chat turn.
@@ -756,6 +758,8 @@ pub struct ChatEventDto {
     pub duration_ms: Option<u64>,
     pub input_tokens: Option<u64>,
     pub output_tokens: Option<u64>,
+    pub thinking_delta: Option<String>,
+    pub thinking_duration_ms: Option<u64>,
 }
 
 impl CoreEngine {
@@ -1455,6 +1459,7 @@ impl CoreEngine {
             messages,
             cursor_state,
             backend: chat_backend(&provider, &self.client, &self.custom)?,
+            include_thoughts: model.supports_thinking,
         })
     }
 
@@ -1489,6 +1494,7 @@ struct ChatStart {
     messages: Vec<ChatMessage>,
     cursor_state: CursorTurnState,
     backend: ChatBackend,
+    include_thoughts: bool,
 }
 
 enum ChatBackend {
@@ -1523,6 +1529,8 @@ fn chat_message_dto(row: &ChatMessageRecord) -> ChatMessageDto {
         duration_ms: row.duration_ms,
         input_tokens: row.input_tokens,
         output_tokens: row.output_tokens,
+        thinking: row.thinking.clone(),
+        thinking_duration_ms: row.thinking_duration_ms,
     }
 }
 
@@ -1787,6 +1795,7 @@ fn stream_started_chat(
                 &start.model_id,
                 *allow_insecure_http,
                 &messages,
+                start.include_thoughts,
                 cancel,
                 on_delta,
             )
@@ -2035,6 +2044,8 @@ pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
                 duration_ms: None,
                 input_tokens: None,
                 output_tokens: None,
+                thinking_delta: None,
+                thinking_duration_ms: None,
             });
             return;
         }
@@ -2043,6 +2054,9 @@ pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
     thread::spawn(move || {
         let mut seq = 1u32;
         let mut assistant = String::new();
+        let mut thinking = String::new();
+        let mut thinking_started: Option<std::time::Instant> = None;
+        let mut thinking_duration_ms: Option<u64> = None;
         let mut input_tokens = None;
         let mut output_tokens = None;
         let started = std::time::Instant::now();
@@ -2067,8 +2081,14 @@ pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
                             duration_ms: None,
                             input_tokens: None,
                             output_tokens: None,
+                            thinking_delta: None,
+                            thinking_duration_ms: None,
                         });
                         seq = seq.saturating_add(1);
+                        if thinking_started.is_some() && thinking_duration_ms.is_none() {
+                            thinking_duration_ms =
+                                thinking_started.map(|at| at.elapsed().as_millis() as u64);
+                        }
                     }
                     ChatDelta::TurnUsage {
                         input_tokens: reported_input,
@@ -2081,11 +2101,41 @@ pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
                             output_tokens = reported_output;
                         }
                     }
-                    ChatDelta::Thinking(_) => {}
+                    ChatDelta::Thinking(piece) => {
+                        if piece.is_empty() {
+                            return;
+                        }
+                        if thinking_started.is_none() {
+                            thinking_started = Some(std::time::Instant::now());
+                        }
+                        thinking.push_str(&piece);
+                        let _ = sink.add(ChatEventDto {
+                            seq,
+                            conversation_id: conversation_id.clone(),
+                            delta: String::new(),
+                            done: false,
+                            error_code: None,
+                            model_id: None,
+                            duration_ms: None,
+                            input_tokens: None,
+                            output_tokens: None,
+                            thinking_delta: Some(piece),
+                            thinking_duration_ms: None,
+                        });
+                        seq = seq.saturating_add(1);
+                    }
                 },
             )
         };
+        if thinking_duration_ms.is_none() {
+            thinking_duration_ms = thinking_started.map(|at| at.elapsed().as_millis() as u64);
+        }
         let duration_ms = Some(started.elapsed().as_millis() as u64);
+        let thinking_meta = if thinking.is_empty() {
+            None
+        } else {
+            Some(thinking.clone())
+        };
         let save_error = if matches!(start.backend, ChatBackend::Cursor(_)) {
             with_runtime(|runtime| {
                 runtime
@@ -2104,8 +2154,10 @@ pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
                     duration_ms,
                     input_tokens,
                     output_tokens,
+                    thinking: thinking_meta.clone(),
+                    thinking_duration_ms,
                 };
-                let persisted = if full_text.is_empty() {
+                let persisted = if full_text.is_empty() && thinking.is_empty() {
                     Ok(())
                 } else {
                     with_runtime(|runtime| {
@@ -2127,10 +2179,12 @@ pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
                     duration_ms: meta.duration_ms,
                     input_tokens: meta.input_tokens,
                     output_tokens: meta.output_tokens,
+                    thinking_delta: None,
+                    thinking_duration_ms,
                 });
             }
             Err(error) => {
-                if !assistant.is_empty() {
+                if !assistant.is_empty() || !thinking.is_empty() {
                     let _ = with_runtime(|runtime| {
                         runtime
                             .engine_mut()?
@@ -2142,6 +2196,8 @@ pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
                                     duration_ms,
                                     input_tokens,
                                     output_tokens,
+                                    thinking: thinking_meta,
+                                    thinking_duration_ms,
                                 },
                             )
                             .map(|_| ())
@@ -2157,6 +2213,8 @@ pub fn chat_stream(request: ChatSendDto, sink: StreamSink<ChatEventDto>) {
                     duration_ms: None,
                     input_tokens: None,
                     output_tokens: None,
+                    thinking_delta: None,
+                    thinking_duration_ms,
                 });
             }
         }
@@ -2582,7 +2640,7 @@ mod tests {
             ]
         );
 
-        let newer_client = runtime.initialize(init("1.14.0")).unwrap_err();
+        let newer_client = runtime.initialize(init("1.15.0")).unwrap_err();
         assert_eq!(newer_client.code, "core.contract_incompatible");
         assert!(runtime.handshake().is_err());
     }

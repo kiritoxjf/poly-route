@@ -939,5 +939,24 @@
     "placeholders": {
       "output": {"type": "int"}
     }
+  },
+  "chatReasoning": "Reasoning",
+  "@chatReasoning": {
+    "description": "Collapsed reasoning summary without a duration"
+  },
+  "chatReasoningDuration": "Reasoning · {seconds}s",
+  "@chatReasoningDuration": {
+    "description": "Collapsed reasoning summary with duration",
+    "placeholders": {
+      "seconds": {"type": "String"}
+    }
+  },
+  "chatReasoningExpand": "Show reasoning",
+  "@chatReasoningExpand": {
+    "description": "Accessibility label for expanding reasoning"
+  },
+  "chatReasoningCollapse": "Hide reasoning",
+  "@chatReasoningCollapse": {
+    "description": "Accessibility label for collapsing reasoning"
   }
 }

@@ -1231,8 +1231,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ChatEventDto dco_decode_chat_event_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 9)
-      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
+    if (arr.length != 11)
+      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
     return ChatEventDto(
       seq: dco_decode_u_32(arr[0]),
       conversationId: dco_decode_String(arr[1]),
@@ -1243,6 +1243,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       durationMs: dco_decode_opt_box_autoadd_u_64(arr[6]),
       inputTokens: dco_decode_opt_box_autoadd_u_64(arr[7]),
       outputTokens: dco_decode_opt_box_autoadd_u_64(arr[8]),
+      thinkingDelta: dco_decode_opt_String(arr[9]),
+      thinkingDurationMs: dco_decode_opt_box_autoadd_u_64(arr[10]),
     );
   }
 
@@ -1250,8 +1252,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ChatMessageDto dco_decode_chat_message_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 9)
-      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
+    if (arr.length != 11)
+      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
     return ChatMessageDto(
       seq: dco_decode_u_32(arr[0]),
       conversationId: dco_decode_String(arr[1]),
@@ -1262,6 +1264,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       durationMs: dco_decode_opt_box_autoadd_u_64(arr[6]),
       inputTokens: dco_decode_opt_box_autoadd_u_64(arr[7]),
       outputTokens: dco_decode_opt_box_autoadd_u_64(arr[8]),
+      thinking: dco_decode_opt_String(arr[9]),
+      thinkingDurationMs: dco_decode_opt_box_autoadd_u_64(arr[10]),
     );
   }
 
@@ -1964,6 +1968,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_durationMs = sse_decode_opt_box_autoadd_u_64(deserializer);
     var var_inputTokens = sse_decode_opt_box_autoadd_u_64(deserializer);
     var var_outputTokens = sse_decode_opt_box_autoadd_u_64(deserializer);
+    var var_thinkingDelta = sse_decode_opt_String(deserializer);
+    var var_thinkingDurationMs = sse_decode_opt_box_autoadd_u_64(deserializer);
     return ChatEventDto(
       seq: var_seq,
       conversationId: var_conversationId,
@@ -1974,6 +1980,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       durationMs: var_durationMs,
       inputTokens: var_inputTokens,
       outputTokens: var_outputTokens,
+      thinkingDelta: var_thinkingDelta,
+      thinkingDurationMs: var_thinkingDurationMs,
     );
   }
 
@@ -1989,6 +1997,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_durationMs = sse_decode_opt_box_autoadd_u_64(deserializer);
     var var_inputTokens = sse_decode_opt_box_autoadd_u_64(deserializer);
     var var_outputTokens = sse_decode_opt_box_autoadd_u_64(deserializer);
+    var var_thinking = sse_decode_opt_String(deserializer);
+    var var_thinkingDurationMs = sse_decode_opt_box_autoadd_u_64(deserializer);
     return ChatMessageDto(
       seq: var_seq,
       conversationId: var_conversationId,
@@ -1999,6 +2009,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       durationMs: var_durationMs,
       inputTokens: var_inputTokens,
       outputTokens: var_outputTokens,
+      thinking: var_thinking,
+      thinkingDurationMs: var_thinkingDurationMs,
     );
   }
 
@@ -2883,6 +2895,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_u_64(self.durationMs, serializer);
     sse_encode_opt_box_autoadd_u_64(self.inputTokens, serializer);
     sse_encode_opt_box_autoadd_u_64(self.outputTokens, serializer);
+    sse_encode_opt_String(self.thinkingDelta, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.thinkingDurationMs, serializer);
   }
 
   @protected
@@ -2900,6 +2914,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_u_64(self.durationMs, serializer);
     sse_encode_opt_box_autoadd_u_64(self.inputTokens, serializer);
     sse_encode_opt_box_autoadd_u_64(self.outputTokens, serializer);
+    sse_encode_opt_String(self.thinking, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.thinkingDurationMs, serializer);
   }
 
   @protected

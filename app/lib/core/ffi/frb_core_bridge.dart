@@ -441,6 +441,8 @@ class FrbCoreBridge implements CoreBridge {
             durationMs: dto.durationMs?.toInt(),
             inputTokens: dto.inputTokens?.toInt(),
             outputTokens: dto.outputTokens?.toInt(),
+            thinking: dto.thinking,
+            thinkingDurationMs: dto.thinkingDurationMs?.toInt(),
           ),
         ),
       );
@@ -477,6 +479,8 @@ class FrbCoreBridge implements CoreBridge {
             durationMs: event.durationMs?.toInt(),
             inputTokens: event.inputTokens?.toInt(),
             outputTokens: event.outputTokens?.toInt(),
+            thinkingDelta: event.thinkingDelta,
+            thinkingDurationMs: event.thinkingDurationMs?.toInt(),
           ),
         );
   }

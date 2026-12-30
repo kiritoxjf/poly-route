@@ -1448,6 +1448,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{output} out'**
   String chatTurnOutputTokens(int output);
+
+  /// Collapsed reasoning summary without a duration
+  ///
+  /// In en, this message translates to:
+  /// **'Reasoning'**
+  String get chatReasoning;
+
+  /// Collapsed reasoning summary with duration
+  ///
+  /// In en, this message translates to:
+  /// **'Reasoning · {seconds}s'**
+  String chatReasoningDuration(String seconds);
+
+  /// Accessibility label for expanding reasoning
+  ///
+  /// In en, this message translates to:
+  /// **'Show reasoning'**
+  String get chatReasoningExpand;
+
+  /// Accessibility label for collapsing reasoning
+  ///
+  /// In en, this message translates to:
+  /// **'Hide reasoning'**
+  String get chatReasoningCollapse;
 }
 
 class _AppLocalizationsDelegate

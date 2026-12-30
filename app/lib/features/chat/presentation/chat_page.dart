@@ -25,6 +25,8 @@ class _UiMessage {
     this.durationMs,
     this.inputTokens,
     this.outputTokens,
+    this.thinking = '',
+    this.thinkingDurationMs,
   });
 
   final String role;
@@ -34,6 +36,9 @@ class _UiMessage {
   int? durationMs;
   int? inputTokens;
   int? outputTokens;
+  String thinking;
+  int? thinkingDurationMs;
+  bool thinkingExpanded = false;
 }
 
 class ChatPage extends ConsumerStatefulWidget {
@@ -139,6 +144,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               durationMs: row.durationMs,
               inputTokens: row.inputTokens,
               outputTokens: row.outputTokens,
+              thinking: row.thinking ?? '',
+              thinkingDurationMs: row.thinkingDurationMs,
             ),
           ),
         );
@@ -307,6 +314,15 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               }
               if (event.delta.isNotEmpty && _messages.isNotEmpty) {
                 _messages.last.content += event.delta;
+              }
+              final thinkingDelta = event.thinkingDelta;
+              if (thinkingDelta != null &&
+                  thinkingDelta.isNotEmpty &&
+                  _messages.isNotEmpty) {
+                _messages.last.thinking += thinkingDelta;
+              }
+              if (event.thinkingDurationMs != null && _messages.isNotEmpty) {
+                _messages.last.thinkingDurationMs = event.thinkingDurationMs;
               }
               if (event.errorCode == 'chat.cancelled') {
                 _stopped = true;
@@ -482,7 +498,10 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     final tokens = context.tokens;
     final colors = tokens.colors;
     final isAssistant = message.role == 'assistant';
-    if (isAssistant && message.content.isEmpty && !_sending) {
+    if (isAssistant &&
+        message.content.isEmpty &&
+        message.thinking.isEmpty &&
+        !_sending) {
       return const SizedBox.shrink();
     }
     final content = message.content.isEmpty && isAssistant
@@ -500,13 +519,19 @@ class _ChatPageState extends ConsumerState<ChatPage> {
           ),
           SizedBox(height: tokens.spacing.s4),
         ],
+        if (isAssistant && message.thinking.isNotEmpty) ...[
+          _buildReasoning(context, l10n, message),
+          SizedBox(height: tokens.spacing.s8),
+        ],
         if (isAssistant && message.content.isNotEmpty)
           ChatMarkdown(
             data: message.content,
             onOpenLink: (uri) =>
                 unawaited(ref.read(externalBrowserProvider)(uri)),
           )
-        else
+        else if (!(isAssistant &&
+            message.content.isEmpty &&
+            message.thinking.isNotEmpty))
           SelectableText(
             content,
             style: theme.textTheme.bodyMedium?.copyWith(
@@ -584,6 +609,86 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       return DateFormat.MMMd(locale).add_Hm().format(local);
     }
     return DateFormat.yMMMd(locale).add_Hm().format(local);
+  }
+
+  Widget _buildReasoning(
+    BuildContext context,
+    AppLocalizations l10n,
+    _UiMessage message,
+  ) {
+    final tokens = context.tokens;
+    final colors = tokens.colors;
+    final durationMs = message.thinkingDurationMs;
+    final summary = durationMs == null
+        ? l10n.chatReasoning
+        : l10n.chatReasoningDuration(_formatSeconds(durationMs));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          button: true,
+          label: message.thinkingExpanded
+              ? l10n.chatReasoningCollapse
+              : l10n.chatReasoningExpand,
+          child: InkWell(
+            key: const ValueKey('chat_reasoning_toggle'),
+            onTap: () => setState(
+              () => message.thinkingExpanded = !message.thinkingExpanded,
+            ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: tokens.spacing.touchTarget,
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    message.thinkingExpanded
+                        ? LucideIcons.chevronDown
+                        : LucideIcons.chevronRight,
+                    size: 16,
+                    color: colors.inkSubtle,
+                  ),
+                  SizedBox(width: tokens.spacing.s4),
+                  Expanded(
+                    child: Text(
+                      summary,
+                      style: context.monoText(
+                        color: colors.inkSubtle,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (message.thinkingExpanded)
+          Container(
+            key: const ValueKey('chat_reasoning_panel'),
+            width: double.infinity,
+            padding: EdgeInsets.all(tokens.spacing.s12),
+            decoration: BoxDecoration(
+              color: colors.surface1,
+              borderRadius: BorderRadius.circular(tokens.radii.card),
+              border: Border.all(color: colors.hairline),
+            ),
+            child: SelectableText(
+              message.thinking,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: colors.inkMuted,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  String _formatSeconds(int durationMs) {
+    final seconds = durationMs / 1000;
+    return seconds >= 10
+        ? seconds.toStringAsFixed(0)
+        : seconds.toStringAsFixed(1);
   }
 
   Widget? _messageMeta(

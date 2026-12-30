@@ -98,6 +98,7 @@ impl CustomClient {
         model_id: &str,
         allow_insecure_http: bool,
         messages: &[ProtocolMessage],
+        include_thoughts: bool,
         cancel: &crate::ChatCancel,
         on_delta: &mut dyn FnMut(ChatDelta),
     ) -> Result<String, CoreError> {
@@ -120,7 +121,13 @@ impl CustomClient {
             let send = http
                 .post(url)
                 .headers(auth_headers(protocol, api_key)?)
-                .json(&chat_body(protocol, model_id, messages, 4096))
+                .json(&chat_body(
+                    protocol,
+                    model_id,
+                    messages,
+                    4096,
+                    include_thoughts,
+                ))
                 .send();
             tokio::pin!(send);
             let response = loop {
@@ -353,6 +360,7 @@ mod tests {
                     role: "user".into(),
                     content: "hello".into(),
                 }],
+                false,
                 &crate::ChatCancel::new(),
                 &mut |delta| match delta {
                     ChatDelta::Text(chunk) => text.push_str(&chunk),
@@ -406,6 +414,7 @@ mod tests {
                     role: "user".into(),
                     content: "hello".into(),
                 }],
+                false,
                 &worker_cancel,
                 &mut |_| {},
             )
